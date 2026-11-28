@@ -12,6 +12,13 @@
   const NOTA_MIN = 24, NOTA_MAX = 96; // Dó1 a Dó7
   const st = { ferramenta: "desenhar", grade: 1, dur: 1, escala: true, acorde: 0, zoom: 1, gravar: false, rolou: false };
   let area = null, cv = null, teclas = null, cvTeclas = null, cabeca = null;
+  // Seleção é temporária e não guarda objetos do projeto entre eventos.
+  let selecao = new Map(), escopoSelecao = "", copia = [];
+  function conferirSelecao(f) {
+    const escopo = `${APP.proj.id}:${pd().id}:${f.id}`, lista = notasDe(f);
+    if (escopo !== escopoSelecao || [...selecao].some(([i, valor]) => !lista[i] || JSON.stringify(lista[i]) !== valor)) selecao.clear();
+    escopoSelecao = escopo;
+  }
   const vivas = new Map(); // ponteiro → nota (teclado ao vivo)
   const gravando = new Map(); // nota → início (passo)
 
@@ -58,12 +65,14 @@
       g.fillStyle = o.cor + "33";
       for (const n of notasDe(o)) if (n.n >= NOTA_MIN && n.n <= NOTA_MAX) g.fillRect(n.i * L + 1, (NOTA_MAX - n.n) * A + 2, n.d * L - 2, A - 4);
     }
-    for (const n of notasDe(f)) {
+    conferirSelecao(f);
+    for (const [indice, n] of notasDe(f).entries()) {
       if (n.n < NOTA_MIN || n.n > NOTA_MAX) continue;
       const x = n.i * L + 1, y = (NOTA_MAX - n.n) * A + 1, w = Math.max(4, n.d * L - 2);
       g.globalAlpha = 0.45 + 0.55 * n.v;
       g.fillStyle = f.cor; g.beginPath(); g.roundRect ? g.roundRect(x, y, w, A - 2, 3) : g.rect(x, y, w, A - 2); g.fill();
       g.globalAlpha = 1;
+      if (selecao.has(indice)) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, Math.max(1, w - 2), A - 4); }
       g.fillStyle = "rgba(0,0,0,.35)"; g.fillRect(x + w - 4, y + 3, 2, A - 8);
       if (w > 34 && A >= 16) { g.fillStyle = "#0b0d12"; g.font = "600 10px system-ui"; g.fillText(THEORY.nomeNota(n.n, true), x + 4, y + A - 6); }
     }
@@ -104,6 +113,12 @@
     e.preventDefault();
     cv.setPointerCapture(e.pointerId);
     const pt = pontoNoRoll(e), achou = notaEm(f, pt);
+    if (st.ferramenta === "selecionar") {
+      conferirSelecao(f);
+      if (achou) { if (selecao.has(achou.k)) selecao.delete(achou.k); else selecao.set(achou.k, JSON.stringify(achou.n)); }
+      desenhar(); return;
+    }
+    selecao.clear();
     const id = MODEL.uid("g");
     if (st.ferramenta === "apagar") { gesto = { tipo: "apagar", id }; apagarEm(f, pt); return; }
     if (achou) {
@@ -175,6 +190,39 @@
 
   // ---------- ações ----------
   function acao(rotulo, fn) { const f = faixa(); if (f) editar(rotulo, p => fn(MODEL.padraoAtual(p), f.id)); }
+  function copiarSelecionadas() {
+    const f = faixa(); if (!f) return;
+    conferirSelecao(f);
+    const lista = notasDe(f), escolhidas = [...selecao.keys()].map(i => lista[i]);
+    if (!escolhidas.length) return toast("Selecione notas primeiro.", "info");
+    const inicio = Math.min(...escolhidas.map(n => n.i));
+    copia = escolhidas.map(n => ({ ...n, i: n.i - inicio }));
+    toast(`${copia.length} nota(s) copiada(s).`, "ok");
+  }
+  function colarNotas() {
+    const f = faixa(); if (!f || !copia.length) return toast("Copie notas primeiro.", "info");
+    conferirSelecao(f);
+    const lista = notasDe(f), fim = Math.max(0, ...[...selecao.keys()].map(i => lista[i].i + lista[i].d));
+    const tamanho = Math.max(...copia.map(n => n.i + n.d));
+    if (tamanho > pd().passos) return toast("As notas copiadas não cabem neste padrão.", "erro");
+    const inicio = fim + tamanho <= pd().passos ? fim : 0;
+    const id = f.id;
+    editar("Colar notas", p => {
+      const pp = MODEL.padraoAtual(p), l = pp.notas[id] || (pp.notas[id] = []);
+      for (const n of copia) l.push({ ...n, i: n.i + inicio });
+      l.sort((a, b) => a.i - b.i || a.n - b.n);
+    });
+    selecao.clear();
+    toast(inicio ? "Notas coladas após a seleção." : "Notas coladas no início do padrão.", "ok");
+  }
+  function apagarSelecionadas() {
+    const f = faixa(); if (!f) return;
+    conferirSelecao(f);
+    if (!selecao.size) return toast("Selecione notas primeiro.", "info");
+    const indices = new Set(selecao.keys()), id = f.id;
+    editar("Apagar notas selecionadas", p => { const pp = MODEL.padraoAtual(p); pp.notas[id] = (pp.notas[id] || []).filter((n, i) => !indices.has(i)); });
+    selecao.clear();
+  }
   function gerarParte(tipo) {
     const f = faixa(); if (!f) return;
     const r = GENERATE.rng(Math.floor(Math.random() * 1e9));
@@ -241,13 +289,17 @@
     const barra1 = h("div", { class: "barra" },
       seletor(melodicas().map(x => [x.id, x.nome]), f.id, v => selecionarFaixa(v), "Faixa"),
       h("button", { class: "btn mini", onclick: () => selecionarFaixa(f.id, true) }, "Som ›"),
-      chips([["desenhar", "✏️ Desenhar"], ["apagar", "Apagar"], ["mover", "✋ Rolar"]], st.ferramenta, v => { st.ferramenta = v; render(); }),
+      chips([["desenhar", "✏️ Desenhar"], ["selecionar", "Selecionar"], ["apagar", "Apagar"], ["mover", "✋ Rolar"]], st.ferramenta, v => { st.ferramenta = v; render(); }),
       chips([[0.5, "1/32"], [1, "1/16"], [2, "1/8"], [4, "1/4"]], st.grade, v => { st.grade = v; st.dur = Math.max(v, st.dur); render(); }),
       chips([[0, "Nota"], [1, "Tríade"], [2, "Tétrade"]], st.acorde, v => { st.acorde = v; render(); }),
       interruptor("Só notas da escala", st.escala, v => { st.escala = v; }));
     const barra2 = h("div", { class: "barra" },
       h("label", { class: "linha" }, "Tom", seletor(THEORY.NOMES.map((n, k) => [k, n]), p.tonica, v => editar("Tom", q => { q.tonica = +v; }))),
       seletor(Object.entries(THEORY.ESCALAS).map(([k, e]) => [k, e.nome]), p.escala, v => editar("Escala", q => { q.escala = v; }), "Escala"),
+      h("button", { class: "btn mini", onclick: () => { const atual = faixa(); if (!atual) return; conferirSelecao(atual); notasDe(atual).forEach((n, i) => selecao.set(i, JSON.stringify(n))); desenhar(); } }, "Selecionar todas"),
+      h("button", { class: "btn mini", onclick: copiarSelecionadas }, "Copiar notas"),
+      h("button", { class: "btn mini", onclick: colarNotas }, "Colar notas"),
+      h("button", { class: "btn mini", onclick: apagarSelecionadas }, "Apagar seleção"),
       h("button", { class: "btn mini", title: "Alinhar as notas à grade", onclick: () => acao("Quantizar", (pp, id) => { if (pp.notas[id]) pp.notas[id] = MODEL.quantizar(pp.notas[id], st.grade); }) }, "Quantizar"),
       h("button", { class: "btn mini", onclick: () => acao("Transpor", (pp, id) => MODEL.transpor(pp, id, 1)) }, "+1 st"),
       h("button", { class: "btn mini", onclick: () => acao("Transpor", (pp, id) => MODEL.transpor(pp, id, -1)) }, "−1 st"),

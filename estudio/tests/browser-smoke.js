@@ -106,6 +106,27 @@ const SAIDA = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "estudio-
   for (const [nome, r] of Object.entries(efeitos)) assert.ok(r.finito && r.diferenca > 1, nome + " altera o áudio");
   assert.ok(efeitos.pingpong.estereo > 1, "ping-pong alterna os canais");
 
+  // Seleção múltipla e cópia pela interface, com desfazer.
+  await page.evaluate(() => {
+    editar("preparar notas", p => {
+      const f = MODEL.criarFaixa("synth", { preset: "Pluck" });
+      p.faixas = [f]; p.padroes = [MODEL.criarPadrao("P", 16)]; p.padraoAtual = p.padroes[0].id;
+      p.padroes[0].notas[f.id] = [{ i: 0, d: 1, n: 60, v: 0.8 }, { i: 2, d: 1, n: 64, v: 0.7 }];
+      APP.faixaSel = f.id;
+    });
+    mostrarVisao("teclado");
+  });
+  const teclado = page.locator("#v-teclado");
+  await teclado.getByRole("button", { name: "Selecionar todas", exact: true }).click();
+  await teclado.getByRole("button", { name: "Copiar notas", exact: true }).click();
+  await teclado.getByRole("button", { name: "Colar notas", exact: true }).click();
+  let notasCopiadas = await page.evaluate(() => MODEL.padraoAtual(APP.proj).notas[APP.proj.faixas[0].id]);
+  assert.deepEqual(notasCopiadas.map(n => n.i), [0, 2, 3, 5]);
+  await page.evaluate(() => desfazer());
+  notasCopiadas = await page.evaluate(() => MODEL.padraoAtual(APP.proj).notas[APP.proj.faixas[0].id]);
+  assert.equal(notasCopiadas.length, 2, "desfazer remove as notas coladas");
+  await page.evaluate(() => mostrarVisao("batida"));
+
   // Gerador: cada estilo cria faixas, notas e renderiza áudio audível sem estourar.
   const estilos = await page.evaluate(() => Object.keys(GENERATE.ESTILOS));
   for (const id of estilos) {

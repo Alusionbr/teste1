@@ -2,7 +2,7 @@
 
 Documento para quem for continuar o desenvolvimento (pessoa ou assistente de código). Leia inteiro antes de mexer. Uso do app: `README.md`. Teste manual: `checklist-manual.md`.
 
-## Estado atual (versão 1.3.0)
+## Estado atual (versão 1.4.0)
 
 Funciona e está testado: sequenciador, piano roll, synth subtrativo com 18 timbres, sampler com glide (808 deslizando), pads, gerador em 10 estilos, arranjo com pistas de padrões e de áudio, gravação de voz alinhada à batida, mixer com EQ/filtro/saturação/eco/reverb/chorus/bitcrusher/delay ping-pong/sidechain, editor de onda com fatiamento, biblioteca de 65 sons sintetizados e piano e violino acústicos CC0 com multiamostra, exportação WAV/stems/MIDI/projeto .zip, importação de MIDI/áudio/projeto, Web MIDI, PWA offline.
 
@@ -75,12 +75,12 @@ Unidade de tempo: **passo = semicolcheia** (16 por compasso 4/4). Swing atrasa o
 - iPhone/Safari: sem Web MIDI; gravação usa MediaRecorder em AAC (funciona, mas a latência varia — ajuste "Atraso da gravação").
 - Gravação não tem monitoramento de entrada (ouvir a própria voz no fone) para evitar microfonia.
 - Volume e filtro não têm automação ao longo da música ainda.
-- Edição no piano roll é de uma nota por vez (sem seleção múltipla/copiar-colar).
+- No piano roll a seleção múltipla permite copiar, colar e apagar; mover e alongar continuam sendo por nota.
 - Arranjo: blocos de padrão não podem ser cortados no meio.
 
 ## Próximos passos sugeridos (prioridade)
 
-1. Seleção múltipla, copiar/colar e velocidade por nota no piano roll.
+1. Mover seleção e editar velocidade por nota no piano roll.
 2. Automação (volume, filtro, pan) desenhada no arranjo.
 3. Time-stretch simples para encaixar loops importados no BPM (detecção de BPM já tem a base em `EDITOR.transientes`).
 4. Aperfeiçoar os controles dos efeitos por faixa.

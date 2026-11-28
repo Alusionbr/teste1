@@ -16,6 +16,7 @@ Rode servindo por HTTP (`python3 -m http.server 8766 -d estudio`) no computador 
 
 ## Teclado
 - [ ] Desenhar, alongar, mover e apagar (toque rápido) notas; “Só notas da escala” prende na escala.
+- [ ] Selecionar várias notas, copiar, colar e apagar; desfazer/refazer, trocar de faixa e padrão.
 - [ ] Tríade e tétrade criam acordes da escala.
 - [ ] Gerar baixo/acordes/melodia; quantizar; transpor.
 - [ ] Teclado na tela toca com vários dedos; teclado do computador toca; gravar notas com a batida tocando.

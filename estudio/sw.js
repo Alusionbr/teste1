@@ -11,7 +11,7 @@
  * tools/make-estudio-sounds.js)? Suba também SONS_VERSAO.
  */
 "use strict";
-const VERSION = "1.3.0";
+const VERSION = "1.4.0";
 const SONS_VERSAO = "2";
 const CACHE = `pulso-${VERSION}`;
 const CACHE_SONS = `pulso-sons-${SONS_VERSAO}`;
