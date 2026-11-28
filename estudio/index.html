@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#0c0e13">
+<meta name="description" content="Estúdio de batidas e trilhas no navegador: sequenciador, piano roll, synths, sampler, gravação, mixer com efeitos e exportação em WAV e MIDI. Funciona offline.">
+<title>Pulso Estúdio — batidas e trilhas</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="styles.css?v=1.0.0">
+</head>
+<body data-version="1.0.0">
+<header id="topo">
+  <a class="marca" href="../" title="Voltar para as ferramentas" aria-label="Voltar para as ferramentas">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#7c5cff"/><path d="M4 17h5l2.5-7 4 13 3.5-10 2 4H28" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+  </a>
+  <button id="nomeProjeto" class="nome-projeto" title="Renomear projeto">Projeto</button>
+  <div class="transporte" role="group" aria-label="Transporte">
+    <button id="btTocar" class="bt-tocar" title="Tocar / parar (Espaço)" aria-label="Tocar"><svg viewBox="0 0 24 24"><path class="i-play" d="M7 4.5v15l12-7.5z"/><path class="i-stop" d="M6 6h12v12H6z"/></svg></button>
+    <button id="btGravar" class="bt-gravar" title="Gravar áudio do microfone no arranjo (R)" aria-label="Gravar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/></svg></button>
+    <div class="troca-modo" role="radiogroup" aria-label="O que tocar">
+      <button data-modo="padrao" role="radio" title="Repete o padrão aberto">Padrão</button>
+      <button data-modo="musica" role="radio" title="Toca o arranjo inteiro">Música</button>
+    </div>
+    <label class="campo-bpm" title="Andamento (batidas por minuto)"><input id="bpm" type="number" min="40" max="240" step="1" inputmode="numeric" aria-label="BPM"><span>BPM</span></label>
+    <button id="btTap" class="bt-texto" title="Toque no ritmo para medir o andamento">Tap</button>
+    <button id="btMetronomo" class="bt-icone" title="Metrônomo" aria-label="Metrônomo" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 3h6l4 18H5zM12 15l5-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg></button>
+    <output id="relogio" class="relogio" aria-live="off">1.1</output>
+  </div>
+  <div class="acoes-topo">
+    <button id="btDesfazer" class="bt-icone" title="Desfazer (Ctrl+Z)" aria-label="Desfazer"><svg viewBox="0 0 24 24"><path d="M9 7H4V2M4.5 7A8 8 0 1 1 6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button id="btRefazer" class="bt-icone" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer"><svg viewBox="0 0 24 24"><path d="M15 7h5V2M19.5 7A8 8 0 1 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
+    <button id="btExportar" class="btn primario" title="Exportar a música">Exportar</button>
+  </div>
+</header>
+
+<nav id="abas" aria-label="Seções">
+  <button data-visao="batida" class="ativa"><svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zM10 4h4v4h-4zM16 10h4v4h-4zM4 16h4v4H4zM10 10h4v4h-4zM16 16h4v4h-4z"/></svg><span>Batida</span></button>
+  <button data-visao="teclado"><svg viewBox="0 0 24 24"><path d="M3 4h18v16H3z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 4v9M12 4v9M17 4v9M9.5 13v7M14.5 13v7" stroke="currentColor" stroke-width="2"/></svg><span>Teclado</span></button>
+  <button data-visao="arranjo"><svg viewBox="0 0 24 24"><path d="M3 5h8v4H3zM12 5h9v4h-9zM6 11h10v4H6zM3 17h6v4H3zM14 17h7v4h-7z"/></svg><span>Arranjo</span></button>
+  <button data-visao="mixer"><svg viewBox="0 0 24 24"><path d="M6 3v18M12 3v18M18 3v18" stroke="currentColor" stroke-width="2"/><path d="M3 14h6v3H3zM9 7h6v3H9zM15 12h6v3h-6z"/></svg><span>Mixer</span></button>
+  <button data-visao="sons"><svg viewBox="0 0 24 24"><path d="M2 12h2l2-6 3 12 3-15 3 15 3-9 2 3h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Sons</span></button>
+  <button data-visao="projeto"><svg viewBox="0 0 24 24"><path d="M4 3h11l5 5v13H4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 12h8M8 16h8M8 8h5" stroke="currentColor" stroke-width="2"/></svg><span>Projeto</span></button>
+</nav>
+
+<div id="corpo">
+  <main id="palco">
+    <section id="v-batida" class="visao ativa" aria-label="Batida"></section>
+    <section id="v-teclado" class="visao" aria-label="Teclado (piano roll)"></section>
+    <section id="v-arranjo" class="visao" aria-label="Arranjo"></section>
+    <section id="v-mixer" class="visao" aria-label="Mixer"></section>
+    <section id="v-sons" class="visao" aria-label="Sons"></section>
+    <section id="v-projeto" class="visao" aria-label="Projeto"></section>
+  </main>
+  <aside id="inspetor" aria-label="Ajustes da faixa"></aside>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+<noscript>O Pulso Estúdio precisa de JavaScript ligado.</noscript>
+
+<script src="theory.js?v=1.0.0"></script>
+<script src="model.js?v=1.0.0"></script>
+<script src="generate.js?v=1.0.0"></script>
+<script src="fileformats.js?v=1.0.0"></script>
+<script src="core.js?v=1.0.0"></script>
+<script src="instruments.js?v=1.0.0"></script>
+<script src="sounds.js?v=1.0.0"></script>
+<script src="engine.js?v=1.0.0"></script>
+<script src="ui-base.js?v=1.0.0"></script>
+<script src="ui-inspetor.js?v=1.0.0"></script>
+<script src="ui-batida.js?v=1.0.0"></script>
+<script src="ui-teclado.js?v=1.0.0"></script>
+<script src="ui-arranjo.js?v=1.0.0"></script>
+<script src="ui-mixer.js?v=1.0.0"></script>
+<script src="ui-sons.js?v=1.0.0"></script>
+<script src="ui-editor.js?v=1.0.0"></script>
+<script src="ui-projeto.js?v=1.0.0"></script>
+<script src="midi.js?v=1.0.0"></script>
+<script src="ui.js?v=1.0.0"></script>
+<script src="offline.js?v=1.0.0"></script>
+</body>
+</html>

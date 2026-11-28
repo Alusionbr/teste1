@@ -1,0 +1,528 @@
+{
+ "versao": 1,
+ "taxa": 44100,
+ "pacotes": [
+  {
+   "id": "trap",
+   "nome": "Trap",
+   "cor": "#ff4d6d",
+   "sons": [
+    {
+     "id": "trap/808-longo",
+     "nome": "808 Longo",
+     "tipo": "bateria",
+     "arquivo": "trap/808-longo.wav",
+     "duracao": 2.2,
+     "raiz": 29
+    },
+    {
+     "id": "trap/808-curto",
+     "nome": "808 Curto",
+     "tipo": "bateria",
+     "arquivo": "trap/808-curto.wav",
+     "duracao": 0.9,
+     "raiz": 29
+    },
+    {
+     "id": "trap/808-distorcido",
+     "nome": "808 Distorcido",
+     "tipo": "bateria",
+     "arquivo": "trap/808-distorcido.wav",
+     "duracao": 2.2,
+     "raiz": 29
+    },
+    {
+     "id": "trap/kick",
+     "nome": "Kick Trap",
+     "tipo": "bateria",
+     "arquivo": "trap/kick.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "trap/snare",
+     "nome": "Snare Trap",
+     "tipo": "bateria",
+     "arquivo": "trap/snare.wav",
+     "duracao": 0.35
+    },
+    {
+     "id": "trap/clap",
+     "nome": "Clap Trap",
+     "tipo": "bateria",
+     "arquivo": "trap/clap.wav",
+     "duracao": 0.4
+    },
+    {
+     "id": "trap/hat-fechado",
+     "nome": "Hat Fechado",
+     "tipo": "bateria",
+     "arquivo": "trap/hat-fechado.wav",
+     "duracao": 0.12
+    },
+    {
+     "id": "trap/hat-aberto",
+     "nome": "Hat Aberto",
+     "tipo": "bateria",
+     "arquivo": "trap/hat-aberto.wav",
+     "duracao": 0.7
+    },
+    {
+     "id": "trap/snap",
+     "nome": "Estalo de Dedo",
+     "tipo": "bateria",
+     "arquivo": "trap/snap.wav",
+     "duracao": 0.15
+    },
+    {
+     "id": "trap/perc",
+     "nome": "Perc Trap",
+     "tipo": "bateria",
+     "arquivo": "trap/perc.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "trap/rim",
+     "nome": "Aro",
+     "tipo": "bateria",
+     "arquivo": "trap/rim.wav",
+     "duracao": 0.1
+    }
+   ]
+  },
+  {
+   "id": "boombap",
+   "nome": "Boom Bap",
+   "cor": "#f4a261",
+   "sons": [
+    {
+     "id": "boombap/kick",
+     "nome": "Kick Empoeirado",
+     "tipo": "bateria",
+     "arquivo": "boombap/kick.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "boombap/snare",
+     "nome": "Caixa Seca",
+     "tipo": "bateria",
+     "arquivo": "boombap/snare.wav",
+     "duracao": 0.35
+    },
+    {
+     "id": "boombap/hat",
+     "nome": "Chimbal Quente",
+     "tipo": "bateria",
+     "arquivo": "boombap/hat.wav",
+     "duracao": 0.15
+    },
+    {
+     "id": "boombap/hat-aberto",
+     "nome": "Chimbal Aberto",
+     "tipo": "bateria",
+     "arquivo": "boombap/hat-aberto.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "boombap/rim",
+     "nome": "Aro Seco",
+     "tipo": "bateria",
+     "arquivo": "boombap/rim.wav",
+     "duracao": 0.1
+    },
+    {
+     "id": "boombap/shaker",
+     "nome": "Shaker",
+     "tipo": "bateria",
+     "arquivo": "boombap/shaker.wav",
+     "duracao": 0.18
+    }
+   ]
+  },
+  {
+   "id": "funk",
+   "nome": "Funk BR",
+   "cor": "#06d6a0",
+   "sons": [
+    {
+     "id": "funk/tamborzao",
+     "nome": "Tamborzão",
+     "tipo": "bateria",
+     "arquivo": "funk/tamborzao.wav",
+     "duracao": 0.6
+    },
+    {
+     "id": "funk/kick",
+     "nome": "Kick Funk",
+     "tipo": "bateria",
+     "arquivo": "funk/kick.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "funk/caixa",
+     "nome": "Caixa Funk",
+     "tipo": "bateria",
+     "arquivo": "funk/caixa.wav",
+     "duracao": 0.35
+    },
+    {
+     "id": "funk/clap",
+     "nome": "Palma Funk",
+     "tipo": "bateria",
+     "arquivo": "funk/clap.wav",
+     "duracao": 0.4
+    },
+    {
+     "id": "funk/atabaque-grave",
+     "nome": "Atabaque Grave",
+     "tipo": "bateria",
+     "arquivo": "funk/atabaque-grave.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "funk/atabaque-agudo",
+     "nome": "Atabaque Agudo",
+     "tipo": "bateria",
+     "arquivo": "funk/atabaque-agudo.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "funk/chimbal",
+     "nome": "Chimbal",
+     "tipo": "bateria",
+     "arquivo": "funk/chimbal.wav",
+     "duracao": 0.1
+    },
+    {
+     "id": "funk/tamborim",
+     "nome": "Tamborim",
+     "tipo": "bateria",
+     "arquivo": "funk/tamborim.wav",
+     "duracao": 0.392
+    },
+    {
+     "id": "funk/agogo-alto",
+     "nome": "Agogô Alto",
+     "tipo": "bateria",
+     "arquivo": "funk/agogo-alto.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "funk/agogo-baixo",
+     "nome": "Agogô Baixo",
+     "tipo": "bateria",
+     "arquivo": "funk/agogo-baixo.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "funk/apito",
+     "nome": "Apito",
+     "tipo": "bateria",
+     "arquivo": "funk/apito.wav",
+     "duracao": 0.55
+    },
+    {
+     "id": "funk/cuica",
+     "nome": "Cuíca",
+     "tipo": "bateria",
+     "arquivo": "funk/cuica.wav",
+     "duracao": 0.32
+    }
+   ]
+  },
+  {
+   "id": "house",
+   "nome": "House e Eletrônico",
+   "cor": "#4cc9f0",
+   "sons": [
+    {
+     "id": "house/kick",
+     "nome": "Kick 4x4",
+     "tipo": "bateria",
+     "arquivo": "house/kick.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "house/clap",
+     "nome": "Clap House",
+     "tipo": "bateria",
+     "arquivo": "house/clap.wav",
+     "duracao": 0.4
+    },
+    {
+     "id": "house/hat-fechado",
+     "nome": "Hat Fechado",
+     "tipo": "bateria",
+     "arquivo": "house/hat-fechado.wav",
+     "duracao": 0.09
+    },
+    {
+     "id": "house/hat-aberto",
+     "nome": "Hat Aberto",
+     "tipo": "bateria",
+     "arquivo": "house/hat-aberto.wav",
+     "duracao": 0.45
+    },
+    {
+     "id": "house/ride",
+     "nome": "Ride",
+     "tipo": "bateria",
+     "arquivo": "house/ride.wav",
+     "duracao": 1.6
+    },
+    {
+     "id": "house/crash",
+     "nome": "Prato de Ataque",
+     "tipo": "bateria",
+     "arquivo": "house/crash.wav",
+     "duracao": 2.4
+    },
+    {
+     "id": "house/tom",
+     "nome": "Tom Eletrônico",
+     "tipo": "bateria",
+     "arquivo": "house/tom.wav",
+     "duracao": 0.6
+    },
+    {
+     "id": "house/snare",
+     "nome": "Snare Eletrônica",
+     "tipo": "bateria",
+     "arquivo": "house/snare.wav",
+     "duracao": 0.35
+    }
+   ]
+  },
+  {
+   "id": "lofi",
+   "nome": "Lo-fi",
+   "cor": "#b388eb",
+   "sons": [
+    {
+     "id": "lofi/kick",
+     "nome": "Kick Macio",
+     "tipo": "bateria",
+     "arquivo": "lofi/kick.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "lofi/snare",
+     "nome": "Caixa Abafada",
+     "tipo": "bateria",
+     "arquivo": "lofi/snare.wav",
+     "duracao": 0.35
+    },
+    {
+     "id": "lofi/vassourinha",
+     "nome": "Vassourinha",
+     "tipo": "bateria",
+     "arquivo": "lofi/vassourinha.wav",
+     "duracao": 0.35
+    },
+    {
+     "id": "lofi/hat",
+     "nome": "Chimbal Suave",
+     "tipo": "bateria",
+     "arquivo": "lofi/hat.wav",
+     "duracao": 0.12
+    },
+    {
+     "id": "lofi/vinil",
+     "nome": "Chiado de Vinil",
+     "tipo": "textura",
+     "arquivo": "lofi/vinil.wav",
+     "duracao": 4
+    }
+   ]
+  },
+  {
+   "id": "percussao",
+   "nome": "Percussão",
+   "cor": "#ffd166",
+   "sons": [
+    {
+     "id": "percussao/conga-alta",
+     "nome": "Conga Alta",
+     "tipo": "bateria",
+     "arquivo": "percussao/conga-alta.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "percussao/conga-baixa",
+     "nome": "Conga Baixa",
+     "tipo": "bateria",
+     "arquivo": "percussao/conga-baixa.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "percussao/bongo",
+     "nome": "Bongô",
+     "tipo": "bateria",
+     "arquivo": "percussao/bongo.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "percussao/cowbell",
+     "nome": "Cowbell",
+     "tipo": "bateria",
+     "arquivo": "percussao/cowbell.wav",
+     "duracao": 0.5
+    },
+    {
+     "id": "percussao/pandeiro",
+     "nome": "Pandeiro",
+     "tipo": "bateria",
+     "arquivo": "percussao/pandeiro.wav",
+     "duracao": 0.35
+    },
+    {
+     "id": "percussao/woodblock",
+     "nome": "Bloco de Madeira",
+     "tipo": "bateria",
+     "arquivo": "percussao/woodblock.wav",
+     "duracao": 0.15
+    },
+    {
+     "id": "percussao/claves",
+     "nome": "Claves",
+     "tipo": "bateria",
+     "arquivo": "percussao/claves.wav",
+     "duracao": 0.18
+    },
+    {
+     "id": "percussao/triangulo",
+     "nome": "Triângulo",
+     "tipo": "bateria",
+     "arquivo": "percussao/triangulo.wav",
+     "duracao": 1.6
+    },
+    {
+     "id": "percussao/shaker",
+     "nome": "Ganzá",
+     "tipo": "bateria",
+     "arquivo": "percussao/shaker.wav",
+     "duracao": 0.14
+    }
+   ]
+  },
+  {
+   "id": "efeitos",
+   "nome": "Efeitos",
+   "cor": "#ef476f",
+   "sons": [
+    {
+     "id": "efeitos/subida",
+     "nome": "Subida (Riser)",
+     "tipo": "efeito",
+     "arquivo": "efeitos/subida.wav",
+     "duracao": 4
+    },
+    {
+     "id": "efeitos/descida",
+     "nome": "Descida",
+     "tipo": "efeito",
+     "arquivo": "efeitos/descida.wav",
+     "duracao": 2.486
+    },
+    {
+     "id": "efeitos/impacto",
+     "nome": "Impacto",
+     "tipo": "efeito",
+     "arquivo": "efeitos/impacto.wav",
+     "duracao": 2.5
+    },
+    {
+     "id": "efeitos/prato-invertido",
+     "nome": "Prato Invertido",
+     "tipo": "efeito",
+     "arquivo": "efeitos/prato-invertido.wav",
+     "duracao": 2.2
+    },
+    {
+     "id": "efeitos/sub-drop",
+     "nome": "Sub Drop",
+     "tipo": "efeito",
+     "arquivo": "efeitos/sub-drop.wav",
+     "duracao": 2.4
+    },
+    {
+     "id": "efeitos/laser",
+     "nome": "Laser",
+     "tipo": "efeito",
+     "arquivo": "efeitos/laser.wav",
+     "duracao": 0.4
+    }
+   ]
+  },
+  {
+   "id": "instrumentos",
+   "nome": "Instrumentos (afinados)",
+   "cor": "#90be6d",
+   "sons": [
+    {
+     "id": "instrumentos/piano-c4",
+     "nome": "Piano",
+     "tipo": "nota",
+     "arquivo": "instrumentos/piano-c4.wav",
+     "duracao": 2.6,
+     "raiz": 60
+    },
+    {
+     "id": "instrumentos/eletrico-c4",
+     "nome": "Piano Elétrico",
+     "tipo": "nota",
+     "arquivo": "instrumentos/eletrico-c4.wav",
+     "duracao": 2.4,
+     "raiz": 60
+    },
+    {
+     "id": "instrumentos/corda-c4",
+     "nome": "Violão Dedilhado",
+     "tipo": "nota",
+     "arquivo": "instrumentos/corda-c4.wav",
+     "duracao": 1.8,
+     "raiz": 60
+    },
+    {
+     "id": "instrumentos/baixo-c2",
+     "nome": "Baixo Elétrico",
+     "tipo": "nota",
+     "arquivo": "instrumentos/baixo-c2.wav",
+     "duracao": 2,
+     "raiz": 36
+    },
+    {
+     "id": "instrumentos/pad-c4",
+     "nome": "Pad Analógico",
+     "tipo": "nota",
+     "arquivo": "instrumentos/pad-c4.wav",
+     "duracao": 3.499,
+     "raiz": 60
+    },
+    {
+     "id": "instrumentos/stab-cm",
+     "nome": "Stab Acorde (Dó menor)",
+     "tipo": "nota",
+     "arquivo": "instrumentos/stab-cm.wav",
+     "duracao": 1,
+     "raiz": 60
+    },
+    {
+     "id": "instrumentos/sino-c5",
+     "nome": "Sino",
+     "tipo": "nota",
+     "arquivo": "instrumentos/sino-c5.wav",
+     "duracao": 2.5,
+     "raiz": 72
+    },
+    {
+     "id": "instrumentos/flauta-c5",
+     "nome": "Flauta",
+     "tipo": "nota",
+     "arquivo": "instrumentos/flauta-c5.wav",
+     "duracao": 2,
+     "raiz": 72
+    }
+   ]
+  }
+ ]
+}

@@ -12,9 +12,12 @@ estante/              aplicativo de letras e cifras para palco (PWA)
 controle360/          aplicativo de estoque, custos, vendas e consignado
 parque/               mapa do Beto Carrero World com GPS, rotas e grupo (PWA)
 karaoke/              karaokê da família: playlists, playback, letra sincronizada e controle pelo celular (PWA)
+estudio/              Pulso Estúdio: batidas e trilhas — sequenciador, piano roll, synth, sampler, gravação, mixer (PWA)
 tools/make-icons.js   gera os ícones PNG do Estante com a zlib do Node
 tools/make-park-data.js  converte o recorte do OpenStreetMap em parque/park-data.js
 tools/make-karaoke-icons.js  gera os PNG do Karaokê a partir de karaoke/icon.svg (Playwright)
+tools/make-estudio-sounds.js gera a biblioteca de sons do Pulso Estúdio por síntese (estudio/sons/)
+tools/make-estudio-icons.js  gera os PNG do Pulso Estúdio a partir de estudio/icon.svg (Playwright)
 .github/workflows/    publica a raiz no GitHub Pages a cada push na main
 ```
 
@@ -25,7 +28,7 @@ Regras gerais:
 - Nada de servidor, login, banco externo ou biblioteca de terceiros: JavaScript puro, offline.
 - Cada ferramenta guarda os dados no armazenamento local do navegador e oferece exportação.
 
-As seções abaixo detalham cada ferramenta: **Controle360 Multi**, **Estante**, **Mapa do Parque** e **Karaokê em Casa**.
+As seções abaixo detalham cada ferramenta: **Controle360 Multi**, **Estante**, **Mapa do Parque**, **Karaokê em Casa** e **Pulso Estúdio**.
 
 ---
 
@@ -863,3 +866,45 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 - Não criar tabela do karaokê em `public` nem abrir SELECT direto.
 - Não guardar a chave do YouTube fora do aparelho (nem no link, nem no backup).
 - Não encher a biblioteca com músicas de exemplo.
+
+---
+
+# Pulso Estúdio (`estudio/`)
+
+## Finalidade
+
+Estúdio de produção musical no navegador (computador e celular): batidas, trilhas, baixo/808, acordes, melodia, gravação de voz, mixagem e exportação. Prioridades: fácil no dedo, som de qualidade, funcionar offline e nunca perder o trabalho.
+
+Uso: `estudio/README.md`. **Arquitetura, princípios, pendências e próximos passos: `estudio/CONTINUIDADE.md`** (leia antes de mexer). Roteiro de teste: `estudio/checklist-manual.md`.
+
+## Arquivos
+
+```txt
+estudio/
+├── theory.js / model.js / generate.js / fileformats.js   PUROS (rodam no Node): teoria, projeto, gerador de estilos, WAV/MIDI/ZIP
+├── core.js          APP_VERSION, h(), IndexedDB, PREFS, APP e editar()/desfazer
+├── instruments.js   vozes Web Audio (amostra com glide/corte, synth subtrativo) e PRESETS
+├── sounds.js        biblioteca do app (sons/sons.json) + sons do usuário (IndexedDB)
+├── engine.js        mixer, agendador com lookahead, sidechain, render offline, gravação
+├── ui-base.js / ui-*.js / ui.js   telas (batida, teclado, arranjo, mixer, sons, editor, projeto, inspetor)
+├── midi.js          Web MIDI
+├── sw.js / offline.js / manifest.webmanifest / ícones
+├── sons/            65 WAV gerados por tools/make-estudio-sounds.js + sons.json + LICENCA.md (CC0)
+└── tests/           node --test (puros e contratos) + browser-smoke.js (Playwright)
+```
+
+## Princípios
+
+1. **Versão única**: `APP_VERSION` (`core.js`), `VERSION` (`sw.js`), `data-version` e `?v=` do `index.html`. Mudou os sons, suba também `SONS_VERSAO` no `sw.js`. `tests/contracts.test.js` confere.
+2. **Toda mudança do projeto passa por `editar()`** (desfazer, salvar e redesenhar). `leve:true` em gesto contínuo; nunca guardar referência a faixa entre eventos — o desfazer troca o objeto do projeto.
+3. **Projeto novo vem vazio**: kits e estilos do gerador são ferramentas acionadas pelo usuário, não dados de exemplo.
+4. **Mesmo código toca ao vivo e exporta**: vozes e grafo recebem o contexto de áudio por parâmetro; o relógio é o do AudioContext, nunca `setTimeout`.
+5. **Exportação não estoura**: limitador com antecipação no buffer renderizado (teto −0,3 dBFS).
+6. **Sons da biblioteca são obra própria** (síntese do script) ou CC0 conferido e anotado em `sons/LICENCA.md`. Não baixar pacotes de terceiros.
+7. **Sons e gravações do usuário ficam no aparelho**; só saem no .zip que o usuário exporta. Importar nunca substitui sem perguntar.
+8. Nada de biblioteca, CDN ou fonte externa. Arquivo novo entra no `index.html` **e** no `SHELL` do `sw.js`.
+
+## Testes
+
+`node --test estudio/tests/*.test.js` e, com `python3 -m http.server 8766 -d estudio`, `node estudio/tests/browser-smoke.js`.
+

@@ -38,6 +38,13 @@ const HUB_TOOLS = [
     status: "ativo"
   },
   {
+    name: "Pulso Estúdio",
+    tagline: "Estúdio de batidas e trilhas: sequenciador, piano roll, synths, 808, gravação de voz, mixer com efeitos e exportação em WAV, stems e MIDI.",
+    href: "./estudio/",
+    tags: ["música", "beatmaker", "produção", "offline", "instalável"],
+    status: "ativo"
+  },
+  {
     name: "Mapa do Parque",
     tagline: "Beto Carrero World com GPS em tempo real, rota a pé, filas, roteiro do dia e grupo sincronizado para não se perder.",
     href: "./parque/",
