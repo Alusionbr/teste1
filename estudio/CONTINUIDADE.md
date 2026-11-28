@@ -2,7 +2,7 @@
 
 Documento para quem for continuar o desenvolvimento (pessoa ou assistente de código). Leia inteiro antes de mexer. Uso do app: `README.md`. Teste manual: `checklist-manual.md`.
 
-## Estado atual (versão 1.1.0)
+## Estado atual (versão 1.2.0)
 
 Funciona e está testado: sequenciador, piano roll, synth subtrativo com 18 timbres, sampler com glide (808 deslizando), pads, gerador em 10 estilos, arranjo com pistas de padrões e de áudio, gravação de voz alinhada à batida, mixer com EQ/filtro/saturação/eco/reverb/sidechain, editor de onda com fatiamento, biblioteca de 65 sons sintetizados e piano e violino acústicos CC0 com multiamostra, exportação WAV/stems/MIDI/projeto .zip, importação de MIDI/áudio/projeto, Web MIDI, PWA offline.
 
@@ -42,6 +42,8 @@ Os arquivos PUROS rodam no Node (`node --test`): mantenha-os sem DOM e sem Web A
 10. **Nada de recurso externo** (CDN, fonte remota, biblioteca). O teste de contrato procura isso. Web MIDI, MediaRecorder, CompressionStream e Web Share são APIs nativas.
 11. **Biblioteca de sons é obra própria.** Só entra som gerado pelo `tools/make-estudio-sounds.js` ou com licença CC0 conferida e registrada em `sons/LICENCA.md`. Não baixar pacotes de terceiros com licença duvidosa (é publicado no GitHub Pages).
 12. **Sons do usuário ficam no aparelho.** Gravações nunca vão para servidor; viajam só no .zip do projeto, quando o usuário exporta.
+
+O reverb em `engine.js` calcula uma resposta ao impulso estéreo a partir da rede de filtros Freeverb de Jezar (domínio público); o mesmo impulso alimenta o grafo ao vivo e o render offline.
 
 Amostras acústicas: `sons/sons.json` lista `amostras` com id, arquivo e raiz; `SONS.prepararSom` carrega o conjunto antes de tocar ou renderizar e `SONS.amostraPara` escolhe a nota mais próxima. O script de síntese preserva e cataloga os WAV CC0 já convertidos; fontes e licença estão em `sons/LICENCA.md`. Projetos antigos e sons do usuário continuam usando uma amostra.
 

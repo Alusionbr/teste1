@@ -76,15 +76,35 @@ const ENGINE = (() => {
   }
   const curvas = new Map();
   const curva = k => { const q = Math.round(k * 20) / 20; if (!curvas.has(q)) curvas.set(q, curvaDrive(q)); return curvas.get(q); };
-  function impulso(c, seg = 2.4, queda = 3) {
+  // Rede de filtros do Freeverb de Jezar (domínio público), calculada como
+  // resposta ao impulso para compartilhar o mesmo som ao vivo e no render.
+  function impulso(c, seg = 2.4) {
     const n = Math.floor(c.sampleRate * seg), b = c.createBuffer(2, n, c.sampleRate);
+    const escala = c.sampleRate / 44100;
+    const combs = [1116, 1188, 1277, 1356, 1422, 1491, 1557, 1617];
+    const difusores = [556, 441, 341, 225];
     for (let ch = 0; ch < 2; ch++) {
+      const criarLinha = tamanho => ({ dados: new Float32Array(Math.max(1, Math.round((tamanho + ch * 23) * escala))), pos: 0, filtro: 0 });
+      const paralelo = combs.map(criarLinha), serie = difusores.map(criarLinha);
       const d = b.getChannelData(ch);
-      let lp = 0;
       for (let i = 0; i < n; i++) {
-        const t = i / n, r = Math.random() * 2 - 1;
-        lp += (r - lp) * (0.6 - 0.45 * t); // fica mais escuro no fim, como uma sala de verdade
-        d[i] = lp * Math.pow(1 - t, queda) * (i < c.sampleRate * 0.01 ? i / (c.sampleRate * 0.01) : 1);
+        const entrada = i === 0 ? 1 : 0;
+        let soma = 0;
+        for (const linha of paralelo) {
+          const saida = linha.dados[linha.pos];
+          linha.filtro = saida * 0.8 + linha.filtro * 0.2;
+          linha.dados[linha.pos] = entrada + linha.filtro * 0.84;
+          linha.pos = (linha.pos + 1) % linha.dados.length;
+          soma += saida;
+        }
+        for (const linha of serie) {
+          const atrasado = linha.dados[linha.pos];
+          linha.dados[linha.pos] = soma + atrasado * 0.5;
+          linha.pos = (linha.pos + 1) % linha.dados.length;
+          soma = atrasado - soma;
+        }
+        // A última fração de segundo desaparece suavemente ao fim do impulso.
+        d[i] = soma * Math.min(1, (n - i - 1) / (c.sampleRate * 0.08));
       }
     }
     return b;

@@ -60,6 +60,23 @@ const SAIDA = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "estudio-
     assert.ok(r.carregou && r.audivel);
   }
 
+  // A cauda do reverb aparece na exportação e difere entre os canais.
+  const reverb = await page.evaluate(async () => {
+    editar("teste de reverb", p => {
+      const f = MODEL.criarFaixa("bateria", { som: "trap/snare", mix: { reverb: 1 } });
+      p.faixas = [f]; p.padroes = [MODEL.criarPadrao("P", 16)]; p.padraoAtual = p.padroes[0].id; p.arranjo = [];
+      p.padroes[0].celulas[f.id] = [{ i: 0, v: 1, r: 1, p: 1 }];
+    }, { tudo: true });
+    const b = await ENGINE.renderizar({ modo: "padrao", repeticoes: 1, cauda: 1 });
+    const l = b.getChannelData(0), r = b.getChannelData(1);
+    let energia = 0, diferenca = 0;
+    for (let i = Math.floor(b.sampleRate * 0.6); i < Math.min(l.length, b.sampleRate * 1.5); i++) {
+      energia += l[i] * l[i] + r[i] * r[i]; diferenca += Math.abs(l[i] - r[i]);
+    }
+    return { energia, diferenca, finito: !l.some(x => !Number.isFinite(x)) && !r.some(x => !Number.isFinite(x)) };
+  });
+  assert.ok(reverb.energia > 0.001 && reverb.diferenca > 0.01 && reverb.finito, "reverb estéreo com cauda finita");
+
   // Gerador: cada estilo cria faixas, notas e renderiza áudio audível sem estourar.
   const estilos = await page.evaluate(() => Object.keys(GENERATE.ESTILOS));
   for (const id of estilos) {
