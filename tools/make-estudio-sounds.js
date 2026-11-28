@@ -1,9 +1,9 @@
 /*
  * make-estudio-sounds.js — gera a biblioteca de sons do Pulso Estúdio.
  *
- * Todos os sons são SINTETIZADOS aqui, do zero (osciladores, ruído, filtros e
- * envelopes). Nenhum trecho foi gravado ou copiado de outro pacote, então a
- * biblioteca inteira é obra própria do projeto e pode ser usada em músicas
+ * Os 65 sons originais são sintetizados aqui, do zero (osciladores, ruído, filtros e
+ * envelopes). Nenhum trecho desses sons foi copiado de outro pacote, então a
+ * biblioteca sintetizada é obra própria do projeto e pode ser usada em músicas
  * comerciais sem crédito nem pagamento (ver estudio/sons/LICENCA.md).
  *
  * Saída: estudio/sons/<pacote>/<arquivo>.wav (PCM 16 bits, mono, 44,1 kHz)
@@ -363,5 +363,15 @@ for (const p of PACOTES) {
   }
   catalogo.pacotes.push(item);
 }
+// Amostras CC0 convertidas e mantidas no repositório; não são geradas por síntese.
+const reais = [
+  { id: 'piano', nome: 'Piano acústico', notas: [['c3',48],['e3',52],['g3',55],['b3',59],['d4',62],['f4',65],['a4',69],['c5',72],['g5',79]], base: 62 },
+  { id: 'violino', nome: 'Violino', notas: [['g3',55],['c4',60],['e4',64],['g4',67],['a4',69],['c5',72],['e5',76],['g5',79],['c6',84]], base: 60 },
+];
+catalogo.pacotes.push({ id: 'reais', nome: 'Instrumentos acústicos', cor: '#8bb3db', sons: reais.map(r => {
+  const amostras = r.notas.map(([nota, raiz]) => ({ id: `reais/${r.id}-${nota}`, arquivo: `reais/${r.id}-${nota}.wav`, raiz }));
+  const principal = amostras.find(a => a.raiz === r.base);
+  return { id: `reais/${r.id}`, nome: r.nome, tipo: 'nota', arquivo: principal.arquivo, duracao: 3, raiz: r.base, amostras };
+}) });
 fs.writeFileSync(path.join(OUT, 'sons.json'), JSON.stringify(catalogo, null, 1) + '\n');
 console.log(`${arquivos} sons gerados em ${OUT} (${(total / 1048576).toFixed(2)} MB)`);

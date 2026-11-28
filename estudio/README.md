@@ -12,7 +12,7 @@ Abra `estudio/index.html` servido por HTTP (no GitHub Pages: `/estudio/`).
 | **Teclado** | Piano roll das faixas de notas (synth ou sampler): desenhar, mover, alongar, acordes (tríade/tétrade) na escala, quantizar, transpor, gerar baixo/acordes/melodia e teclado ao vivo (dedo, teclado do computador ou MIDI) com gravação. |
 | **Arranjo** | A música inteira: padrões em pistas por compasso, clipes de áudio (voz gravada ou importada), régua para escolher de onde tocar, dividir e duplicar clipes. |
 | **Mixer** | Volume, pan, mudo/solo, envios de eco e reverb, medidores e espectro do master. Cada faixa tem ainda EQ de 3 bandas, filtro, saturação e **sidechain**. |
-| **Sons** | Biblioteca própria com 65 sons em 8 pacotes (Trap, Boom Bap, Funk BR, House, Lo-fi, Percussão, Efeitos, Instrumentos afinados), importação de áudio, gravação pelo microfone e **editor de onda** (cortar, normalizar, fades, inverter, fatiar em pads por batidas). |
+| **Sons** | Biblioteca com 65 sons sintetizados e piano e violino acústicos em 9 pacotes (Trap, Boom Bap, Funk BR, House, Lo-fi, Percussão, Efeitos, Instrumentos afinados), importação de áudio, gravação pelo microfone e **editor de onda** (cortar, normalizar, fades, inverter, fatiar em pads por batidas). |
 | **Projeto** | Vários projetos, exportação e importação, preferências e teclado MIDI. |
 
 ### Gerador de ideias
@@ -43,7 +43,7 @@ Espaço tocar/parar · Ctrl+Z / Ctrl+Shift+Z desfazer/refazer · Ctrl+S salvar �
 
 ## Sons da biblioteca
 
-Gerados por `tools/make-estudio-sounds.js` (síntese pura: osciladores, ruído, filtros, envelopes, Karplus-Strong). São obra própria do projeto: uso livre, inclusive comercial — ver `sons/LICENCA.md`. Os WAV são baixados sob demanda e ficam em cache; o botão “Guardar todos para usar offline” baixa todos de uma vez.
+Os 65 sons sintetizados são gerados por `tools/make-estudio-sounds.js`. Piano e violino usam gravações CC0 da VCSL e VSCO 2 CE; o sampler escolhe a gravação mais próxima de cada nota. Fontes e licenças estão em `sons/LICENCA.md`. Os WAV são baixados sob demanda e ficam em cache; o botão “Guardar todos para usar offline” baixa todos de uma vez.
 
 ## Desenvolvimento
 

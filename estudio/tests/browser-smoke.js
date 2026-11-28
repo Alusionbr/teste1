@@ -34,6 +34,32 @@ const SAIDA = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "estudio-
   assert.deepEqual(inicial, { faixas: 0, arranjo: 0 }, "projeto novo começa vazio");
   await page.screenshot({ path: path.join(SAIDA, "01-vazio.png") });
 
+  // Multiamostras carregam, escolhem a nota mais próxima e renderizam offline.
+  const amostras = await page.evaluate(async () => {
+    await ENGINE.acordar();
+    const resultados = [];
+    for (const id of ["reais/piano", "reais/violino"]) {
+      await SONS.prepararSom(id);
+      const info = SONS.info(id);
+      const f = MODEL.criarFaixa("sampler", { som: id, raiz: info.raiz });
+      const baixa = SONS.amostraPara(f, 48), alta = SONS.amostraPara(f, 79);
+      const antiga = SONS.amostraPara({ tipo: "sampler", som: "instrumentos/piano-c4", raiz: 60 }, 72);
+      resultados.push({ baixa, alta, antiga, carregou: !!SONS.bufferPronto(baixa.id) && !!SONS.bufferPronto(alta.id) });
+      editar("teste de instrumento", p => {
+        p.faixas = [f]; p.padroes = [MODEL.criarPadrao("P", 16)]; p.padraoAtual = p.padroes[0].id; p.arranjo = [];
+        p.padroes[0].notas[f.id] = [{ i: 0, d: 4, n: 60, v: 0.8 }, { i: 8, d: 4, n: 76, v: 0.8 }];
+      }, { tudo: true });
+      const b = await ENGINE.renderizar({ modo: "padrao", repeticoes: 1, cauda: 0.5 });
+      resultados[resultados.length - 1].audivel = b.getChannelData(0).some(x => Math.abs(x) > 0.001);
+    }
+    return resultados;
+  });
+  for (const r of amostras) {
+    assert.notEqual(r.baixa.id, r.alta.id);
+    assert.equal(r.antiga.id, "instrumentos/piano-c4");
+    assert.ok(r.carregou && r.audivel);
+  }
+
   // Gerador: cada estilo cria faixas, notas e renderiza áudio audível sem estourar.
   const estilos = await page.evaluate(() => Object.keys(GENERATE.ESTILOS));
   for (const id of estilos) {

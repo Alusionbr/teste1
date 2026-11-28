@@ -6,7 +6,7 @@
  * IMPORTANTE: alterou qualquer arquivo do app, suba APP_VERSION (aqui),
  * VERSION (sw.js) e os ?v= de index.html. tests/contracts.test.js confere.
  */
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.1.0";
 
 const $ = (sel, el = document) => el.querySelector(sel);
 const $$ = (sel, el = document) => [...el.querySelectorAll(sel)];

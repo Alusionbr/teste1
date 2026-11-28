@@ -523,6 +523,123 @@
      "raiz": 72
     }
    ]
+  },
+  {
+   "id": "reais",
+   "nome": "Instrumentos acústicos",
+   "cor": "#8bb3db",
+   "sons": [
+    {
+     "id": "reais/piano",
+     "nome": "Piano acústico",
+     "tipo": "nota",
+     "arquivo": "reais/piano-d4.wav",
+     "duracao": 3,
+     "raiz": 62,
+     "amostras": [
+      {
+       "id": "reais/piano-c3",
+       "arquivo": "reais/piano-c3.wav",
+       "raiz": 48
+      },
+      {
+       "id": "reais/piano-e3",
+       "arquivo": "reais/piano-e3.wav",
+       "raiz": 52
+      },
+      {
+       "id": "reais/piano-g3",
+       "arquivo": "reais/piano-g3.wav",
+       "raiz": 55
+      },
+      {
+       "id": "reais/piano-b3",
+       "arquivo": "reais/piano-b3.wav",
+       "raiz": 59
+      },
+      {
+       "id": "reais/piano-d4",
+       "arquivo": "reais/piano-d4.wav",
+       "raiz": 62
+      },
+      {
+       "id": "reais/piano-f4",
+       "arquivo": "reais/piano-f4.wav",
+       "raiz": 65
+      },
+      {
+       "id": "reais/piano-a4",
+       "arquivo": "reais/piano-a4.wav",
+       "raiz": 69
+      },
+      {
+       "id": "reais/piano-c5",
+       "arquivo": "reais/piano-c5.wav",
+       "raiz": 72
+      },
+      {
+       "id": "reais/piano-g5",
+       "arquivo": "reais/piano-g5.wav",
+       "raiz": 79
+      }
+     ]
+    },
+    {
+     "id": "reais/violino",
+     "nome": "Violino",
+     "tipo": "nota",
+     "arquivo": "reais/violino-c4.wav",
+     "duracao": 3,
+     "raiz": 60,
+     "amostras": [
+      {
+       "id": "reais/violino-g3",
+       "arquivo": "reais/violino-g3.wav",
+       "raiz": 55
+      },
+      {
+       "id": "reais/violino-c4",
+       "arquivo": "reais/violino-c4.wav",
+       "raiz": 60
+      },
+      {
+       "id": "reais/violino-e4",
+       "arquivo": "reais/violino-e4.wav",
+       "raiz": 64
+      },
+      {
+       "id": "reais/violino-g4",
+       "arquivo": "reais/violino-g4.wav",
+       "raiz": 67
+      },
+      {
+       "id": "reais/violino-a4",
+       "arquivo": "reais/violino-a4.wav",
+       "raiz": 69
+      },
+      {
+       "id": "reais/violino-c5",
+       "arquivo": "reais/violino-c5.wav",
+       "raiz": 72
+      },
+      {
+       "id": "reais/violino-e5",
+       "arquivo": "reais/violino-e5.wav",
+       "raiz": 76
+      },
+      {
+       "id": "reais/violino-g5",
+       "arquivo": "reais/violino-g5.wav",
+       "raiz": 79
+      },
+      {
+       "id": "reais/violino-c6",
+       "arquivo": "reais/violino-c6.wav",
+       "raiz": 84
+      }
+     ]
+    }
+   ]
   }
  ]
 }

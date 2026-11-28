@@ -1,7 +1,10 @@
 # Licença dos sons da biblioteca
 
-Todos os arquivos desta pasta foram **gerados por síntese** pelo script `tools/make-estudio-sounds.js` deste repositório (osciladores, ruído, filtros, envelopes e o algoritmo de corda Karplus-Strong). Nenhum trecho foi gravado de instrumento de terceiros nem copiado de outro pacote de samples.
+Os 65 sons sintetizados pelo script `tools/make-estudio-sounds.js` são obra própria dedicada ao domínio público sob CC0 1.0. Podem ser usados, alterados e distribuídos, inclusive comercialmente.
 
-Eles são dedicados ao **domínio público (CC0 1.0)**: podem ser usados, alterados e distribuídos em qualquer música ou projeto, inclusive comercial, sem pedir permissão, sem crédito e sem pagamento.
+As gravações abaixo também são disponibilizadas sob CC0 1.0. Foram convertidas para WAV mono de 44,1 kHz, com até três segundos e fade de saída:
 
-Ao acrescentar sons a esta pasta, mantenha a regra: só entra som gerado pelo script ou com licença CC0 conferida e anotada aqui (nome, origem e link da licença).
+- Piano acústico Kawai, VCSL: [origem](https://github.com/sgossner/VCSL/tree/master/Chordophones/Zithers/Grand%20Piano%2C%20Kawai%20-%20Legacy/Sustains) · [licença CC0](https://github.com/sgossner/VCSL/blob/master/LICENSE).
+- Violino solo, arco com vibrato, VSCO 2 CE: [origem](https://github.com/sgossner/VSCO-2-CE/tree/master/Strings/Solo%20Violin/Arco%20Vib) · [licença CC0](https://github.com/sgossner/VSCO-2-CE/blob/master/LICENSE).
+
+As notas e suas raízes estão no catálogo `sons.json`. Só entram sons gerados pelo script ou com licença CC0 conferida e registrada aqui.

@@ -24,7 +24,10 @@ const SONS = (() => {
     } catch (e) {
       toast("Não consegui abrir a biblioteca de sons do app (sem internet na primeira visita?).", "erro");
     }
-    for (const p of catalogo.pacotes) for (const s of p.sons) porId.set(s.id, { ...s, pacote: p.id, pacoteNome: p.nome, cor: p.cor, doApp: true });
+    for (const p of catalogo.pacotes) for (const s of p.sons) {
+      porId.set(s.id, { ...s, pacote: p.id, pacoteNome: p.nome, cor: p.cor, doApp: true });
+      for (const a of s.amostras || []) porId.set(a.id, { ...a, doApp: true });
+    }
     await recarregarUsuario();
   }
   async function recarregarUsuario() {
@@ -65,6 +68,17 @@ const SONS = (() => {
     return p;
   }
   const bufferPronto = id => buffers.get(id) || null;
+  function amostraPara(f, nota) {
+    const s = info(f.som);
+    if (f.tipo !== "sampler" || !s || !s.amostras || !s.amostras.length) return { id: f.som, raiz: f.raiz };
+    const alvo = nota - f.raiz + s.raiz;
+    const a = s.amostras.reduce((melhor, atual) => Math.abs(atual.raiz - alvo) < Math.abs(melhor.raiz - alvo) ? atual : melhor);
+    return { id: a.id, raiz: a.raiz + f.raiz - s.raiz };
+  }
+  async function prepararSom(id) {
+    const s = info(id);
+    await Promise.all([id, ...((s && s.amostras) || []).map(a => a.id)].map(buffer));
+  }
 
   function idsDoProjeto(proj) {
     const ids = new Set();
@@ -74,7 +88,7 @@ const SONS = (() => {
   }
   async function prepararProjeto(proj) {
     const faltando = [];
-    await Promise.all(idsDoProjeto(proj).map(id => buffer(id).catch(() => faltando.push(id))));
+    await Promise.all(idsDoProjeto(proj).map(id => prepararSom(id).catch(() => faltando.push(id))));
     if (faltando.length) toast(`${faltando.length} som(ns) do projeto não estão neste aparelho. Importe o projeto completo (.zip) para trazê-los.`, "erro");
     return faltando;
   }
@@ -110,14 +124,14 @@ const SONS = (() => {
     const lista = catalogo.pacotes.flatMap(p => p.sons);
     let ok = 0;
     for (const s of lista) {
-      try { await buffer(s.id); ok++; } catch (e) { /* segue com os outros */ }
+      try { await prepararSom(s.id); ok++; } catch (e) { /* segue com os outros */ }
       if (progresso) progresso(ok, lista.length);
     }
     return { ok, total: lista.length };
   }
 
   return {
-    iniciar, recarregarUsuario, info, nome, buffer, bufferPronto, prepararProjeto, salvarBuffer, importarArquivo,
+    iniciar, recarregarUsuario, info, nome, buffer, bufferPronto, amostraPara, prepararSom, prepararProjeto, salvarBuffer, importarArquivo,
     bytesDoSom, renomear, apagar, baixarTodos, decodificar,
     get catalogo() { return catalogo; }, get usuario() { return usuario; },
   };

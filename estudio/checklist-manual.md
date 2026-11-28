@@ -33,6 +33,7 @@ Rode servindo por HTTP (`python3 -m http.server 8766 -d estudio`) no computador 
 - [ ] Medidores e espectro andam com a música.
 
 ## Sons
+- [ ] Tocar piano e violino acústicos em notas graves e agudas, ao vivo e no WAV exportado; conferir mudança suave entre amostras e projetos antigos.
 - [ ] Ouvir sons de cada pacote; “Usar” cria faixa ou troca o som da faixa selecionada.
 - [ ] Importar MP3/WAV (arrastar e escolher); gravar do microfone; editor: selecionar, cortar, normalizar, fades, inverter, fatiar por batidas → faixas.
 - [ ] “Guardar todos para usar offline”, depois modo avião: o app abre e todos os sons tocam.

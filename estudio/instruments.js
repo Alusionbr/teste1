@@ -85,8 +85,9 @@ const INSTR = (() => {
     // 808 deslizando: a nota anterior ainda soa → muda o tom dela em vez de bater de novo.
     if (f.tipo === "sampler" && aj.glide > 0 && estado.ultima && estado.ultima.fimNota > quando + 0.002 && estado.ultima.fim > quando) {
       const v = estado.ultima, t = 0.02 + aj.glide * 0.25;
-      for (const s of v.fontes) { s.playbackRate.setValueAtTime(v.taxa, quando); s.playbackRate.linearRampToValueAtTime(taxa, quando + t); }
-      v.taxa = taxa;
+      const taxaGlide = Math.pow(2, (nota - v.raiz + aj.afinacao) / 12);
+      for (const s of v.fontes) { s.playbackRate.setValueAtTime(v.taxa, quando); s.playbackRate.linearRampToValueAtTime(taxaGlide, quando + t); }
+      v.taxa = taxaGlide;
       const fimNota = quando + (dur ?? tocavel);
       v.amp.gain.cancelScheduledValues(Math.max(quando, v.fimNota - 0.001));
       v.amp.gain.setValueAtTime(v.pico, fimNota);
@@ -113,7 +114,7 @@ const INSTR = (() => {
     src.connect(amp); amp.connect(destino);
     src.start(quando, aj.reverso ? buf.duration - fimSom : ini, Math.max(0.001, (fimSom - ini)));
     src.stop(fim + 0.02);
-    const voz = { amp, fontes: [src], fim, fimNota, taxa, pico };
+    const voz = { amp, fontes: [src], fim, fimNota, taxa, pico, raiz: f.raiz };
     if (aj.corte && estado.grupos) estado.grupos[aj.corte] = voz;
     estado.ultima = voz;
     return voz;

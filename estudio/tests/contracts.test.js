@@ -70,3 +70,18 @@ test("presets usados pelos estilos existem no synth", () => {
   const G = require("../generate.js");
   for (const e of Object.values(G.ESTILOS)) for (const parte of [e.baixo, e.acordes, e.melodia]) if (parte && parte.preset) assert.ok(src.includes(`"${parte.preset}": P(`), parte.preset);
 });
+
+
+test("amostras acústicas têm arquivos e raízes válidas", () => {
+  const cat = JSON.parse(ler("sons/sons.json"));
+  for (const som of cat.pacotes.find(p => p.id === "reais").sons) {
+    assert.ok(som.amostras.length > 1);
+    for (const a of som.amostras) {
+      assert.ok(Number.isInteger(a.raiz));
+      const wav = fs.readFileSync(path.join(dir, "sons", a.arquivo));
+      assert.equal(wav.toString("ascii", 0, 4), "RIFF");
+      assert.equal(wav.readUInt16LE(22), 1);
+      assert.equal(wav.readUInt32LE(24), 44100);
+    }
+  }
+});

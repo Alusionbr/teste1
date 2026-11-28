@@ -173,7 +173,10 @@ const ENGINE = (() => {
     const dur = ev.dur * sp;
     const destino = ch.sessao || ch.entrada;
     if (f.tipo === "synth") INSTR.tocarSynth(g.c, destino, f.synth || INSTR.presetDe(f.preset), ev.nota + f.ajustes.afinacao, quando, dur, ev.vel, est);
-    else INSTR.tocarAmostra(g.c, destino, SONS.bufferPronto(f.som), f, ev.nota, quando, f.tipo === "bateria" ? null : dur, ev.vel, est);
+    else {
+      const a = SONS.amostraPara(f, ev.nota);
+      INSTR.tocarAmostra(g.c, destino, SONS.bufferPronto(a.id), { ...f, raiz: a.raiz }, ev.nota, quando, f.tipo === "bateria" ? null : dur, ev.vel, est);
+    }
     if (f.mix.fonteDuck) abaixar(g, proj, quando, ev.vel);
   }
   // Sidechain: as faixas com "duck" abaixam no instante em que a fonte toca.
@@ -305,7 +308,7 @@ const ENGINE = (() => {
   async function previa(faixaId, nota = 60, vel = 0.9) {
     await acordar();
     const f = MODEL.acharFaixa(APP.proj, faixaId); if (!f) return;
-    if (f.som) await SONS.buffer(f.som).catch(() => null);
+    if (f.som) await SONS.prepararSom(f.som).catch(() => null);
     sincronizar(grafo, APP.proj);
     const sp = MODEL.segPorPasso(APP.proj.bpm);
     tocarEvento(grafo, mapaPrevia, APP.proj, { faixaId, nota, vel, dur: f.tipo === "bateria" ? 1 : 2, p: 1 }, ctx.currentTime + 0.005, sp);
@@ -322,13 +325,13 @@ const ENGINE = (() => {
   async function iniciarNota(faixaId, nota, vel = 0.85) {
     await acordar();
     const f = MODEL.acharFaixa(APP.proj, faixaId); if (!f) return;
-    if (f.som) await SONS.buffer(f.som).catch(() => null);
+    if (f.som) await SONS.prepararSom(f.som).catch(() => null);
     const ch = grafo.canais.get(f.id); if (!ch) { sincronizar(grafo, APP.proj); }
     const canal = grafo.canais.get(f.id); if (!canal) return;
     const est = estadoDe(mapaPrevia, f.id), quando = ctx.currentTime + 0.003;
     let voz;
     if (f.tipo === "synth") voz = INSTR.tocarSynth(ctx, canal.entrada, f.synth || INSTR.presetDe(f.preset), nota + f.ajustes.afinacao, quando, null, vel, est);
-    else { voz = INSTR.tocarAmostra(ctx, canal.entrada, SONS.bufferPronto(f.som), f, nota, quando, f.tipo === "bateria" ? null : 30, vel, est); }
+    else { const a = SONS.amostraPara(f, nota); voz = INSTR.tocarAmostra(ctx, canal.entrada, SONS.bufferPronto(a.id), { ...f, raiz: a.raiz }, nota, quando, f.tipo === "bateria" ? null : 30, vel, est); }
     vivas.set(`${faixaId}:${nota}`, { voz, f });
   }
   function soltarNota(faixaId, nota) {
