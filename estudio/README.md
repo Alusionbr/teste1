@@ -11,7 +11,7 @@ Abra `estudio/index.html` servido por HTTP (no GitHub Pages: `/estudio/`).
 | **Batida** | Sequenciador de passos (16, 32 ou 64) com força, repique (rufo de chimbal), chance (batida que toca às vezes), mudo/solo, vários padrões, **Pads** para tocar com o dedo e gravar ao vivo, e o **gerador de ideias** em 10 estilos. |
 | **Teclado** | Piano roll das faixas de notas (synth ou sampler): desenhar, mover, alongar, acordes (tríade/tétrade) na escala, quantizar, transpor, gerar baixo/acordes/melodia e teclado ao vivo (dedo, teclado do computador ou MIDI) com gravação. |
 | **Arranjo** | A música inteira: padrões em pistas por compasso, clipes de áudio (voz gravada ou importada), régua para escolher de onde tocar, dividir e duplicar clipes. |
-| **Mixer** | Volume, pan, mudo/solo, envios de eco e reverb estéreo baseado no Freeverb, medidores e espectro do master. Cada faixa tem ainda EQ de 3 bandas, filtro, saturação e **sidechain**. |
+| **Mixer** | Volume, pan, mudo/solo, envios de eco e reverb estéreo baseado no Freeverb, medidores e espectro do master. Cada faixa tem ainda EQ de 3 bandas, filtro, saturação, chorus, bitcrusher, delay ping-pong e **sidechain**. |
 | **Sons** | Biblioteca com 65 sons sintetizados e piano e violino acústicos em 9 pacotes (Trap, Boom Bap, Funk BR, House, Lo-fi, Percussão, Efeitos, Instrumentos afinados), importação de áudio, gravação pelo microfone e **editor de onda** (cortar, normalizar, fades, inverter, fatiar em pads por batidas). |
 | **Projeto** | Vários projetos, exportação e importação, preferências e teclado MIDI. |
 

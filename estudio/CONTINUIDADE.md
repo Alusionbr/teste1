@@ -2,9 +2,9 @@
 
 Documento para quem for continuar o desenvolvimento (pessoa ou assistente de código). Leia inteiro antes de mexer. Uso do app: `README.md`. Teste manual: `checklist-manual.md`.
 
-## Estado atual (versão 1.2.0)
+## Estado atual (versão 1.3.0)
 
-Funciona e está testado: sequenciador, piano roll, synth subtrativo com 18 timbres, sampler com glide (808 deslizando), pads, gerador em 10 estilos, arranjo com pistas de padrões e de áudio, gravação de voz alinhada à batida, mixer com EQ/filtro/saturação/eco/reverb/sidechain, editor de onda com fatiamento, biblioteca de 65 sons sintetizados e piano e violino acústicos CC0 com multiamostra, exportação WAV/stems/MIDI/projeto .zip, importação de MIDI/áudio/projeto, Web MIDI, PWA offline.
+Funciona e está testado: sequenciador, piano roll, synth subtrativo com 18 timbres, sampler com glide (808 deslizando), pads, gerador em 10 estilos, arranjo com pistas de padrões e de áudio, gravação de voz alinhada à batida, mixer com EQ/filtro/saturação/eco/reverb/chorus/bitcrusher/delay ping-pong/sidechain, editor de onda com fatiamento, biblioteca de 65 sons sintetizados e piano e violino acústicos CC0 com multiamostra, exportação WAV/stems/MIDI/projeto .zip, importação de MIDI/áudio/projeto, Web MIDI, PWA offline.
 
 ## Arquitetura
 
@@ -43,7 +43,7 @@ Os arquivos PUROS rodam no Node (`node --test`): mantenha-os sem DOM e sem Web A
 11. **Biblioteca de sons é obra própria.** Só entra som gerado pelo `tools/make-estudio-sounds.js` ou com licença CC0 conferida e registrada em `sons/LICENCA.md`. Não baixar pacotes de terceiros com licença duvidosa (é publicado no GitHub Pages).
 12. **Sons do usuário ficam no aparelho.** Gravações nunca vão para servidor; viajam só no .zip do projeto, quando o usuário exporta.
 
-O reverb em `engine.js` calcula uma resposta ao impulso estéreo a partir da rede de filtros Freeverb de Jezar (domínio público); o mesmo impulso alimenta o grafo ao vivo e o render offline.
+Os efeitos por faixa em `engine.js` usam chorus modulado, quantização de amplitude e delay ping-pong sincronizado ao BPM; os controles começam em zero em projetos antigos. O reverb em `engine.js` calcula uma resposta ao impulso estéreo a partir da rede de filtros Freeverb de Jezar (domínio público); o mesmo impulso alimenta o grafo ao vivo e o render offline.
 
 Amostras acústicas: `sons/sons.json` lista `amostras` com id, arquivo e raiz; `SONS.prepararSom` carrega o conjunto antes de tocar ou renderizar e `SONS.amostraPara` escolhe a nota mais próxima. O script de síntese preserva e cataloga os WAV CC0 já convertidos; fontes e licença estão em `sons/LICENCA.md`. Projetos antigos e sons do usuário continuam usando uma amostra.
 
@@ -53,7 +53,7 @@ Amostras acústicas: `sons/sons.json` lista `amostras` com id, arquivo e raiz; `
 projeto = { formato:"pulso-estudio", versao:1, id, nome, bpm, swing, tonica, escala,
   faixas:[{ id, nome, tipo:"bateria"|"synth"|"sampler"|"audio", cor, papel, som, raiz, preset, synth,
             ajustes:{afinacao, ataque, liberacao, inicio, fim, reverso, corte, glide},
-            mix:{volume, pan, mudo, solo, eco, reverb, drive, filtro:{tipo,freq,q}, eq:{grave,medio,agudo}, duck, fonteDuck} }],
+            mix:{volume, pan, mudo, solo, eco, reverb, drive, chorus, bitcrusher, pingpong, filtro:{tipo,freq,q}, eq:{grave,medio,agudo}, duck, fonteDuck} }],
   padroes:[{ id, nome, passos:16|32|48|64,
              celulas:{ [faixaId]: [{i, v, r, p}] },   // bateria: passo, força, repique, chance
              notas:{ [faixaId]: [{i, d, n, v}] } }],  // synth/sampler: início, duração (passos), nota MIDI, força
@@ -83,7 +83,7 @@ Unidade de tempo: **passo = semicolcheia** (16 por compasso 4/4). Swing atrasa o
 1. Seleção múltipla, copiar/colar e velocidade por nota no piano roll.
 2. Automação (volume, filtro, pan) desenhada no arranjo.
 3. Time-stretch simples para encaixar loops importados no BPM (detecção de BPM já tem a base em `EDITOR.transientes`).
-4. Efeitos extras por faixa: chorus, bitcrusher (lo-fi), delay ping-pong.
+4. Aperfeiçoar os controles dos efeitos por faixa.
 5. Exportar MP3/OGG direto (MediaRecorder do render ou encoder próprio em JS).
 6. Gravar várias tomadas e escolher a melhor (comping).
 7. Afinação automática leve na voz (detecção de tom + correção para a escala do projeto).

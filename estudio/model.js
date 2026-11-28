@@ -31,7 +31,7 @@
   function mixPadrao() {
     return {
       volume: 0.8, pan: 0, mudo: false, solo: false,
-      eco: 0, reverb: 0, drive: 0,
+      eco: 0, reverb: 0, drive: 0, chorus: 0, bitcrusher: 0, pingpong: 0,
       filtro: { tipo: "lowpass", freq: 20000, q: 0.7 },
       eq: { grave: 0, medio: 0, agudo: 0 },
       duck: 0,          // quanto esta faixa abaixa quando a fonte do sidechain toca (0..1)
@@ -104,6 +104,7 @@
     base.mix = {
       volume: num(m.volume, 0.8, 0, 1.5), pan: num(m.pan, 0, -1, 1), mudo: !!m.mudo, solo: !!m.solo,
       eco: num(m.eco, 0, 0, 1), reverb: num(m.reverb, 0, 0, 1), drive: num(m.drive, 0, 0, 1),
+      chorus: num(m.chorus, 0, 0, 1), bitcrusher: num(m.bitcrusher, 0, 0, 1), pingpong: num(m.pingpong, 0, 0, 1),
       filtro: { tipo: ["lowpass", "highpass", "bandpass"].includes(filtro.tipo) ? filtro.tipo : "lowpass", freq: num(filtro.freq, filtro.tipo === "highpass" ? 20 : 20000, 20, 20000), q: num(filtro.q, 0.7, 0.1, 20) },
       eq: { grave: num(eq.grave, 0, -18, 18), medio: num(eq.medio, 0, -18, 18), agudo: num(eq.agudo, 0, -18, 18) },
       duck: num(m.duck, 0, 0, 1), fonteDuck: !!m.fonteDuck,

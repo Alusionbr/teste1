@@ -155,3 +155,15 @@ test("ZIP: grava e lê de volta, com nomes acentuados", () => {
   assert.deepEqual([...volta[1].dados], [1, 2, 3, 250]);
   assert.equal(FORMATS.crc32(FORMATS.utf8("123456789")), 0xcbf43926);
 });
+
+
+test("modelo: efeitos novos são preservados e projetos antigos começam sem efeito", () => {
+  const f = MODEL.criarFaixa("bateria");
+  const p = MODEL.criarProjeto(); p.faixas.push(f);
+  delete f.mix.chorus; delete f.mix.bitcrusher; delete f.mix.pingpong;
+  let mix = MODEL.normalizarProjeto(p).faixas[0].mix;
+  assert.equal(mix.chorus, 0); assert.equal(mix.bitcrusher, 0); assert.equal(mix.pingpong, 0);
+  f.mix.chorus = 0.7; f.mix.bitcrusher = 2; f.mix.pingpong = 0.4;
+  mix = MODEL.normalizarProjeto(p).faixas[0].mix;
+  assert.equal(mix.chorus, 0.7); assert.equal(mix.bitcrusher, 1); assert.equal(mix.pingpong, 0.4);
+});

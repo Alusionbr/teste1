@@ -95,7 +95,8 @@
     sec.append(h("div", { class: "grupo-controles" },
       ctl(f, "Volume", "mix.volume", 0, 1.5, fmt.pct), ctl(f, "Pan", "mix.pan", -1, 1, fmt.pan),
       ctl(f, "Eco", "mix.eco", 0, 1, fmt.pct), ctl(f, "Reverb", "mix.reverb", 0, 1, fmt.pct),
-      ctl(f, "Saturação", "mix.drive", 0, 1, fmt.pct), ctl(f, "Sidechain (abaixar)", "mix.duck", 0, 1, fmt.pct)));
+      ctl(f, "Saturação", "mix.drive", 0, 1, fmt.pct), ctl(f, "Chorus", "mix.chorus", 0, 1, fmt.pct),
+      ctl(f, "Bitcrusher", "mix.bitcrusher", 0, 1, fmt.pct), ctl(f, "Delay ping-pong", "mix.pingpong", 0, 1, fmt.pct), ctl(f, "Sidechain (abaixar)", "mix.duck", 0, 1, fmt.pct)));
     sec.append(h("div", { class: "sec" }, h("h3", {}, "Equalizador"), h("div", { class: "grupo-controles tres" },
       ctl(f, "Grave", "mix.eq.grave", -18, 18, fmt.db, { passo: 0.5 }), ctl(f, "Médio", "mix.eq.medio", -18, 18, fmt.db, { passo: 0.5 }), ctl(f, "Agudo", "mix.eq.agudo", -18, 18, fmt.db, { passo: 0.5 }))));
     sec.append(h("div", { class: "sec" }, h("h3", {}, "Filtro do canal"), h("div", { class: "grupo-controles" },

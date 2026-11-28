@@ -30,6 +30,7 @@ Rode servindo por HTTP (`python3 -m http.server 8766 -d estudio`) no computador 
 ## Mixer e efeitos
 - [ ] Faders, pan, mudo/solo, eco e reverb respondem na hora sem estalo.
 - [ ] Reverb: comparar som seco e com envio, ouvir a cauda estéreo e conferir o WAV exportado.
+- [ ] Chorus, bitcrusher e delay ping-pong: ajustar por faixa, desfazer/refazer, conferir estéreo e WAV/stems.
 - [ ] EQ, filtro, saturação; sidechain (kick comanda, baixo abaixa) “respira”.
 - [ ] Medidores e espectro andam com a música.
 

@@ -110,7 +110,11 @@ const ENGINE = (() => {
     return b;
   }
 
-  function montarCanal(c, g, f) {
+  // Quantização de amplitude em 4 bits; o controle mistura sinal seco e processado.
+  const curvaBits = new Float32Array(65537);
+  for (let i = 0; i < curvaBits.length; i++) curvaBits[i] = Math.round((i / 32768 - 1) * 8) / 8;
+
+  function montarCanal(c, g, f, bpm) {
     const ch = {};
     ch.entrada = c.createGain();
     ch.grave = c.createBiquadFilter(); ch.grave.type = "lowshelf"; ch.grave.frequency.value = 120;
@@ -118,14 +122,38 @@ const ENGINE = (() => {
     ch.agudo = c.createBiquadFilter(); ch.agudo.type = "highshelf"; ch.agudo.frequency.value = 7000;
     ch.filtro = c.createBiquadFilter();
     ch.drive = c.createWaveShaper(); ch.drive.oversample = "2x";
+    ch.bits = c.createWaveShaper(); ch.bits.curve = curvaBits;
+    ch.bitsSeco = c.createGain(); ch.bitsMolhado = c.createGain(); ch.bitsSaida = c.createGain();
+    ch.bitsSeco.gain.value = 1 - (f.mix.bitcrusher || 0); ch.bitsMolhado.gain.value = f.mix.bitcrusher || 0;
+    ch.chorusDelay = c.createDelay(0.05); ch.chorusDelay.delayTime.value = 0.018;
+    ch.chorusLfo = c.createOscillator(); ch.chorusLfo.frequency.value = 0.8;
+    ch.chorusProf = c.createGain(); ch.chorusProf.gain.value = 0.004;
+    ch.chorusNivel = c.createGain(); ch.chorusNivel.gain.value = (f.mix.chorus || 0) * 0.65;
+    ch.chorusLfo.connect(ch.chorusProf); ch.chorusProf.connect(ch.chorusDelay.delayTime); ch.chorusLfo.start();
+    ch.pingEntrada = c.createGain(); ch.pingEntrada.gain.value = (f.mix.pingpong || 0) * 0.65;
+    ch.pingL = c.createDelay(2); ch.pingR = c.createDelay(2);
+    ch.pingL.delayTime.value = ch.pingR.delayTime.value = 60 / bpm * 0.5;
+    ch.pingL.channelCount = ch.pingR.channelCount = 1;
+    ch.pingL.channelCountMode = ch.pingR.channelCountMode = "explicit";
+    ch.pingRetL = c.createGain(); ch.pingRetR = c.createGain();
+    ch.pingRetL.gain.value = ch.pingRetR.gain.value = 0.35;
+    ch.pingStereo = c.createChannelMerger(2);
+    ch.pingEntrada.connect(ch.pingL); ch.pingL.connect(ch.pingRetL); ch.pingRetL.connect(ch.pingR);
+    ch.pingR.connect(ch.pingRetR); ch.pingRetR.connect(ch.pingL);
+    ch.pingL.connect(ch.pingStereo, 0, 0); ch.pingR.connect(ch.pingStereo, 0, 1);
+    ch.pingStereo.connect(g.soma);
     ch.duck = c.createGain();
     ch.volume = c.createGain();
     ch.pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
     ch.eco = c.createGain(); ch.reverb = c.createGain();
     ch.medidor = c.createAnalyser(); ch.medidor.fftSize = 256;
     ch.entrada.connect(ch.grave); ch.grave.connect(ch.medio); ch.medio.connect(ch.agudo); ch.agudo.connect(ch.filtro);
-    ch.filtro.connect(ch.drive); ch.drive.connect(ch.duck); ch.duck.connect(ch.volume); ch.volume.connect(ch.pan);
-    ch.pan.connect(g.soma); ch.pan.connect(ch.eco); ch.pan.connect(ch.reverb); ch.pan.connect(ch.medidor);
+    ch.filtro.connect(ch.drive);
+    ch.drive.connect(ch.bitsSeco); ch.bitsSeco.connect(ch.bitsSaida);
+    ch.drive.connect(ch.bits); ch.bits.connect(ch.bitsMolhado); ch.bitsMolhado.connect(ch.bitsSaida);
+    ch.bitsSaida.connect(ch.duck); ch.bitsSaida.connect(ch.chorusDelay); ch.chorusDelay.connect(ch.chorusNivel); ch.chorusNivel.connect(ch.duck);
+    ch.duck.connect(ch.volume); ch.volume.connect(ch.pan);
+    ch.pan.connect(g.soma); ch.pan.connect(ch.pingEntrada); ch.pan.connect(ch.eco); ch.pan.connect(ch.reverb); ch.pan.connect(ch.medidor);
     ch.eco.connect(g.ecoEntrada); ch.reverb.connect(g.reverbEntrada);
     ajustarCanal(c, ch, f);
     return ch;
@@ -140,6 +168,8 @@ const ENGINE = (() => {
     alvo(ch.volume.gain, m.volume * (m.drive > 0 ? 1 - m.drive * 0.35 : 1));
     if (ch.pan.pan) alvo(ch.pan.pan, m.pan);
     alvo(ch.eco.gain, m.eco * 0.8); alvo(ch.reverb.gain, m.reverb);
+    alvo(ch.bitsSeco.gain, 1 - (m.bitcrusher || 0)); alvo(ch.bitsMolhado.gain, m.bitcrusher || 0);
+    alvo(ch.chorusNivel.gain, (m.chorus || 0) * 0.65); alvo(ch.pingEntrada.gain, (m.pingpong || 0) * 0.65);
   }
   function montarGrafo(c, proj) {
     const g = { c, canais: new Map() };
@@ -166,14 +196,19 @@ const ENGINE = (() => {
     if (!g || !proj) return;
     const c = g.c;
     const ids = new Set(proj.faixas.map(f => f.id));
-    for (const [id, ch] of g.canais) if (!ids.has(id)) { try { ch.pan.disconnect(); ch.entrada.disconnect(); } catch (e) { /* já desligado */ } g.canais.delete(id); }
+    for (const [id, ch] of g.canais) if (!ids.has(id)) { try { ch.chorusLfo.stop(); ch.chorusLfo.disconnect(); ch.pan.disconnect(); ch.pingStereo.disconnect(); ch.entrada.disconnect(); } catch (e) { /* já desligado */ } g.canais.delete(id); }
     for (const f of proj.faixas) {
       if (g.canais.has(f.id)) ajustarCanal(c, g.canais.get(f.id), f);
       else {
-        const ch = montarCanal(c, g, f);
+        const ch = montarCanal(c, g, f, proj.bpm);
         if (c === ctx && T.tocando) { ch.sessao = c.createGain(); ch.sessao.connect(ch.entrada); }
         g.canais.set(f.id, ch);
       }
+    }
+    for (const ch of g.canais.values()) {
+      const tempo = 60 / proj.bpm * 0.5;
+      ch.pingL.delayTime.setTargetAtTime(tempo, c.currentTime, 0.05);
+      ch.pingR.delayTime.setTargetAtTime(tempo, c.currentTime, 0.05);
     }
     const m = proj.master;
     g.cola.threshold.value = -6 - m.cola * 18; g.cola.ratio.value = 1.5 + m.cola * 3; g.cola.attack.value = 0.02; g.cola.release.value = 0.2; g.cola.knee.value = 8;

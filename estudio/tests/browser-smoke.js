@@ -77,6 +77,35 @@ const SAIDA = process.argv[2] || fs.mkdtempSync(path.join(os.tmpdir(), "estudio-
   });
   assert.ok(reverb.energia > 0.001 && reverb.diferenca > 0.01 && reverb.finito, "reverb estéreo com cauda finita");
 
+  // Cada efeito altera a exportação sem gerar valores inválidos.
+  const efeitos = await page.evaluate(async () => {
+    editar("teste de efeitos", p => {
+      const f = MODEL.criarFaixa("sampler", { som: "instrumentos/piano-c4", raiz: 60 });
+      p.faixas = [f]; p.padroes = [MODEL.criarPadrao("P", 16)]; p.padraoAtual = p.padroes[0].id; p.arranjo = [];
+      p.padroes[0].notas[f.id] = [{ i: 0, d: 4, n: 60, v: 0.8 }];
+    }, { tudo: true });
+    const render = async () => {
+      const b = await ENGINE.renderizar({ modo: "padrao", repeticoes: 1, cauda: 1 });
+      return [Array.from(b.getChannelData(0)), Array.from(b.getChannelData(1))];
+    };
+    const seco = await render(), resultados = {};
+    for (const nome of ["chorus", "bitcrusher", "pingpong"]) {
+      editar("efeito", p => { p.faixas[0].mix[nome] = 1; }, { leve: true });
+      const molhado = await render();
+      let diferenca = 0, estereo = 0, finito = true;
+      for (let i = 0; i < seco[0].length; i++) {
+        diferenca += Math.abs(molhado[0][i] - seco[0][i]);
+        estereo += Math.abs(molhado[0][i] - molhado[1][i]);
+        if (!Number.isFinite(molhado[0][i]) || !Number.isFinite(molhado[1][i])) finito = false;
+      }
+      resultados[nome] = { diferenca, estereo, finito };
+      editar("efeito", p => { p.faixas[0].mix[nome] = 0; }, { leve: true });
+    }
+    return resultados;
+  });
+  for (const [nome, r] of Object.entries(efeitos)) assert.ok(r.finito && r.diferenca > 1, nome + " altera o áudio");
+  assert.ok(efeitos.pingpong.estereo > 1, "ping-pong alterna os canais");
+
   // Gerador: cada estilo cria faixas, notas e renderiza áudio audível sem estourar.
   const estilos = await page.evaluate(() => Object.keys(GENERATE.ESTILOS));
   for (const id of estilos) {
