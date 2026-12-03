@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Página não encontrada | Céu Natal</title>
+  <!-- Estilo embutido de propósito: esta página pode ser servida em qualquer caminho,
+       então não depende de arquivos com caminho relativo. -->
+  <style>
+    body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0d1030;color:#f4f1e8;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;text-align:center;padding:1.5rem;box-sizing:border-box}
+    main{max-width:560px}
+    .icone{font-size:3rem;color:#e8c26a}
+    h1{font-family:Georgia,'Times New Roman',serif;font-size:clamp(2rem,6vw,3rem);margin:.3em 0}
+    p{color:#c3c7e0;line-height:1.6}
+    a{display:inline-block;margin:.4rem;padding:.8rem 1.4rem;border-radius:999px;font-weight:700;text-decoration:none}
+    .btn{background:#e8c26a;color:#0d1030}
+    .sec{color:#e8c26a;border:1px solid #8b89a8}
+    a:focus-visible{outline:2px solid #e8c26a;outline-offset:3px}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="icone" aria-hidden="true">✦</div>
+    <h1>Essa estrela saiu do mapa</h1>
+    <p>A página que você procurou não existe ou mudou de lugar. Que tal recomeçar pelo céu de hoje?</p>
+    <!-- Os links da raiz funcionam mesmo quando a 404 é exibida em um caminho profundo. -->
+    <a class="btn" href="/">Ir para o início</a>
+    <a class="sec" href="/ceu-do-dia.html">Ver o céu do dia</a>
+    <a class="sec" href="/signos/">Ver os signos</a>
+  </main>
+  <script>
+    if (/\.github\.io$/i.test(location.hostname)) {
+      const base = location.pathname.startsWith('/teste1/') ? '/teste1/ceu-natal' : '';
+      for (const link of document.querySelectorAll('main a')) {
+        link.setAttribute('href', base + link.getAttribute('href'));
+      }
+    }
+  </script>
+</body>
+</html>

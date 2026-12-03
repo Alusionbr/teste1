@@ -1,0 +1,31 @@
+# Cabeçalhos do Cloudflare Pages (ignorado pelo GitHub Pages).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-smjsQEfklp6De0dR56AS05YmBSuH/nP6g0mb30vuNF8='; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+
+# Cache: uma regra por pasta, sem sobreposição (regras que casam no mesmo
+# caminho somam o cabeçalho e geravam max-age duplicado nas fontes).
+# A API (/api/*) define os próprios cabeçalhos em functions/api/lista.js.
+/assets/fonts/*
+  Cache-Control: public, max-age=2592000
+
+/assets/css/*
+  Cache-Control: public, max-age=86400
+
+/assets/js/*
+  Cache-Control: public, max-age=86400
+
+/assets/img/*
+  Cache-Control: public, max-age=86400
+
+/assets/data/*
+  Cache-Control: public, max-age=86400
+
+/scripts/*
+  X-Robots-Tag: noindex
+
+/LEIA-ME-LANCAMENTO.md
+  X-Robots-Tag: noindex
