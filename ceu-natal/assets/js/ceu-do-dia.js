@@ -1,5 +1,5 @@
 /*
- * Céu do dia: fase e signo da Lua, planetas retrógrados, aspectos exatos,
+ * Céu do dia: fase e signo da Lua, planetas retrógrados, aspectos próximos (orbe ≤ 1° ao meio-dia),
  * previsão por signo (Lua passando pelas casas solares) e previsão personalizada
  * (trânsitos do dia sobre o mapa natal de uma pessoa).
  * Depende de MapaAstral (astro.js). Funciona no navegador e no Node.
@@ -147,6 +147,7 @@
     return {
       data: h.ano + '-' + pad(h.mes) + '-' + pad(h.dia),
       dataTexto: pad(h.dia) + '/' + pad(h.mes) + '/' + h.ano,
+      planetas: c.planetas,
       sol: sol,
       lua: lua,
       fase: fase,

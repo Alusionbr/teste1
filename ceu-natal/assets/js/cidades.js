@@ -95,62 +95,103 @@
     }).catch(function(){return buscarCapitais(termo);});
   }
 
-  /* Liga um campo de texto a uma lista de sugestões. Retorna () => cidade escolhida (ou null). */
+  /* Liga um campo de texto a uma lista de sugestões (combobox ARIA).
+   * O foco fica sempre no campo: as setas movem a opção ativa (aria-activedescendant),
+   * Enter escolhe, Escape fecha a lista e descarta a busca pendente.
+   * Editar o texto fecha a lista anterior na hora, para não escolher uma opção velha. */
   function autocompletar(input, lista) {
-    var escolhida = null, timer, versao=0;
+    var escolhida = null, timer, versao = 0, ativa = -1;
     var aviso = input.id ? document.getElementById(input.id + '-status') : null;
     if (aviso) input.setAttribute('aria-describedby', ((input.getAttribute('aria-describedby') || '') + ' ' + aviso.id).trim());
     input.setAttribute('role', 'combobox');
     input.setAttribute('aria-expanded', 'false');
     input.setAttribute('aria-haspopup', 'listbox');
-    function mostrar(aberta) { lista.hidden = !aberta; input.setAttribute('aria-expanded', String(aberta)); }
+    input.setAttribute('aria-autocomplete', 'list');
+    if (lista.id) input.setAttribute('aria-controls', lista.id);
+    lista.setAttribute('role', 'listbox');
+
+    function opcoes() { return lista.querySelectorAll('[role="option"]'); }
+    function marcar(i) {
+      var ops = opcoes();
+      ativa = ops.length ? (i + ops.length) % ops.length : -1;
+      for (var k = 0; k < ops.length; k++) {
+        var sim = k === ativa;
+        ops[k].setAttribute('aria-selected', String(sim));
+        ops[k].classList.toggle('ativa', sim);
+      }
+      if (ativa >= 0) { input.setAttribute('aria-activedescendant', ops[ativa].id); ops[ativa].scrollIntoView({ block: 'nearest' }); }
+      else input.removeAttribute('aria-activedescendant');
+    }
+    function mostrar(aberta) {
+      lista.hidden = !aberta;
+      input.setAttribute('aria-expanded', String(aberta));
+      if (!aberta) { ativa = -1; input.removeAttribute('aria-activedescendant'); }
+    }
+    function fechar() { mostrar(false); lista.innerHTML = ''; }
     function dizer(texto) { if (aviso) aviso.textContent = texto; }
+    function cancelarPendente() { versao++; clearTimeout(timer); timer = undefined; }
+    function selecionar(c) {
+      cancelarPendente();
+      escolhida = c;
+      input.value = c.nome + (c.detalhe ? ' — ' + c.detalhe : '');
+      fechar();
+      dizer('Cidade selecionada: ' + input.value + '.');
+    }
+
     input.addEventListener('input', function () {
       escolhida = null;
-      var atual=++versao;
-      clearTimeout(timer);
+      cancelarPendente();
+      fechar();
+      var atual = versao;
       var termo = input.value.trim();
-      if (termo.length < 3) { mostrar(false); dizer('Digite pelo menos três letras da cidade.'); return; }
+      if (termo.length < 3) { dizer('Digite pelo menos três letras da cidade.'); return; }
       dizer('Buscando cidades…');
       timer = setTimeout(function () {
         buscarCidades(termo).then(function (res) {
-          if(atual!==versao)return;
-          lista.innerHTML = '';
+          if (atual !== versao) return;
+          timer = undefined;
           res.forEach(function (c, idx) {
             var li = document.createElement('li');
             li.setAttribute('role', 'option');
+            li.setAttribute('aria-selected', 'false');
             li.id = lista.id + '-opcao-' + idx;
-            li.tabIndex=0;
-            li.addEventListener('keydown',function(e){
-              if(e.key==='Enter'||e.key===' '){e.preventDefault();selecionar();input.focus();}
-              else if(e.key==='ArrowDown'){e.preventDefault();(li.nextElementSibling||lista.firstElementChild).focus();}
-              else if(e.key==='ArrowUp'){e.preventDefault();(li.previousElementSibling||input).focus();}
-              else if(e.key==='Escape'){e.preventDefault();mostrar(false);input.focus();}
-            });
             li.innerHTML = '<strong></strong> <span></span>';
             li.firstChild.textContent = c.nome;
             li.lastChild.textContent = c.detalhe;
-            function selecionar() {
-              escolhida = c;
-              input.value = c.nome + (c.detalhe ? ' — ' + c.detalhe : '');
-              mostrar(false);
-              dizer('Cidade selecionada: ' + input.value + '.');
-            }
-            li.addEventListener('mousedown',function(e){e.preventDefault();selecionar();});
-            li.addEventListener('click',selecionar);
+            li.addEventListener('mousedown', function (e) { e.preventDefault(); }); // mantém o foco no campo
+            li.addEventListener('click', function () { selecionar(c); input.focus(); });
+            li._cidade = c;
             lista.appendChild(li);
           });
           mostrar(!!res.length);
-          dizer(res.reduzida ? 'Busca ampliada indisponível. Mostrando apenas capitais brasileiras.' : res.length ? res.length + ' cidades encontradas. Use a seta para baixo e Enter para escolher.' : 'Nenhuma cidade encontrada. Confira o nome ou tente outra grafia.');
+          dizer(res.reduzida ? 'Busca ampliada indisponível. Mostrando apenas capitais brasileiras.' : res.length ? res.length + ' cidades encontradas. Use as setas e Enter para escolher.' : 'Nenhuma cidade encontrada. Confira o nome ou tente outra grafia.');
         });
       }, 300);
     });
-    input.addEventListener('keydown',function(e){if(e.key==='ArrowDown'&&!lista.hidden&&lista.firstChild){e.preventDefault();lista.firstChild.focus();}if(e.key==='Escape')mostrar(false);});
+
+    input.addEventListener('keydown', function (e) {
+      var aberta = !lista.hidden && opcoes().length > 0;
+      if (e.key === 'ArrowDown' && aberta) { e.preventDefault(); marcar(ativa + 1); }
+      else if (e.key === 'ArrowUp' && aberta) { e.preventDefault(); marcar(ativa < 0 ? -1 : ativa - 1); }
+      else if (e.key === 'Enter' && aberta && ativa >= 0) { e.preventDefault(); selecionar(opcoes()[ativa]._cidade); }
+      else if (e.key === 'Escape') {
+        if (aberta || timer) e.preventDefault();
+        cancelarPendente();
+        fechar();
+        if (aberta) dizer('Sugestões fechadas.');
+        else if (aviso && aviso.textContent === 'Buscando cidades…') dizer('Busca cancelada.');
+      }
+    });
+    input.addEventListener('blur', function () {
+      cancelarPendente();
+      fechar();
+      if (!escolhida) dizer('');
+    });
+
     return {
       obter: function () { return escolhida; },
-      definir: function (c) { escolhida = c; input.value = c.nome + (c.detalhe ? ' — ' + c.detalhe : ''); dizer('Cidade selecionada: ' + input.value + '.'); },
+      definir: selecionar,
       resolver: function () { return Promise.resolve(escolhida); }
-
     };
   }
 
