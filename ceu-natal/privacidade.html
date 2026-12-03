@@ -1,9 +1,89 @@
-<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>Privacidade | Céu Natal</title><link rel="stylesheet" href="assets/css/style.css"><meta name="robots" content="noindex, nofollow">
-</head><body><header class="cabecalho"><a href="index.html" class="logo">✦ Céu Natal</a><nav><a href="index.html#calcular">Mapa grátis</a><a href="compatibilidade.html">Compatibilidade</a></nav></header><main><article class="cartao pagina-texto"><h1>Privacidade</h1><p>Versão 2.1 · Novembro de 2026</p><h2>O formulário do site</h2><p>O mapa é calculado no navegador. Não enviamos o nome, a data ou a hora de nascimento para um serviço de cálculo. Os campos e resultados não são guardados em armazenamento local. O navegador, o Telegram e os arquivos que você imprimir ou salvar têm seus próprios mecanismos de histórico e armazenamento.</p>
-<h2>Conversa com o bot</h2><p>O identificador da conversa e a origem de entrada permitem atender você e medir o uso. O progresso e os dados informados durante uma conversa ficam na base do projeto por até 6 horas, para permitir retomada. Ao aceitar a leitura diária, seu perfil de nascimento, horário preferido e registro da autorização ficam salvos até a exclusão.</p>
-<h2>Acesso ao mapa pelo site</h2><p>Ao pedir para abrir um resultado do bot no site, uma cópia dos dados é guardada por até 15 minutos. O acesso exige link e código de seis números, aceita no máximo cinco tentativas e é consumido uma vez. Não encaminhe link e código juntos. Nenhum dado de nascimento é incluído na URL dos novos links. A página privada não carrega medição nem anúncios.</p>
-<h2>Cidades e serviços externos</h2><p>A configuração local pesquisa somente capitais brasileiras, sem consultar terceiros. Quando o operador habilita a busca ampliada, o nome da cidade digitada é encaminhado ao serviço Open-Meteo via servidor. Não são enviados nome da pessoa, data ou hora de nascimento nessa consulta. O Telegram processa as mensagens conforme a sua própria política.</p>
-<h2>Pausar, corrigir e apagar</h2><p>Use /parar para interromper os envios; /editar para corrigir seu perfil; /apagar para remover perfil, progresso, acessos ativos e registros de entrega da base ativa. O comando não apaga as mensagens já existentes no Telegram. Contagens agregadas sem seu identificador podem permanecer.</p>
-<h2>Retenção e cópias de segurança</h2><p>O registro técnico de cada entrega fica por até 30 dias. Cópias automáticas de segurança e a cópia de migração são removidas após 7 dias enquanto o serviço está em operação. Se o serviço estiver desligado, a limpeza ocorre na próxima inicialização. A rotina de restauração elimina perfis de nascimento e pausa inscrições para não reativar autorizações antigas. O operador deve proteger o disco e controlar quem acessa as cópias.</p>
-<h2>Cookies e medição</h2><p>A versão inicial não configura anúncios ou ferramentas de medição externas. Se anúncios forem habilitados em páginas públicas, dependem da escolha no aviso de cookies. O acesso privado bloqueia esses recursos. Você pode limpar preferências no navegador.</p>
-<h2>Contato</h2><p data-contato>O contato do responsável deve ser configurado antes do lançamento público. No bot, use /ajuda para conhecer as opções de atendimento.</p></article></main><footer class="rodape"><a href="index.html">Início</a> · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos</a></footer><script src="assets/js/config.js"></script><script src="assets/js/contato.js"></script></body></html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Política de Privacidade | Céu Natal</title>
+  <meta name="description" content="Como o Céu Natal trata os dados da lista de espera: o que guardamos, para quê, por quanto tempo e como pedir acesso, correção ou exclusão (LGPD).">
+  <link rel="canonical" href="https://ceunatal.com.br/privacidade">
+  <meta name="theme-color" content="#0d1030">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Céu Natal">
+  <meta property="og:title" content="Política de Privacidade | Céu Natal">
+  <meta property="og:description" content="O que guardamos, para quê e como exercer seus direitos.">
+  <meta property="og:url" content="https://ceunatal.com.br/privacidade">
+  <meta property="og:image" content="https://ceunatal.com.br/assets/img/og.png">
+  <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <div class="estrelas" aria-hidden="true"></div>
+
+  <header class="cabecalho">
+    <a href="index.html" class="logo"><span class="logo-icone" aria-hidden="true">✦</span> Céu Natal</a>
+    <nav aria-label="Principal">
+      <a href="ceu-do-dia.html">Céu do dia</a>
+      <a href="signos/index.html">Signos</a>
+      <a href="compatibilidade.html">Compatibilidade</a>
+      <a href="index.html#lista" class="nav-destaque">Lista de espera</a>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <article class="cartao pagina-texto">
+      <h1>Política de Privacidade</h1>
+      <p>Versão 3.0 · Dezembro de 2026</p>
+
+      <h2>Quem é responsável pelos seus dados</h2>
+      <p>O controlador dos dados é <span class="marcador">[NOME/CNPJ DO RESPONSÁVEL]</span>, responsável pelo site Céu Natal (ceunatal.com.br).</p>
+      <p>Contato para assuntos de privacidade: <span data-contato><span class="marcador">[E-MAIL DE CONTATO]</span></span>.</p>
+
+      <h2>O que o site faz nesta versão</h2>
+      <p>Nesta versão, o Céu Natal <strong>não calcula mapa astral e não pede nem guarda dados de nascimento</strong> (data, hora ou cidade). A página “Céu do dia” calcula as posições dos astros no seu próprio navegador, sem enviar nada para nós.</p>
+
+      <h2>Lista de espera: o que guardamos</h2>
+      <p>Se você entrar na lista de espera, guardamos:</p>
+      <ul>
+        <li>e-mail (obrigatório);</li>
+        <li>nome, WhatsApp e signo solar, se você preencher (opcionais);</li>
+        <li>registro do consentimento: data e hora, versão do texto aceito e a página onde você se inscreveu;</li>
+        <li>o identificador do navegador (user-agent), resumido, para ajudar a identificar inscrições automáticas.</li>
+      </ul>
+      <p>Não guardamos o seu endereço IP junto com a inscrição.</p>
+
+      <h2>Para que usamos</h2>
+      <p>Para avisar você do lançamento do mapa astral completo e de outras ferramentas do Céu Natal, e para enviar conteúdos do Céu Natal (como textos sobre signos e o céu do mês). O signo, se informado, serve para escolher conteúdos mais próximos de você. Não vendemos nem alugamos seus dados.</p>
+
+      <h2>Base legal</h2>
+      <p>Consentimento (art. 7º, I, da Lei 13.709/2018, a LGPD), dado ao marcar a caixa de autorização no formulário. Você pode revogá-lo quando quiser, sem custo.</p>
+
+      <h2>Por quanto tempo</h2>
+      <p>Os dados ficam guardados até você pedir o descadastro ou revogar o consentimento. Depois do pedido, removemos a inscrição da lista ativa.</p>
+
+      <h2>Onde ficam e quem processa</h2>
+      <p>O site e a lista de espera são hospedados na Cloudflare (Cloudflare Pages e Workers KV), que atua como operadora e pode processar dados fora do Brasil, com as salvaguardas previstas em seus termos. Não usamos serviços de e-mail marketing, planilhas ou ferramentas de terceiros para guardar a lista nesta versão.</p>
+
+      <h2>Seus direitos</h2>
+      <p>Você pode pedir, a qualquer momento: confirmação de que tratamos seus dados, acesso a eles, correção, exclusão, informação sobre compartilhamento e revogação do consentimento. Basta escrever para o e-mail de contato acima informando o e-mail cadastrado. Também é possível apresentar reclamação à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+
+      <h2>Cookies e medição</h2>
+      <p>Esta versão não usa cookies de publicidade nem ferramentas de medição (analytics). Se isso mudar, esta política será atualizada antes, e qualquer recurso opcional dependerá da sua escolha.</p>
+
+      <h2>Mudanças nesta política</h2>
+      <p>Quando houver mudança relevante, atualizaremos a versão e a data no topo desta página.</p>
+    </article>
+  </main>
+
+  <footer class="rodape">
+    <p><a href="index.html">Início</a> · <a href="privacidade.html" aria-current="page">Privacidade</a> · <a href="termos.html">Termos de uso</a></p>
+    <p class="nota">© <span data-ano></span> Céu Natal.</p>
+  </footer>
+
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/site.js" defer></script>
+</body>
+</html>
