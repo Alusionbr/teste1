@@ -20,11 +20,12 @@
   }
 
   function anel(nota) {
-    var r = 70, c = 2 * Math.PI * r, dash = c * nota / 100;
-    return '<svg viewBox="0 0 180 180" class="anel" role="img" aria-label="Nota ' + nota + ' de 100">' +
+    var r = 72, c = 2 * Math.PI * r, dash = c * nota / 100;
+    return '<svg viewBox="0 0 180 180" class="anel" role="img" aria-label="Índice simbólico ' + nota + ' de 100">' +
       '<circle cx="90" cy="90" r="' + r + '" class="anel-fundo"/>' +
-      '<circle cx="90" cy="90" r="' + r + '" class="anel-valor" stroke-dasharray="' + dash + ' ' + c + '" transform="rotate(-90 90 90)"/>' +
-      '<text x="90" y="98" class="anel-num">' + nota + '</text></svg>';
+      '<circle cx="90" cy="90" r="' + r + '" class="anel-valor" stroke-dasharray="' + dash.toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 90 90)"/>' +
+      '<text x="90" y="88" class="anel-num" dominant-baseline="central">' + nota + '</text>' +
+      '<text x="90" y="124" class="anel-de">de 100</text></svg>';
   }
 
   function render(a, b) {
@@ -32,32 +33,33 @@
     var r = S.calcular(ma, mb);
     var nA = a.nome || 'Pessoa 1', nB = b.nome || 'Pessoa 2';
     var h = [];
-    h.push('<div class="compat-topo">' + anel(r.nota) + '<div><h2>' + esc(nA) + ' &amp; ' + esc(nB) + '</h2>' +
-      '<p class="trio"><span>☉︎ ' + ma.planetas[0].signo + '</span><span>×</span><span>☉︎ ' + mb.planetas[0].signo + '</span></p>' +
-      '<p>' + S.resumo(r.nota) + '</p></div></div>');
-    h.push('<div class="barras areas">');
+    h.push('<header class="compat-cabecalho">' + anel(r.nota) + '<div><p class="sobretitulo">Compatibilidade pelo mapa</p><h2>' + esc(nA) + ' &amp; ' + esc(nB) + '</h2>' +
+      '<p class="trio"><span>☉︎ ' + esc(nA) + ': <b>' + ma.planetas[0].signo + '</b></span><span>☉︎ ' + esc(nB) + ': <b>' + mb.planetas[0].signo + '</b></span></p>' +
+      '<p class="compat-resumo">' + S.resumo(r.nota) + '</p></div></header>');
+    h.push('<section class="res-bloco" aria-labelledby="areas-h"><p class="sobretitulo">Por área</p><h3 id="areas-h">Onde a convivência flui</h3><div class="areas-lista">');
     Object.keys(r.areas).forEach(function (k) {
       var ar = r.areas[k];
-      h.push('<div class="barra"><span>' + ar.nome + '</span><div><i style="width:' + ar.nota + '%"></i></div><em>' + ar.nota + '/100</em></div>');
+      h.push('<div class="area"><span>' + ar.nome + '</span><div role="img" aria-label="' + ar.nome + ': ' + ar.nota + ' de 100"><i style="width:' + ar.nota + '%"></i></div><b>' + ar.nota + ' <small>/100</small></b></div>');
     });
-    h.push('</div>');
+    h.push('</div></section>');
     h.push('<div class="anuncio" id="anuncio-compat" data-bloco="compatibilidade"></div>');
     if (r.destaques.length) {
-      h.push('<div class="leitura"><h3>O que mais marca a relação</h3><ul class="aspectos">');
+      h.push('<section class="res-bloco" aria-labelledby="dest-h"><p class="sobretitulo">Destaques</p><h3 id="dest-h">O que mais marca a relação</h3><ul class="lista-destaques">');
       r.destaques.forEach(function (d) { h.push('<li>' + esc(S.descreverAspecto(d, nA, nB)) + '</li>'); });
-      h.push('</ul></div>');
+      h.push('</ul></section>');
     }
     h.push('<p class="nota">Índice simbólico de 0 a 100. Não representa uma probabilidade, não revela sentimentos e não determina o futuro da relação.</p>');
-    if(ma.avisoHora||mb.avisoHora)h.push('<p class="nota">Sem hora, usamos posições aproximadas ao meio-dia; a Lua e o índice podem mudar.</p>');
-    h.push('<div class="acoes"><button type="button" class="btn secundario" id="btn-compartilhar">Compartilhar resultado</button><a class="btn secundario" href="index.html">Fazer meu mapa astral</a></div>');
+    if(ma.avisoHora||mb.avisoHora)h.push('<p class="aviso-mapa">Sem hora, usamos posições aproximadas ao meio-dia; a Lua e o índice podem mudar.</p>');
+    h.push('<div class="acoes"><button type="button" class="btn" id="btn-compartilhar">Compartilhar resultado</button>' + (CFG.mapaAtivo ? '<a class="btn secundario" href="mapa.html">Fazer meu mapa astral</a>' : '') + '</div>');
 
     var box = $('#resultado-compat');
     box.innerHTML = h.join('');
     box.hidden = false;
-    box.scrollIntoView({ behavior: 'smooth' });
+    var reduzir = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    box.scrollIntoView({ behavior: reduzir ? 'auto' : 'smooth' });
     Comum.carregarAnuncio($('#anuncio-compat'));
     $('#btn-compartilhar').addEventListener('click', function () {
-      Comum.compartilhar('Nosso índice simbólico no mapa astral foi ' + r.nota + '/100 (índice simbólico). Explore o seu: ' + new URL('compatibilidade.html', location.href).href);
+      Comum.compartilhar('Nosso índice simbólico no mapa astral foi ' + r.nota + '/100 (índice simbólico). Explore o seu: ' + new URL('compatibilidade-mapa.html', location.href).href);
     });
     Comum.evento('compatibilidade_gerada', { nota: r.nota, origem: Comum.origem() });
   }
@@ -73,7 +75,8 @@
     campos[p].definir(pessoa.cidade);
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  /* Pode ser carregado depois do DOMContentLoaded (carregar-mapa.js injeta os scripts). */
+  (document.readyState === 'loading' ? function (f) { document.addEventListener('DOMContentLoaded', f); } : function (f) { f(); })(function () {
     campos.a = Cidades.autocompletar($('#a-cidade'), $('#a-cidade-lista'));
     campos.b = Cidades.autocompletar($('#b-cidade'), $('#b-cidade-lista'));
     Comum.iniciar();
@@ -91,7 +94,7 @@
       });
     });
 
-    Acesso.receber('compat',function(d){Validacao.pessoa(d.a);Validacao.pessoa(d.b);preencher('a',d.a);preencher('b',d.b);render(d.a,d.b);});
+    if (window.Acesso) Acesso.receber('compat',function(d){Validacao.pessoa(d.a);Validacao.pessoa(d.b);preencher('a',d.a);preencher('b',d.b);render(d.a,d.b);});
 
   });
 })();

@@ -1,6 +1,6 @@
 /*
  * Textos de interpretação do mapa gratuito.
- * Leituras simbólicas abertas durante o piloto gratuito.
+ * Leituras simbólicas do mapa natal.
  */
 (function (root) {
   'use strict';
