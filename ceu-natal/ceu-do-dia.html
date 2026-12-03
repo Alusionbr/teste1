@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Céu do dia: fase da Lua, signo da Lua e retrógrados | Céu Natal</title>
+  <meta name="description" content="Fase da Lua hoje, em que signo ela está, planetas retrógrados, posições do dia e uma orientação curta para cada signo. Calculado no seu navegador.">
+  <link rel="canonical" href="https://ceunatal.com.br/ceu-do-dia">
+  <meta name="theme-color" content="#0d1030">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:site_name" content="Céu Natal">
+  <meta property="og:title" content="Céu do dia | Céu Natal">
+  <meta property="og:description" content="Fase e signo da Lua, retrógrados e posições do dia, com uma orientação para cada signo.">
+  <meta property="og:url" content="https://ceunatal.com.br/ceu-do-dia">
+  <meta property="og:image" content="https://ceunatal.com.br/assets/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="assets/img/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <!-- Ponto de inserção de analytics: desativado no lançamento (ver LEIA-ME-LANCAMENTO.md). -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Início", "item": "https://ceunatal.com.br/"},
+      {"@type": "ListItem", "position": 2, "name": "Céu do dia", "item": "https://ceunatal.com.br/ceu-do-dia"}
+    ]
+  }
+  </script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <div class="estrelas" aria-hidden="true"></div>
+
+  <header class="cabecalho">
+    <a href="index.html" class="logo"><span class="logo-icone" aria-hidden="true">✦</span> Céu Natal</a>
+    <nav aria-label="Principal">
+      <a href="ceu-do-dia.html" aria-current="page">Céu do dia</a>
+      <a href="signos/index.html">Signos</a>
+      <a href="compatibilidade.html">Compatibilidade</a>
+      <a href="#lista" class="nav-destaque">Lista de espera</a>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <nav class="migalhas" aria-label="Você está em"><ol><li><a href="index.html">Início</a></li><li aria-current="page">Céu do dia</li></ol></nav>
+
+    <section class="hero hero-curto">
+      <p class="sobretitulo">Céu do dia</p>
+      <h1>Como está o céu <em>hoje</em></h1>
+      <p class="lead">Fase da Lua, o signo por onde ela passa, os planetas retrógrados e uma orientação curta para cada signo. Tudo calculado aqui mesmo, no seu navegador.</p>
+      <div class="seletor-data">
+        <label>Escolha outra data <input type="date" id="ceu-data" min="1900-01-01" max="2100-12-31"></label>
+        <button type="button" class="btn secundario" id="ceu-voltar-hoje">Voltar para hoje</button>
+      </div>
+    </section>
+
+    <section class="cartao conteudo" id="ceu-hoje" aria-live="polite">
+      <p>Calculando o céu…</p>
+      <noscript><p>Esta página calcula as posições no navegador e precisa de JavaScript ativado.</p></noscript>
+    </section>
+
+    <section class="cartao conteudo estreito">
+      <h2>Como ler o céu do dia</h2>
+      <p>A Lua é o astro mais rápido: troca de signo a cada dois dias e meio, mais ou menos, e por isso dá o “clima” de cada dia. As fases marcam um ciclo de cerca de 29 dias, que muita gente usa para começar, ajustar e concluir projetos.</p>
+      <p>Um planeta retrógrado não anda para trás de verdade: é um efeito visual da Terra ultrapassando o planeta (ou sendo ultrapassada por ele) na órbita. A tradição astrológica lê esses períodos como tempo de revisão.</p>
+      <p class="nota">As orientações por signo são simbólicas e gerais. Elas não preveem acontecimentos e não substituem orientação profissional.</p>
+    </section>
+
+    <section class="cartao lista-espera" id="lista" aria-labelledby="t-lista">
+      <p class="sobretitulo centro">Lista de espera</p>
+      <h2 id="t-lista">Quer ver o céu do dia sobre o seu mapa?</h2>
+      <p>Com o mapa completo, a leitura do dia vai considerar a sua Lua e o seu Ascendente. Entre na lista e receba o aviso.</p>
+      <div data-lista-espera data-origem="ceu-do-dia"><noscript><p class="nota">Ative o JavaScript para entrar na lista de espera.</p></noscript></div>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p><strong>Céu Natal</strong> · Astrologia para autoconhecimento</p>
+    <p><a href="index.html">Início</a> · <a href="signos/index.html">Signos</a> · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></p>
+    <p class="nota">Posições calculadas com <a href="https://github.com/cosinekitty/astronomy" rel="noopener noreferrer">Astronomy Engine</a> (licença MIT).</p>
+    <p class="nota">Conteúdo de entretenimento e autoconhecimento. Não substitui orientação médica, psicológica, jurídica ou financeira.</p>
+    <p class="nota">© <span data-ano></span> Céu Natal.</p>
+  </footer>
+
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/site.js" defer></script>
+  <script src="assets/js/lista-espera.js" defer></script>
+  <!-- Cálculo astronômico: carregado somente nesta página. -->
+  <script src="assets/js/vendor/astronomy.browser.min.js" defer></script>
+  <script src="assets/js/validacao.js" defer></script>
+  <script src="assets/js/astro.js" defer></script>
+  <script src="assets/js/ceu-do-dia.js" defer></script>
+  <script src="assets/js/ceu-do-dia-pagina.js" defer></script>
+</body>
+</html>

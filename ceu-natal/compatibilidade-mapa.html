@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <!-- Compatibilidade por mapa (sinastria), guardada para quando o mapa voltar. Fora do índice até lá. -->
+  <meta name="robots" content="noindex, follow">
+  <title>Compatibilidade pelo mapa astral | Céu Natal</title>
+  <meta name="description" content="Compatibilidade amorosa pelo mapa astral das duas pessoas: Sol, Lua, Vênus, Marte, Mercúrio e Ascendente.">
+  <meta name="theme-color" content="#0d1030">
+  <link rel="icon" href="assets/img/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="stylesheet" href="assets/css/mapa.css">
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+  <div class="estrelas" aria-hidden="true"></div>
+
+  <header class="cabecalho">
+    <a href="index.html" class="logo"><span class="logo-icone" aria-hidden="true">✦</span> Céu Natal</a>
+    <nav aria-label="Principal">
+      <a href="ceu-do-dia.html">Céu do dia</a>
+      <a href="signos/index.html">Signos</a>
+      <a href="compatibilidade.html">Compatibilidade</a>
+      <a href="index.html#lista" class="nav-destaque">Lista de espera</a>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <section class="hero hero-curto">
+      <p class="sobretitulo">Sinastria · mapa astral completo</p>
+      <h1>Compatibilidade amorosa<br><em>com contexto</em></h1>
+      <p class="lead">Não é só o signo: comparamos Sol, Lua, Vênus, Marte, Mercúrio e Ascendente das duas pessoas para criar uma leitura simbólica sobre temas da convivência.</p>
+    </section>
+
+    <section class="cartao lista-espera" id="lista" data-se-nao="compatAtiva">
+      <p class="sobretitulo centro">Em breve</p>
+      <h2>A compatibilidade pelo mapa está chegando</h2>
+      <p>Deixe seu e-mail e avisamos quando ela estiver no ar.</p>
+      <div data-lista-espera data-origem="compatibilidade-mapa"><noscript><p class="nota">Ative o JavaScript para entrar na lista de espera.</p></noscript></div>
+    </section>
+
+    <section class="cartao formulario largo" data-se="compatAtiva" hidden>
+      <p class="nota cidade-ajuda"></p>
+      <form id="form-compat" novalidate autocomplete="off">
+        <div class="duas-pessoas">
+          <fieldset class="pessoa">
+            <legend>Pessoa 1</legend>
+            <label>Nome <input type="text" id="a-nome" maxlength="40" placeholder="Ex.: Ana"></label>
+            <label>Data de nascimento <input type="date" id="a-data" min="1900-01-01"></label>
+            <label>Hora <small>(se souber)</small> <input type="time" id="a-hora"></label>
+            <label class="campo-cidade">Cidade de nascimento
+              <input type="text" id="a-cidade" placeholder="Digite e confirme na lista" aria-autocomplete="list" aria-controls="a-cidade-lista">
+              <ul id="a-cidade-lista" class="sugestoes" role="listbox" hidden></ul>
+            </label>
+            <p id="a-cidade-status" class="nota cidade-status" role="status" aria-live="polite">Digite pelo menos três letras da cidade.</p>
+          </fieldset>
+          <fieldset class="pessoa">
+            <legend>Pessoa 2</legend>
+            <label>Nome <input type="text" id="b-nome" maxlength="40" placeholder="Ex.: Bruno"></label>
+            <label>Data de nascimento <input type="date" id="b-data" min="1900-01-01"></label>
+            <label>Hora <small>(se souber)</small> <input type="time" id="b-hora"></label>
+            <label class="campo-cidade">Cidade de nascimento
+              <input type="text" id="b-cidade" placeholder="Digite e confirme na lista" aria-autocomplete="list" aria-controls="b-cidade-lista">
+              <ul id="b-cidade-lista" class="sugestoes" role="listbox" hidden></ul>
+            </label>
+            <p id="b-cidade-status" class="nota cidade-status" role="status" aria-live="polite">Digite pelo menos três letras da cidade.</p>
+          </fieldset>
+        </div>
+        <p id="compat-erro" class="erro" role="alert"></p>
+        <button type="submit" class="btn grande">Ver a compatibilidade</button>
+        <p class="nota">Cálculo local no navegador. Use apenas dados que você tem autorização para informar.</p>
+      </form>
+    </section>
+
+    <section id="resultado-compat" class="cartao resultado" hidden aria-live="polite"></section>
+
+    <section class="cartao conteudo">
+      <h2>Como funciona a compatibilidade astrológica</h2>
+      <details open>
+        <summary>Por que não basta comparar os signos?</summary>
+        <p>O signo solar é só uma parte do mapa. A química de um casal aparece principalmente na Lua (emoções e convivência), em Vênus (como cada um ama), em Marte (desejo e iniciativa) e em Mercúrio (a conversa). Duas pessoas de signos "incompatíveis" podem ter Luas e Vênus em total harmonia.</p>
+      </details>
+      <details>
+        <summary>O que significa a nota?</summary>
+        <p>É um índice simbólico de 0 a 100, não uma chance de sucesso. A fórmula editorial soma os aspectos entre os planetas das duas pessoas: trígonos e sextis facilitam, quadraturas geram atrito, conjunções intensificam. Uma nota baixa não condena a relação: mostra onde vocês vão precisar de mais diálogo.</p>
+      </details>
+      <details>
+        <summary>Preciso da hora de nascimento?</summary>
+        <p>Não é obrigatória. Com a hora, o cálculo inclui o Ascendente e fica mais preciso. Sem ela, usamos meio-dia, e a Lua pode variar e até mudar de signo; o índice também é aproximado.</p>
+      </details>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p><strong>Céu Natal</strong> · Astrologia para autoconhecimento</p>
+    <p><a href="index.html">Início</a> · <a href="ceu-do-dia.html">Céu do dia</a> · <a href="signos/index.html">Signos</a> · <a href="privacidade.html">Privacidade</a> · <a href="termos.html">Termos de uso</a></p>
+    <p class="nota">Conteúdo de entretenimento e autoconhecimento. Não substitui orientação médica, psicológica, jurídica ou financeira.</p>
+    <p class="nota" data-se="compatAtiva" hidden>Dados de localidades: <a href="https://www.geonames.org/" rel="noopener noreferrer">GeoNames</a>, licença CC BY 4.0.</p>
+    <p class="nota">© <span data-ano></span> Céu Natal.</p>
+  </footer>
+
+  <div id="cookies" class="cookies" hidden>
+    <p>Usamos cookies para exibir anúncios, conforme a <a href="privacidade.html">Política de Privacidade</a>.</p>
+    <div><button type="button" class="btn secundario" id="cookies-recusar">Recusar</button><button type="button" class="btn" id="cookies-aceitar">Aceitar</button></div>
+  </div>
+
+  <script src="assets/js/config.js" defer></script>
+  <script src="assets/js/site.js" defer></script>
+  <script src="assets/js/lista-espera.js" defer></script>
+  <script src="assets/js/carregar-mapa.js" data-flag="compatAtiva" data-scripts="vendor/astronomy.browser.min.js validacao.js astro.js sinastria.js cidades.js comum.js compat.js" defer></script>
+</body>
+</html>
