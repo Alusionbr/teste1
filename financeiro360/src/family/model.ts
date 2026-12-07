@@ -358,6 +358,20 @@ export function similarEntries(entries: Entry[], candidate: Pick<Entry, "id" | "
     (candidate.payment === "card" ? item.card_id === candidate.card_id : item.payment === candidate.payment));
 }
 
+/**
+ * Compras no cartão cuja fatura gravada é diferente da fatura pela data da compra.
+ * São candidatas a conferência: podem estar certas (o banco cobrou depois) ou ter
+ * sido lançadas na fatura errada. Quem decide é a pessoa, na tela "Conferir".
+ */
+export function invoiceMismatches(data: Pick<Data, "entries" | "cards">) {
+  return data.entries.flatMap((entry) => {
+    if (entry.kind !== "expense" || entry.payment !== "card" || !entry.first_invoice_month) return [];
+    const card = data.cards.find((item) => item.id === entry.card_id);
+    if (!card || card.archived_at) return [];
+    const byDate = purchaseCycle(card, entry.date);
+    return entry.first_invoice_month === byDate ? [] : [{ entry, card, current: entry.first_invoice_month, byDate }];
+  }).sort((a, b) => a.card.name.localeCompare(b.card.name) || a.entry.date.localeCompare(b.entry.date));
+}
 export function invoice(data: Data, c: Card, month: string) {
   const lines = invoiceInstallments(data.entries, c, month);
   const listed = lines.reduce(

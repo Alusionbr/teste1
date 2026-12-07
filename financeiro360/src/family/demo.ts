@@ -2,6 +2,11 @@ import { type Data, type Member, today, permissions } from "./model.ts";
 export const ADMIN = "00000000-0000-4000-8000-000000000001",
   MEMBER = "00000000-0000-4000-8000-000000000002",
   HOME = "00000000-0000-4000-8000-000000000003";
+const monthsBack = (month: string, count: number) => {
+  const [year, index] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(year, index - 1 - count, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+};
 export function demoData(): Data {
   const date = today(),
     m = date.slice(0, 7);
@@ -65,6 +70,16 @@ export function demoData(): Data {
         limit_cents: 300000,
         closing_day: 15,
         due_day: 22,
+      },
+      {
+        ...base,
+        id: "demo-due-next-month-card",
+        owner_id: MEMBER,
+        shared: true,
+        name: "Cartão que vence dia 01",
+        limit_cents: 200000,
+        closing_day: 26,
+        due_day: 1,
       },
     ],
     invoice_alignments: [],
@@ -170,6 +185,30 @@ export function demoData(): Data {
         target_account_id: null,
         debt_id: null,
         installments: 3,
+        invoice_month: null,
+        due_date: null,
+        source_ref: null,
+      },
+      {
+        // Compra retroativa gravada na fatura errada: alimenta a tela "Conferir".
+        ...base,
+        owner_id: MEMBER,
+        shared: true,
+        id: "demo-retroactive",
+        description: "Farmácia (lançada depois)",
+        amount_cents: 4244,
+        date: monthsBack(m, 3) + "-28",
+        kind: "expense",
+        category: "Saúde",
+        area: "household",
+        status: "paid",
+        payment: "card",
+        card_id: "demo-due-next-month-card",
+        account_id: null,
+        target_account_id: null,
+        debt_id: null,
+        installments: 1,
+        first_invoice_month: m,
         invoice_month: null,
         due_date: null,
         source_ref: null,

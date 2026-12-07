@@ -33,18 +33,18 @@ try {
     const move = page.locator('[data-action="move-invoice"][data-dir="1"]').first();
     if (await move.count()) {
       await move.click();
-      await page.getByText(/agora está na fatura de/).waitFor();
+      await page.getByText(/agora está na fatura de/).first().waitFor();
     }
     if (process.env.FIN_TEST_ARTIFACTS) await page.screenshot({ path: `${process.env.FIN_TEST_ARTIFACTS}/cartoes-${viewport.width}.png`, fullPage: true });
     // Pagamento: lista as faturas pelo vencimento.
-    await page.locator('[data-action="shift-month"][data-dir="1"]').click();
+    await page.locator('.cards-intro [data-action="shift-month"][data-dir="1"]').click();
     await page.locator('.card-primary [data-action="card-payment"]').first().click();
     assert.match((await page.locator('select[name="invoice_month"] option').allInnerTexts()).join(" "), /Fatura de .* \(vence /);
     await page.keyboard.press("Escape");
     // Mês anterior e volta para este mês.
-    await page.locator('[data-action="shift-month"][data-dir="-1"]').click();
-    await page.locator('[data-action="shift-month"][data-dir="-1"]').click();
-    await page.locator('[data-action="shift-month"][data-dir="0"]').click();
+    await page.locator('.cards-intro [data-action="shift-month"][data-dir="-1"]').click();
+    await page.locator('.cards-intro [data-action="shift-month"][data-dir="-1"]').click();
+    await page.locator('.cards-intro [data-action="shift-month"][data-dir="0"]').click();
     // Cartão sem compras fica numa linha compacta e abre com um toque.
     const quiet = page.locator('[data-action="focus-card"]').first();
     if (await quiet.count()) {
@@ -52,6 +52,43 @@ try {
       await quiet.click();
       assert.equal(await page.locator(".card-panel").count(), 1);
       await page.locator('[data-action="clear-card-filters"]').click();
+    }
+    // Relatar problema pelo botão flutuante.
+    await page.locator(".feedback-fab").click();
+    await page.locator('#feedback-form textarea[name="message"]').fill("Teste: a fatura do cartão que vence dia 01 aparece no mês errado.");
+    await page.locator('#feedback-form button[type="submit"]').click();
+    await page.getByText(/Relato enviado/).first().waitFor();
+    assert.ok(await page.locator(".fb-item").count() >= 1, "o relato aparece na lista");
+    await page.locator('dialog [data-action="close"]').first().click();
+
+    // Conferir: compra retroativa na fatura errada é corrigida com um toque.
+    await nav("cards");
+    await page.locator('.review-banner [data-action="open-review"]').click();
+    assert.ok(await page.locator(".review-row").count() >= 1);
+    await page.locator('[data-action="review-apply"]').first().click();
+    await page.getByText(/agora está na fatura de/).first().waitFor();
+    assert.equal(await page.locator(".review-banner").count(), 0, "depois de corrigir, o aviso some");
+
+    // Mudar fatura com motivo (diálogo), a partir da lista de compras.
+    const fixButton = page.locator('[data-action="fix-entry"]').first();
+    if (await fixButton.count()) {
+      await fixButton.click();
+      await page.locator('#fix-entry-form .fix-option').nth(1).click();
+      await page.locator('[data-action="fix-reason"]').first().click();
+      assert.match(await page.locator('#fix-entry-form [name="reason"]').inputValue(), /banco/);
+      await page.locator('#fix-entry-form button[type="submit"]').click();
+      await page.getByText(/ está na fatura de /).first().waitFor();
+    }
+    if (viewport.width > 1000) {
+      // Arrastar a compra até outro mês abre o mesmo diálogo, já com o mês escolhido.
+      await page.locator('.cards-intro [data-action="shift-month"][data-dir="0"]').click().catch(() => {});
+      const row = page.locator(".invoice-line[draggable=true]").first();
+      if (await row.count()) {
+        const chip = page.locator(".card-panel").first().locator(".invoice-chip:not(.is-current)").first();
+        await row.dragTo(chip);
+        await page.locator("#fix-entry-form").waitFor();
+        await page.locator('dialog [data-action="close"]').first().click();
+      }
     }
     await page.close();
   }

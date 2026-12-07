@@ -3,7 +3,7 @@ import test from "node:test";
 import { demoData } from "./demo.ts";
 import { addMonths, invoiceMonth } from "../logic.ts";
 import { financialSeries, financialTotals, spendingGroups } from "./insights.ts";
-import { purchaseCycle, cycleDueDate, invoiceTitle, invoiceDates, cycleForDueMonth, cycleChoices, similarEntries,
+import { invoiceMismatches, purchaseCycle, cycleDueDate, invoiceTitle, invoiceDates, cycleForDueMonth, cycleChoices, similarEntries,
   forecast,
   recommendations,
   invoice,
@@ -289,4 +289,13 @@ test("aviso de lançamento parecido", () => {
   const entries = [{ ...base, id: "a" }, { ...base, id: "b", card_id: "c2" }] as unknown as Parameters<typeof similarEntries>[0];
   assert.deepEqual(similarEntries(entries, { ...base, id: "novo" }).map((item) => item.id), ["a"]);
   assert.equal(similarEntries(entries, { ...base, id: "a" }).length, 0);
+});
+
+test("conferência: acha compra retroativa gravada na fatura errada (Farmácia de 30/08 no BV)", () => {
+  const card = { id: "bv", name: "Bv", closing_day: 26, due_day: 1 } as unknown as Parameters<typeof invoiceMismatches>[0]["cards"][number];
+  const entry = (id: string, date: string, first: string | null) => ({ id, kind: "expense", payment: "card", card_id: "bv", date, first_invoice_month: first }) as unknown as Parameters<typeof invoiceMismatches>[0]["entries"][number];
+  const found = invoiceMismatches({ cards: [card], entries: [entry("farmacia", "2026-08-30", "2026-11"), entry("certa", "2026-10-10", "2026-10"), entry("auto", "2026-10-10", null)] });
+  assert.deepEqual(found.map((item) => [item.entry.id, item.current, item.byDate]), [["farmacia", "2026-11", "2026-09"]]);
+  // pela data, a Farmácia vence em 01/10/2026 ("mês 10")
+  assert.equal(cycleDueDate(card, found[0].byDate), "2026-10-01");
 });

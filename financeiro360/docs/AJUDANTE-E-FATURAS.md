@@ -95,3 +95,37 @@ npm run test:faturas   # navegador: ajudante, simulador, histórico, mover compr
 - Dia do salário (receita recorrente) para o Ajudante dizer "até o próximo salário".
 - Dívidas com data de parcela entrarem na ordem de pagamento (hoje nenhuma dívida cadastrada tem data).
 - Atualizar `tests/browser-smoke.mjs` para os textos atuais da tela inicial.
+
+## Relatos, correção com motivo e conferência (07/12/2026, segunda entrega)
+
+### Lógica parecida com a do Mobills
+- Estados da fatura: **Aberta** (ainda recebe compras), **Fechada** (já fechou e ainda não venceu), **Vencida**, **Paga**, **Futura** (só parcelas de meses seguintes) e **Sem compras**. Função `invoiceState()` em `app.ts`.
+- O mês no topo de todas as telas virou "‹ Dez 2026 ›" em português. O campo nativo do navegador aparecia em inglês.
+- Regra da compra retroativa: a fatura é decidida pela **data da compra** (fecha dia 26: compra de 30/08 → fatura que vence 01/10). Para outra fatura, a pessoa escolhe e explica o motivo.
+
+### Botão flutuante "Relatar"
+- Fica em todas as telas (no celular, acima da barra de baixo). Abre o diálogo com três tipos: "Algo está errado", "Sugestão de melhoria" e "Dúvida".
+- Junto do texto vai, automaticamente: tela, mês, cartão filtrado, último aviso mostrado, tamanho da tela, nome de quem relatou e horário.
+- A pessoa vê os próprios relatos com a situação (Recebido, Em análise, Resolvido, Não será feito) e a resposta. O administrador vê todos e muda a situação, escrevendo a resposta.
+- Código: `src/family/feedback.ts`; visual em `src/family/feedback.css`.
+- Tabela: `public.fin_feedback`, migração `supabase/migrations/20261207120000_family_feedback.sql`, testada em `tests/feedback-db.test.mjs`. RLS: cada um lê os próprios relatos, o administrador lê todos e só ele resolve.
+- **Pendente:** aplicar essa migração no Supabase de produção. Enquanto ela não existir, os relatos ficam numa fila no aparelho (`localStorage`, chave `fin-feedback-fila`) e são enviados sozinhos depois. O app tenta de novo ao abrir, a cada 2 minutos e quando a internet volta.
+
+### Correção de fatura com motivo
+- Em cada compra da fatura: **Mudar fatura…** abre o diálogo. Ele mostra a data da compra (editável), a lista de faturas pelo vencimento com as etiquetas "pela data da compra" e "está aqui hoje", motivos prontos para tocar e um campo livre.
+- **No computador:** arrastar a compra até outro mês da faixa de faturas abre o mesmo diálogo, já com o mês escolhido.
+- As setas ‹ › continuam valendo para mover com um toque.
+- **Toda correção grava um relato do tipo `correction`.** O `context` leva: compra, valor, data, cartão, fechamento e vencimento, de qual vencimento para qual, o vencimento pela data da compra e por onde foi feita (`dialog`, `arrows`, `review`, `review-keep`, `drag-or-review`). Esse é o histórico para descobrir onde a regra não bate com o banco.
+
+### Conferir compras fora da data
+- `invoiceMismatches()` em `model.ts` lista as compras cuja fatura gravada é diferente da fatura pela data da compra.
+- O aviso aparece na tela de cartões e no diálogo de relatos. Para cada compra: "Usar a data da compra", "Escolher outra…" ou "Está certo" (com motivo). Por cartão: "Usar a data da compra em todas".
+- O que a pessoa confirmou ou moveu de propósito sai da lista. **Limite:** essa lista de confirmadas fica no aparelho (`fin-conferencia-ok`). Melhoria futura: guardar no banco.
+- Dados reais em 07/12/2026: 40 compras estavam nessa situação (BV, Americanas, Itaú Ponto Frio, Nubank, Sam's e Riachuelo), quase todas lançadas de uma vez em 05/11 e 17/11 com a fatura de novembro forçada. Nada foi alterado direto no banco: a correção é feita pela tela, e cada uma fica registrada com motivo.
+
+### Como ler os relatos (para quem for continuar)
+```sql
+select created_at, kind, status, message, context->>'description' as compra,
+       context->>'from_due' as de, context->>'to_due' as para, context->>'by_purchase_date_due' as pela_data
+from public.fin_feedback order by created_at desc;
+```

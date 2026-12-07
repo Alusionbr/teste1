@@ -2,7 +2,9 @@ import "./style.css";
 import "./design-family-blue.css";
 import "./assistant.css";
 import "./cards.css";
+import "./feedback.css";
 import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
+import { feedbackKinds, feedbackStatus, flushFeedbackQueue, listFeedback, sendFeedback, updateFeedback, type Feedback, type FeedbackKind, type FeedbackStatus } from "./feedback.ts";
 import { FamilyAPI } from "./api.ts";
 import { parseStatement, statementFingerprint, type StatementRow } from "./statement-import.ts";
 import {
@@ -28,6 +30,7 @@ import {
   cycleChoices,
   similarEntries,
   monthName,
+  invoiceMismatches,
   type Data,
   type Entry,
   type Debt,
@@ -92,6 +95,11 @@ let pendingNotice = "";
 // Simulação do Ajudante ("entrou dinheiro"): só na tela, nada é gravado.
 let simAmount = "",
   simAccount = "";
+// Relatos e correções
+let feedbackItems: Feedback[] = [],
+  feedbackOnline = true,
+  feedbackKind: FeedbackKind = "problem",
+  fixTarget = "";
 let invoiceImportWarnings: string[] = [];
 const esc = (v: unknown) =>
   String(v ?? "").replace(
@@ -653,6 +661,79 @@ ${plan.tips.length ? `<section class="aj-tips">${plan.tips.map((tip) => `<p clas
 ${plan.stale.length ? `<details class="panel section-gap aj-stale"><summary>Antigas sem pagamento registrado (${plan.stale.length}) · ${brl(plan.stale.reduce((sum, item) => sum + item.amount_cents, 0))}</summary><p class="fine">Venceram há mais de 45 dias. Se já foram pagas fora do app, toque em “Já paguei” — isso registra a quitação sem mexer no saldo das contas.</p>${plan.stale.map((item) => `<article class="aj-item is-stale">${dueBadge(item)}<div class="aj-body"><div class="aj-head"><div><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div><strong class="aj-amount">${brl(item.amount_cents)}</strong></div><div class="aj-actions">${obligationActions(item, true)}</div></div></article>`).join("")}</details>` : ""}
 <details class="panel section-gap aj-rules"><summary>Como o ajudante decide</summary><ol><li>Faturas de cartão vencidas primeiro: atraso no cartão costuma ser o mais caro.</li><li>Depois, contas a pagar vencidas.</li><li>Em seguida, o que vence primeiro. No mesmo dia: cartão, depois boleto, depois despesa fixa prevista.</li><li>Para cada pagamento, usa a conta que paga tudo sozinha e sobra menos; se nenhuma paga sozinha, junta das maiores.</li><li>Só usa saldos informados. Contas sem saldo, compras não lançadas e juros que o app não conhece ficam de fora — por isso confira os saldos de vez em quando.</li></ol><p class="fine">Nada aqui é gravado automaticamente: o ajudante só sugere. Os pagamentos continuam sendo registrados por você.</p></details>`;
 }
+// ---------------------------------------------------------------------------
+// Relatos (botão flutuante) e correção de fatura com motivo.
+// Toda correção de fatura grava um relato do tipo "correction" com o motivo:
+// é o histórico que mostra onde a regra automática não bateu com o banco.
+// ---------------------------------------------------------------------------
+const FIX_REASONS = [
+  "O banco cobrou em outra fatura",
+  "A data da compra estava errada",
+  "Compra parcelada",
+  "Juros, multa ou tarifa da fatura",
+  "Lancei na fatura errada",
+];
+const DISMISSED_KEY = "fin-conferencia-ok";
+const dismissedReview = (): string[] => {
+  try { return JSON.parse(localStorage.getItem(DISMISSED_KEY) || "[]"); } catch { return []; }
+};
+function reviewItems() {
+  const hidden = new Set(dismissedReview());
+  return invoiceMismatches(api.data!).filter((item) => !hidden.has(item.entry.id) &&
+    (admin() || own(item.entry)) && api.allowed("entries"));
+}
+/** Contexto anexado a cada relato: onde a pessoa estava e o que via. */
+function feedbackContext(extra: Record<string, unknown> = {}) {
+  return {
+    page, month, card_filter: cardIdFilter, notice: notice.slice(0, 300),
+    screen: `${window.innerWidth}x${window.innerHeight}`, app: "financeiro360",
+    user: api.me?.display_name || "", at: new Date().toISOString(), ...extra,
+  };
+}
+function logCorrection(entry: Entry, card: Data["cards"][number], fromCycle: string, toCycle: string, reason: string, via: string, extra: Record<string, unknown> = {}) {
+  // Fatura escolhida pela pessoa conta como conferida: não volta para a lista "Conferir".
+  if (toCycle !== purchaseCycle(card, entry.date)) {
+    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...new Set([...dismissedReview(), entry.id])].slice(-500))); } catch { /* segue */ }
+  }
+  // Não bloqueia a correção: se o envio falhar, o relato fica na fila do aparelho.
+  void sendFeedback(api, "correction", reason || "Correção feita sem motivo informado.", feedbackContext({
+    type: "invoice_move", via, entry_id: entry.id, description: entry.description, amount_cents: entry.amount_cents,
+    purchase_date: entry.date, card: card.name, closing_day: card.closing_day, due_day: card.due_day,
+    from_due: cycleDueDate(card, fromCycle), to_due: cycleDueDate(card, toCycle),
+    by_purchase_date_due: cycleDueDate(card, purchaseCycle(card, entry.date)), ...extra,
+  })).catch(() => undefined);
+}
+function feedbackFab() {
+  const pending = reviewItems().length;
+  return `<button type="button" class="feedback-fab" data-action="open-feedback" aria-label="Relatar problema ou sugestão">${icon("reminders")}<span>Relatar</span>${pending && page !== "cards" ? `<b class="fab-badge" title="${pending} compra(s) para conferir">${pending}</b>` : ""}</button>`;
+}
+function feedbackModal() {
+  const isAdmin = admin();
+  const kinds: FeedbackKind[] = ["problem", "suggestion", "question"];
+  const pending = reviewItems().length;
+  const list = feedbackItems.map((item) => `<article class="fb-item fb-${item.status}"><div class="fb-head"><span class="fb-kind">${esc(feedbackKinds[item.kind])}</span><span class="status-pill fb-status-${item.status}">${item.pending ? "Guardado no aparelho" : esc(feedbackStatus[item.status])}</span></div><p>${esc(item.message)}</p><small>${new Date(item.created_at).toLocaleString("pt-BR")}${isAdmin ? ` · ${esc(names(item.owner_id))}` : ""}${item.context?.page ? ` · tela: ${esc(String(item.context.page))}` : ""}${item.context?.description ? ` · ${esc(String(item.context.description))}` : ""}</small>${item.resolution ? `<p class="fb-resolution"><strong>Resposta:</strong> ${esc(item.resolution)}</p>` : ""}${isAdmin && !item.pending ? `<div class="button-row">${item.status !== "in_progress" ? button("feedback-status", "Em análise", "text-button", `data-id="${item.id}" data-status="in_progress"`) : ""}${item.status !== "done" ? button("feedback-status", "Resolvido…", "text-button", `data-id="${item.id}" data-status="done"`) : ""}${item.status !== "wont_fix" ? button("feedback-status", "Não será feito…", "text-button", `data-id="${item.id}" data-status="wont_fix"`) : ""}</div>` : ""}</article>`).join("");
+  return `${pending ? `<div class="fb-review-hint"><p><strong>${pending} compra${pending > 1 ? "s estão" : " está"} numa fatura diferente da data da compra.</strong> Confira e corrija com um toque.</p>${button("open-review", "Conferir agora", "secondary")}</div>` : ""}<form id="feedback-form" class="form-grid"><div class="wide fb-kinds" role="radiogroup" aria-label="Tipo">${kinds.map((kind) => `<label class="fb-kind-option"><input type="radio" name="kind" value="${kind}" ${kind === feedbackKind ? "checked" : ""}><span>${esc(feedbackKinds[kind])}</span></label>`).join("")}</div><label class="wide"><span>O que aconteceu? O que você esperava?</span><textarea name="message" rows="4" maxlength="4000" required placeholder="Ex.: lancei a farmácia de 30/08 no BV e ela foi para a fatura de dezembro; deveria ser a de outubro."></textarea></label><p class="fine wide">Junto com o texto vai, automaticamente: a tela em que você está, o mês e o cartão escolhidos. Não precisa explicar isso.</p><div class="button-row wide"><button type="submit" class="primary">Enviar relato</button></div></form><section class="fb-list"><h3>${isAdmin ? "Relatos da família" : "Seus relatos"}</h3>${feedbackOnline ? "" : '<p class="fine">Sem conexão com o banco agora: os relatos ficam guardados neste aparelho e são enviados depois.</p>'}${list || '<p class="fine">Nenhum relato ainda.</p>'}</section>`;
+}
+function fixEntryModal() {
+  const d = api.data!;
+  const entry = d.entries.find((item) => item.id === editId);
+  const card = entry?.card_id ? d.cards.find((item) => item.id === entry.card_id) : undefined;
+  if (!entry || !card) return '<p class="fine">Compra não encontrada.</p>';
+  const current = entryCycle(entry, card);
+  const byDate = purchaseCycle(card, entry.date);
+  const target = fixTarget || current;
+  const cycles = [...new Set([...cycleChoices(byDate, 1, 4), current, target])]
+    .filter((cycle) => cycle >= entry.date.slice(0, 7)).sort();
+  const option = (cycle: string) => `<label class="fix-option ${cycle === target ? "is-selected" : ""}"><input type="radio" name="cycle" value="${cycle}" ${cycle === target ? "checked" : ""}><span><strong>${esc(invoiceTitle(card, cycle))}</strong><small>${esc(invoiceDates(card, cycle))}</small></span><span class="fix-tags">${cycle === byDate ? '<em class="tag-rule">pela data da compra</em>' : ""}${cycle === current ? '<em class="tag-now">está aqui hoje</em>' : ""}</span></label>`;
+  return `<form id="fix-entry-form" class="form-grid">${input("id", "hidden", entry.id)}<div class="wide fix-summary"><strong>${esc(entry.description)}</strong><span>${brl(entry.amount_cents)}${entry.installments > 1 ? ` em ${entry.installments}x` : ""} · ${esc(card.name)}</span></div>${field("date", "Data da compra", input("date", "date", entry.date, "required"))}<p class="fine">Pela data, esta compra entra na <strong>${esc(invoiceTitle(card, byDate).replace("Fatura", "fatura"))}</strong> (${esc(invoiceDates(card, byDate))}).</p><fieldset class="wide fix-options"><legend>Em qual fatura ela foi cobrada?</legend>${cycles.map(option).join("")}</fieldset><div class="wide"><span class="fine">Por que está mudando? (opcional, ajuda a melhorar o app)</span><div class="fix-reasons">${FIX_REASONS.map((reason) => `<button type="button" class="chip" data-action="fix-reason" data-reason="${esc(reason)}">${esc(reason)}</button>`).join("")}</div><textarea name="reason" rows="2" maxlength="1000" placeholder="Escreva com suas palavras, se quiser"></textarea></div><div class="button-row wide"><button type="submit" class="primary">Salvar correção</button>${button("close", "Cancelar", "secondary")}</div></form>`;
+}
+function reviewModal() {
+  const items = reviewItems();
+  if (!items.length) return '<p class="fine">Tudo conferido: todas as compras estão na fatura da data da compra ou foram confirmadas por você.</p>';
+  const byCard = new Map<string, typeof items>();
+  items.forEach((item) => byCard.set(item.card.id, [...(byCard.get(item.card.id) || []), item]));
+  return `<p class="fine">Estas compras estão numa fatura diferente da que a data da compra indica. Se o banco cobrou mesmo em outra fatura, toque em “Está certo”. Se não, “Usar a data da compra” corrige na hora.</p>${[...byCard.values()].map((list) => `<section class="review-card"><div class="review-card-head"><h3>${esc(list[0].card.name)}</h3>${list.length > 1 ? button("review-apply-card", `Usar a data da compra em todas (${list.length})`, "secondary", `data-id="${list[0].card.id}"`) : ""}</div>${list.map(({ entry, card, current, byDate }) => `<article class="review-row"><div><strong>${esc(entry.description)}</strong><small>${brl(entry.amount_cents)}${entry.installments > 1 ? ` em ${entry.installments}x` : ""} · compra em ${brDate(entry.date)}</small><p class="review-move"><span class="review-now">Hoje: vence ${brDate(cycleDueDate(card, current))}</span> → <span class="review-rule">Pela data: vence ${brDate(cycleDueDate(card, byDate))}</span></p></div><div class="button-row">${button("review-apply", "Usar a data da compra", "secondary", `data-id="${entry.id}"`)}${button("review-fix", "Escolher outra…", "text-button", `data-id="${entry.id}"`)}${button("review-keep", "Está certo", "text-button", `data-id="${entry.id}"`)}</div></article>`).join("")}</section>`).join("")}`;
+}
 function invoiceImport() {
   const data = api.data!;
   if (!api.allowed("entries") || !api.allowed("cards"))
@@ -701,19 +782,25 @@ function invoiceImport() {
 // (quanto pagar e até quando), histórico de faturas, compras e, por último,
 // as opções de manutenção do cartão recolhidas em "Mais opções".
 // ---------------------------------------------------------------------------
-type CardState = "late" | "open" | "paid" | "empty";
-const cardStateLabel: Record<CardState, string> = { late: "Vencida", open: "Em aberto", paid: "Paga", empty: "Sem compras" };
+type CardState = "late" | "closed" | "open" | "future" | "paid" | "empty";
+// Mesmos estados do Mobills: Aberta (ainda recebe compras), Fechada (fechou e ainda não venceu),
+// Vencida, Paga, Futura (compras parceladas de meses seguintes) e Sem compras.
+const cardStateLabel: Record<CardState, string> = { late: "Vencida", closed: "Fechada", open: "Aberta", future: "Futura", paid: "Paga", empty: "Sem compras" };
+const cardStateOrder: Record<CardState, number> = { late: 0, closed: 1, open: 2, future: 3, paid: 4, empty: 5 };
 function invoiceState(card: Data["cards"][number], cycle: string): CardState {
   const f = invoice(api.data!, card, cycle);
-  if (!f.total) return "empty";
+  const openCycle = purchaseCycle(card, today());
+  if (!f.total) return cycle === openCycle ? "open" : "empty";
   if (f.remaining === 0) return "paid";
-  return cycleDueDate(card, cycle) < today() ? "late" : "open";
+  if (cycle > openCycle) return "future";
+  if (cycle === openCycle) return "open";
+  return cycleDueDate(card, cycle) < today() ? "late" : "closed";
 }
 function invoiceHistory(c: Data["cards"][number], cycle: string, openMonth: string) {
   return `<div class="invoice-history" aria-label="Faturas anteriores e próximas">${cycleChoices(openMonth, 5, 1).reverse().map((h) => {
     const hf = invoice(api.data!, c, h);
     const state = invoiceState(c, h);
-    return `<button type="button" class="invoice-chip is-${state} ${h === cycle ? "is-current" : ""}" data-action="open-invoice" data-month="${cycleDueMonth(c, h)}" aria-pressed="${h === cycle}" title="${esc(invoiceTitle(c, h))} · ${esc(invoiceDates(c, h))}"><span>${esc(monthName(cycleDueMonth(c, h)).replace(/\/\d{4}$/, "").slice(0, 3))}</span><strong>${hf.total ? brl(hf.total) : "—"}</strong><small>${cardStateLabel[state]}</small></button>`;
+    return `<button type="button" class="invoice-chip is-${state} ${h === cycle ? "is-current" : ""}" data-action="open-invoice" data-month="${cycleDueMonth(c, h)}" data-cycle="${h}" data-card="${c.id}" aria-pressed="${h === cycle}" title="${esc(invoiceTitle(c, h))} · ${esc(invoiceDates(c, h))}"><span>${esc(monthName(cycleDueMonth(c, h)).replace(/\/\d{4}$/, "").slice(0, 3))}</span><strong>${hf.total ? brl(hf.total) : "—"}</strong><small>${cardStateLabel[state]}</small></button>`;
   }).join("")}</div>`;
 }
 function invoicePurchases(c: Data["cards"][number], cycle: string) {
@@ -729,12 +816,12 @@ function invoicePurchases(c: Data["cards"][number], cycle: string) {
     const after = ex?.count_after ?? (f.alignment ? line.entry.date > f.alignment.cutoff_on : false);
     const canFix = (admin() || own(line.entry)) && api.allowed("entries");
     const canPrev = addMonths(entryCycle(line.entry, c), -1) >= line.entry.date.slice(0, 7);
-    const fix = canFix ? `<span class="invoice-line-actions">${button("edit-entry", "Editar", "text-button", `data-id="${line.entry.id}"`)}${canPrev ? button("move-invoice", "‹ Fatura anterior", "text-button", `data-id="${line.entry.id}" data-dir="-1"`) : ""}${button("move-invoice", "Próxima fatura ›", "text-button", `data-id="${line.entry.id}" data-dir="1"`)}${deleteButton("entries", line.entry.id)}</span>` : "";
+    const fix = canFix ? `<span class="invoice-line-actions">${button("fix-entry", "Mudar fatura…", "text-button", `data-id="${line.entry.id}"`)}${button("edit-entry", "Editar", "text-button", `data-id="${line.entry.id}"`)}${canPrev ? button("move-invoice", "‹ Fatura anterior", "text-button", `data-id="${line.entry.id}" data-dir="-1"`) : ""}${button("move-invoice", "Próxima fatura ›", "text-button", `data-id="${line.entry.id}" data-dir="1"`)}${deleteButton("entries", line.entry.id)}</span>` : "";
     const alignment = f.alignment && own(c) ? button("toggle-alignment-entry", after ? "Já estava no valor alinhado" : "Somar ao valor alinhado", "text-button", `data-id="${line.entry.id}" data-alignment="${f.alignment.id}" data-after="${after}"`) : "";
-    return `<div class="detail-line invoice-line"><div><strong>${esc(line.entry.description)}</strong><small>${line.total > 1 ? `Parcela ${line.number}/${line.total} · ` : ""}${esc(line.entry.category)} · ${brDate(line.entry.date)}</small></div><strong>${brl(line.amount_cents)}</strong>${alignment}${fix}</div>`;
+    return `<div class="detail-line invoice-line" ${canFix ? `draggable="true" data-drag-entry="${line.entry.id}" title="Arraste até outro mês da faixa acima para mudar a fatura"` : ""}><div><strong>${esc(line.entry.description)}</strong><small>${line.total > 1 ? `Parcela ${line.number}/${line.total} · ` : ""}${esc(line.entry.category)} · ${brDate(line.entry.date)}</small></div><strong>${brl(line.amount_cents)}</strong>${alignment}${fix}</div>`;
   }).join("");
   const breakdown = categories.length > 1 ? `<div class="card-category-breakdown"><h4>Por categoria</h4><div class="category-chart">${categories.map(([category, amount], index) => `<div class="category-row"><span><i style="background:var(--chart-${index % 4})"></i>${esc(category)}</span><strong>${brl(amount)}</strong><div class="bar"><b style="width:${f.total ? Math.round((amount / f.total) * 100) : 0}%;background:var(--chart-${index % 4})"></b></div></div>`).join("")}</div></div>` : "";
-  return `<details class="card-purchases" ${lines.length <= 8 ? "open" : ""}><summary>${lines.length} compra${lines.length > 1 ? "s" : ""} nesta fatura</summary>${rows}${breakdown}</details>`;
+  return `<details class="card-purchases" ${lines.length <= 8 ? "open" : ""}><summary>${lines.length} compra${lines.length > 1 ? "s" : ""} nesta fatura</summary><p class="fine drag-hint">No computador, arraste uma compra até outro mês da faixa acima. No celular, toque em “Mudar fatura…”.</p>${rows}${breakdown}</details>`;
 }
 function cardMoreOptions(c: Data["cards"][number]) {
   const d = api.data!;
@@ -764,14 +851,13 @@ function cards() {
   const duplicates = d.cards.filter((card) => !card.archived_at && d.cards.some((other) => other.id !== card.id && !other.archived_at && other.owner_id === card.owner_id && other.name.trim().toLocaleLowerCase() === card.name.trim().toLocaleLowerCase() && other.closing_day === card.closing_day && other.due_day === card.due_day));
   const availableCards = d.cards.filter((card) => !card.archived_at);
   const owners = d.members.filter((member) => availableCards.some((card) => card.owner_id === member.user_id));
-  const order: Record<CardState, number> = { late: 0, open: 1, paid: 2, empty: 3 };
   const visibleCards = availableCards.filter((card) =>
     (cardIdFilter === "all" || card.id === cardIdFilter) &&
     (cardOwnerFilter === "all" || card.owner_id === cardOwnerFilter) &&
     (cardStatusFilter === "all" || (cardStatusFilter === "open" ? invoice(d, card, selectedCycle(card)).remaining > 0 : invoice(d, card, selectedCycle(card)).remaining === 0)))
-    .sort((a, b) => order[invoiceState(a, selectedCycle(a))] - order[invoiceState(b, selectedCycle(b))] || cardDueDate(a).localeCompare(cardDueDate(b)));
+    .sort((a, b) => cardStateOrder[invoiceState(a, selectedCycle(a))] - cardStateOrder[invoiceState(b, selectedCycle(b))] || cardDueDate(a).localeCompare(cardDueDate(b)));
   // Cartão sem compras neste mês vira uma linha compacta (a menos que tenha sido escolhido no filtro).
-  const full = visibleCards.filter((card) => cardIdFilter !== "all" || invoiceState(card, selectedCycle(card)) !== "empty");
+  const full = visibleCards.filter((card) => cardIdFilter !== "all" || invoice(d, card, selectedCycle(card)).total > 0);
   const quiet = visibleCards.filter((card) => !full.includes(card));
   const invoiceTotal = visibleCards.reduce((sum, card) => sum + invoice(d, card, selectedCycle(card)).total, 0);
   const openTotal = visibleCards.reduce((sum, card) => sum + invoice(d, card, selectedCycle(card)).remaining, 0);
@@ -783,7 +869,7 @@ function cards() {
   const summary = `<section class="panel cards-summary"><div class="cards-summary-numbers"><div><span class="eyebrow">FALTA PAGAR</span><strong>${brl(openTotal)}</strong></div><div><span class="eyebrow">TOTAL DAS FATURAS</span><strong>${brl(invoiceTotal)}</strong></div><div><span class="eyebrow">PRÓXIMO VENCIMENTO</span><strong>${nextDue ? `${esc(nextDue.card.name)} · ${brDate(nextDue.date).slice(0, 5)}` : "Nenhum"}</strong></div></div>${late.length ? `<p class="cards-late-alert">${late.length === 1 ? `A fatura do ${esc(late[0].name)} está vencida.` : `${late.length} faturas estão vencidas.`} Se já pagou, registre o pagamento; se não, veja a ordem sugerida no ${button("nav", "Ajudante", "text-button", 'data-page="assistant"')}.</p>` : ""}<details class="card-filters-toggle" ${filtering ? "open" : ""}><summary>Filtrar cartões${filtering ? " (filtro ativo)" : ""}</summary><div class="card-filters"><label><span>Cartão</span><select name="card_id_filter">${opt("all", "Todos os cartões", cardIdFilter)}${availableCards.map((card) => opt(card.id, card.name, cardIdFilter)).join("")}</select></label><label><span>Titular</span><select name="card_owner_filter">${opt("all", "Todos os titulares", cardOwnerFilter)}${owners.map((member) => opt(member.user_id, member.display_name, cardOwnerFilter)).join("")}</select></label><label><span>Situação</span><select name="card_status_filter">${opt("all", "Todas as faturas", cardStatusFilter)}${opt("open", "Com valor em aberto", cardStatusFilter)}${opt("paid", "Quitadas", cardStatusFilter)}</select></label></div>${filtering ? button("clear-card-filters", "Limpar filtros", "text-button") : ""}</details></section>`;
   const quietList = quiet.length ? `<details class="panel section-gap cards-quiet"><summary>${quiet.length} cart${quiet.length > 1 ? "ões" : "ão"} sem compras com vencimento em ${esc(monthName(month).replace(/\/\d{4}$/, ""))}</summary>${quiet.map((card) => `<div class="detail-line cards-quiet-row"><div><strong>${esc(card.name)}</strong><small>${esc(names(card.owner_id))} · vence ${brDate(cardDueDate(card)).slice(0, 5)}</small></div>${button("focus-card", "Abrir", "text-button", `data-id="${card.id}"`)}</div>`).join("")}</details>` : "";
   const archived = d.cards.some((c) => c.archived_at) ? `<details class="panel section-gap"><summary>Cartões arquivados (${d.cards.filter((c) => c.archived_at).length})</summary>${d.cards.filter((c) => c.archived_at).map((c) => `<p class="detail-line">${esc(c.name)} · ${esc(names(c.owner_id))}${c.merged_into_id ? ` · unido a ${esc(d.cards.find((item) => item.id === c.merged_into_id)?.name || "outro cartão")}` : ""}${!c.merged_into_id && own(c) && api.allowed("cards") ? button("restore-card", "Restaurar", "text-button", `data-id="${c.id}"`) : ""}</p>`).join("")}</details>` : "";
-  return `<section class="page-intro cards-intro"><div><h2>Faturas que vencem em ${esc(monthName(month))}</h2><p>Cada fatura aparece no mês em que vence, como no app do banco.</p>${stepper}</div><div class="button-row">${api.allowed("cards") ? button("add-card", icon("plus") + " Adicionar cartão") : ""}${button("nav", "Ajudante", "secondary", 'data-page="assistant"')}${button("nav", "Importar fatura", "secondary", 'data-page="invoice-import"')}</div></section>${adminFinancialNotes()}${duplicates.length ? `<div class="hint-banner">${icon("cards")}<div><strong>Possíveis cartões duplicados</strong><p>${[...new Set(duplicates.map((item) => item.name))].map(esc).join(", ")}. Em “Mais opções do cartão”, toque em “Unir duplicado”. Compras e anexos serão preservados.</p></div></div>` : ""}${summary}<div class="card-grid">${full.map(cardPanel).join("") || (availableCards.length ? '<p class="fine">Nenhum cartão com compras neste mês.</p>' : empty("Cadastre seu primeiro cartão", "add-card"))}</div>${quietList}${archived}`;
+  return `<section class="page-intro cards-intro"><div><h2>Faturas que vencem em ${esc(monthName(month))}</h2><p>Cada fatura aparece no mês em que vence, como no app do banco.</p>${stepper}</div><div class="button-row">${api.allowed("cards") ? button("add-card", icon("plus") + " Adicionar cartão") : ""}${button("nav", "Ajudante", "secondary", 'data-page="assistant"')}${button("nav", "Importar fatura", "secondary", 'data-page="invoice-import"')}</div></section>${adminFinancialNotes()}${duplicates.length ? `<div class="hint-banner">${icon("cards")}<div><strong>Possíveis cartões duplicados</strong><p>${[...new Set(duplicates.map((item) => item.name))].map(esc).join(", ")}. Em “Mais opções do cartão”, toque em “Unir duplicado”. Compras e anexos serão preservados.</p></div></div>` : ""}${(() => { const n = reviewItems().length; return n ? `<div class="hint-banner review-banner">${icon("check")}<div><strong>${n} compra${n > 1 ? "s estão" : " está"} numa fatura diferente da data da compra</strong><p>Confira se o banco cobrou mesmo em outra fatura ou corrija com um toque.</p></div>${button("open-review", "Conferir", "secondary")}</div>` : ""; })()}${summary}<div class="card-grid">${full.map(cardPanel).join("") || (availableCards.length ? '<p class="fine">Nenhum cartão com compras neste mês.</p>' : empty("Cadastre seu primeiro cartão", "add-card"))}</div>${quietList}${archived}`;
 }
 function loanSchedule(debt: Debt, entries: Entry[]) {
   if (!debt.installment_count || !debt.first_due_date || !debt.installment_cents) return "";
@@ -1010,6 +1096,12 @@ function modalContent() {
   const p = d.pantry.find((p) => p.id === editId),
     g = d.goals.find((g) => g.id === editId);
   switch (modal) {
+    case "feedback":
+      return feedbackModal();
+    case "fix-entry":
+      return fixEntryModal();
+    case "review":
+      return reviewModal();
     case "quick-expense":
       return quickExpenseForm();
     case "entry":
@@ -1132,6 +1224,9 @@ function render() {
     return;
   }
   const titles: Record<string, string> = {
+    feedback: "Relatar problema ou sugestão",
+    "fix-entry": "Corrigir em qual fatura a compra entra",
+    review: "Conferir compras fora da data",
     entry: "Novo lançamento",
     "quick-expense": "Gasto rápido",
     income: "Registrar receita",
@@ -1175,7 +1270,7 @@ function render() {
     family,
     settings,
   };
-  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" data-action="nav" data-page="overview"><span class="brand-mark">${icon("goals")}</span>Financeiro<span>360</span></a><span class="nav-label">NOSSA CASA</span><nav>${sidebarNav()}</nav><div class="sidebar-footer"><div class="avatar small">${esc(api.me.display_name.slice(0, 1))}</div><div><strong>${esc(api.me.display_name)}</strong><small>${admin() ? "Administrador" : "Membro da família"}</small></div><button type="button" data-action="logout" aria-label="Sair da conta">${icon("logout")}</button></div></aside><div class="main-shell"><header class="topbar"><div><span class="eyebrow">${esc(api.data.home.name.toLocaleUpperCase())}</span><h1>${esc(nav.find((x) => x[0] === page)?.[1])}</h1></div><div class="topbar-actions"><select class="mobile-more" name="navigate" aria-label="Abrir uma seção">${nav.map(([id, label]) => opt(id, label, page)).join("")}</select><label class="month-picker"><span>Mês</span><input type="month" name="month" value="${month}" aria-label="Mês de referência"></label>${button("toggle-values", pref.hide_values ? "Mostrar valores" : "Ocultar valores", "secondary desktop")}${button("reload", icon("check") + " Atualizar", "secondary desktop")}${api.allowed("entries") ? button("add-entry", icon("plus") + " Lançar", "primary") : ""}</div></header>${api.demo ? `<div class="demo-banner"><strong>Demonstração · dados fictícios e temporários</strong>${button("switch-demo", admin() ? "Ver como esposa" : "Ver como administrador", "text-button")}${button("logout", "Sair da demonstração", "text-button")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}</div>` : ""}${api.me.password_change_required ? `<div class="password-banner">Defina sua senha pessoal em Configurações. ${button("nav", "Trocar senha", "text-button", 'data-page="settings"')}</div>` : ""}<main class="content">${views[page]()}</main><nav class="mobile-nav">${nav
+  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" data-action="nav" data-page="overview"><span class="brand-mark">${icon("goals")}</span>Financeiro<span>360</span></a><span class="nav-label">NOSSA CASA</span><nav>${sidebarNav()}</nav><div class="sidebar-footer"><div class="avatar small">${esc(api.me.display_name.slice(0, 1))}</div><div><strong>${esc(api.me.display_name)}</strong><small>${admin() ? "Administrador" : "Membro da família"}</small></div><button type="button" data-action="logout" aria-label="Sair da conta">${icon("logout")}</button></div></aside><div class="main-shell"><header class="topbar"><div><span class="eyebrow">${esc(api.data.home.name.toLocaleUpperCase())}</span><h1>${esc(nav.find((x) => x[0] === page)?.[1])}</h1></div><div class="topbar-actions"><select class="mobile-more" name="navigate" aria-label="Abrir uma seção">${nav.map(([id, label]) => opt(id, label, page)).join("")}</select><div class="month-picker month-nav" role="group" aria-label="Mês de referência">${button("shift-month", "‹", "month-arrow", 'data-dir="-1" aria-label="Mês anterior"')}<select name="month" aria-label="Escolher mês">${cycleChoices(month, 12, 12).map((m) => opt(m, monthName(m).replace(/^(.)(..)[^/]*\//, (_, a: string, b: string) => a.toUpperCase() + b + " "), month)).join("")}</select>${button("shift-month", "›", "month-arrow", 'data-dir="1" aria-label="Próximo mês"')}</div>${button("toggle-values", pref.hide_values ? "Mostrar valores" : "Ocultar valores", "secondary desktop")}${button("reload", icon("check") + " Atualizar", "secondary desktop")}${api.allowed("entries") ? button("add-entry", icon("plus") + " Lançar", "primary") : ""}</div></header>${api.demo ? `<div class="demo-banner"><strong>Demonstração · dados fictícios e temporários</strong>${button("switch-demo", admin() ? "Ver como esposa" : "Ver como administrador", "text-button")}${button("logout", "Sair da demonstração", "text-button")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}</div>` : ""}${api.me.password_change_required ? `<div class="password-banner">Defina sua senha pessoal em Configurações. ${button("nav", "Trocar senha", "text-button", 'data-page="settings"')}</div>` : ""}<main class="content">${views[page]()}</main><nav class="mobile-nav">${nav
     .filter(([id]) =>
       ["overview", "entries", "analysis", "shopping", "settings"].includes(id),
     )
@@ -1185,7 +1280,7 @@ function render() {
     )
     .join(
       "",
-    )}</nav></div></div>${modal ? `<dialog open class="modal" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title">${esc(titles[modal])}</h2><button type="button" class="close" data-action="close" aria-label="Fechar">×</button></div>${notice ? `<div class="notice" role="alert">${esc(notice)}</div>` : ""}${modalContent()}</dialog><div class="scrim"></div>` : ""}`;
+    )}</nav></div></div>${api.data ? feedbackFab() : ""}${modal ? `<dialog open class="modal ${modal === "fix-entry" || modal === "review" || modal === "feedback" ? "modal-wide" : ""}" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title">${esc(titles[modal])}</h2><button type="button" class="close" data-action="close" aria-label="Fechar">×</button></div>${notice ? `<div class="notice" role="alert">${esc(notice)}</div>` : ""}${modalContent()}</dialog><div class="scrim"></div>` : ""}`;
   const dashboard = root.querySelector<HTMLElement>(".dashboard-grid");
   if (dashboard) {
     const tiles = new Map(
@@ -1376,6 +1471,79 @@ root.addEventListener("click", (event) => {
     }
     return;
   }
+  if (a === "open-feedback") {
+    modal = "feedback";
+    editId = "";
+    notice = "";
+    render();
+    void listFeedback(api).then((result) => {
+      feedbackItems = result.items;
+      feedbackOnline = result.online;
+      if (modal === "feedback") render();
+    });
+    return;
+  }
+  if (a === "feedback-status") {
+    const status = b.dataset.status as FeedbackStatus;
+    const resolution = status === "in_progress" ? "" : prompt(status === "done" ? "O que foi feito? (a pessoa vai ler esta resposta)" : "Por que não será feito?") ?? null;
+    if (resolution === null) return;
+    void run(async () => {
+      await updateFeedback(api, id, status, resolution);
+      const result = await listFeedback(api);
+      feedbackItems = result.items;
+      modal = "feedback";
+    }, "Relato atualizado.");
+    return;
+  }
+  if (a === "open-review") {
+    modal = "review";
+    editId = "";
+    render();
+    return;
+  }
+  if (a === "fix-entry" || a === "review-fix") {
+    const entry = api.data!.entries.find((item) => item.id === id);
+    const card = entry?.card_id ? api.data!.cards.find((item) => item.id === entry.card_id) : undefined;
+    fixTarget = a === "review-fix" && entry && card ? purchaseCycle(card, entry.date) : "";
+    modal = "fix-entry";
+    editId = id;
+    notice = "";
+    render();
+    return;
+  }
+  if (a === "fix-reason") {
+    const box = root.querySelector<HTMLTextAreaElement>('#fix-entry-form [name="reason"]');
+    if (box) {
+      const reason = b.dataset.reason || "";
+      box.value = box.value.includes(reason) ? box.value : [box.value.trim(), reason].filter(Boolean).join(". ");
+      b.classList.add("is-picked");
+    }
+    return;
+  }
+  if (a === "review-apply" || a === "review-apply-card") {
+    const items = invoiceMismatches(api.data!).filter((item) => a === "review-apply" ? item.entry.id === id : item.card.id === id);
+    if (!items.length) return;
+    if (a === "review-apply-card" && !confirm(`Mover ${items.length} compra(s) do ${items[0].card.name} para a fatura da data da compra?`)) return;
+    void run(async () => {
+      for (const item of items) {
+        await api.save("entries", { id: item.entry.id, first_invoice_month: null });
+        logCorrection(item.entry, item.card, item.current, item.byDate, "Usou a fatura da data da compra (Conferir).", "review");
+      }
+      modal = invoiceMismatches(api.data!).length ? "review" : "";
+    }, items.length === 1 ? `“${items[0].entry.description}” agora está na ${invoiceTitle(items[0].card, items[0].byDate).replace("Fatura", "fatura")}.` : `${items.length} compras corrigidas pela data da compra.`);
+    return;
+  }
+  if (a === "review-keep") {
+    const item = invoiceMismatches(api.data!).find((row) => row.entry.id === id);
+    if (!item) return;
+    const reason = prompt("Está certo assim. Quer dizer por quê? (opcional — ajuda a melhorar o app)", "O banco cobrou nesta fatura") ?? null;
+    if (reason === null) return;
+    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify([...dismissedReview(), id].slice(-500))); } catch { /* segue */ }
+    logCorrection(item.entry, item.card, item.current, item.current, reason, "review-keep", { kept: true });
+    notice = `“${item.entry.description}” ficou na fatura atual.`;
+    render();
+    return;
+  }
   if (a === "clear-card-filters") {
     cardIdFilter = "all";
     cardOwnerFilter = "all";
@@ -1444,7 +1612,8 @@ root.addEventListener("click", (event) => {
     if (!entry || !card) return;
     const target = addMonths(entryCycle(entry, card), Number(b.dataset.dir) < 0 ? -1 : 1);
     void run(async () => {
-      await api.save("entries", { id: entry.id, first_invoice_month: target });
+      await api.save("entries", { id: entry.id, first_invoice_month: target === purchaseCycle(card, entry.date) ? null : target });
+      logCorrection(entry, card, entryCycle(entry, card), target, "", "arrows");
       pendingNotice = `“${entry.description}” agora está na ${invoiceTitle(card, target).replace("Fatura", "fatura")} (vence ${brDate(cycleDueDate(card, target))}).`;
     });
     return;
@@ -2027,6 +2196,45 @@ root.addEventListener("submit", (event) => {
     }, "Senha atualizada. Entre com a nova senha.");
     return;
   }
+  if (f.id === "feedback-form") {
+    const kind = (val(f, "kind") || "problem") as FeedbackKind;
+    feedbackKind = kind;
+    void run(async () => {
+      const result = await sendFeedback(api, kind, val(f, "message"), feedbackContext());
+      const list = await listFeedback(api);
+      feedbackItems = list.items;
+      feedbackOnline = list.online;
+      modal = "feedback";
+      pendingNotice = result === "sent" ? "Relato enviado. Obrigado! Você acompanha a resposta aqui mesmo." : "Relato guardado neste aparelho. Ele será enviado sozinho quando o banco estiver disponível.";
+    });
+    return;
+  }
+  if (f.id === "fix-entry-form") {
+    void run(async () => {
+      const entry = api.data!.entries.find((item) => item.id === val(f, "id"));
+      const card = entry?.card_id ? api.data!.cards.find((item) => item.id === entry.card_id) : undefined;
+      if (!entry || !card) throw Error("Compra não encontrada.");
+      const date = val(f, "date");
+      const cycle = val(f, "cycle");
+      if (!validIsoDate(date)) throw Error("Informe a data da compra.");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(cycle)) throw Error("Escolha a fatura.");
+      if (cycle < date.slice(0, 7)) throw Error("A fatura não pode ser de um mês anterior à compra. Confira a data da compra.");
+      const before = entryCycle(entry, card);
+      const store = cycle === purchaseCycle(card, date) ? null : cycle;
+      if (date !== entry.date && store !== null && store === entry.first_invoice_month) {
+        // O banco recalcula a fatura quando só a data muda; grava em dois passos para manter a escolha.
+        await api.save("entries", { id: entry.id, date });
+      }
+      await api.save("entries", { id: entry.id, date, first_invoice_month: store });
+      logCorrection({ ...entry, date }, card, before, cycle, val(f, "reason"), fixTarget ? "drag-or-review" : "dialog",
+        date !== entry.date ? { old_purchase_date: entry.date } : {});
+      fixTarget = "";
+      modal = "";
+      month = cycleDueMonth(card, cycle);
+      pendingNotice = `“${entry.description}” está na ${invoiceTitle(card, cycle).replace("Fatura", "fatura")} (vence ${brDate(cycleDueDate(card, cycle))}).`;
+    });
+    return;
+  }
   void run(async () => {
     const id = val(f, "id");
     if (f.getAttribute("id") === "invoice-source-form") {
@@ -2483,6 +2691,7 @@ root.addEventListener("submit", (event) => {
 render();
 void run(async () => {
   await api.restore();
+  if (api.data && !api.demo) void flushFeedbackQueue(api).catch(() => undefined);
 });
 
 if ("serviceWorker" in navigator && import.meta.env.PROD)
@@ -2500,6 +2709,48 @@ setInterval(() => {
       }
     });
 }, 60000);
+
+// Arrastar uma compra para outro mês da faixa de faturas (computador).
+root.addEventListener("dragstart", (event) => {
+  const row = (event.target as HTMLElement).closest<HTMLElement>("[data-drag-entry]");
+  if (!row || !event.dataTransfer) return;
+  event.dataTransfer.setData("text/plain", row.dataset.dragEntry || "");
+  event.dataTransfer.effectAllowed = "move";
+  document.body.classList.add("dragging-entry");
+});
+root.addEventListener("dragover", (event) => {
+  const chip = (event.target as HTMLElement).closest<HTMLElement>(".invoice-chip");
+  if (!chip) return;
+  event.preventDefault();
+  root.querySelectorAll(".invoice-chip.is-drop").forEach((item) => item !== chip && item.classList.remove("is-drop"));
+  chip.classList.add("is-drop");
+});
+root.addEventListener("drop", (event) => {
+  const chip = (event.target as HTMLElement).closest<HTMLElement>(".invoice-chip");
+  document.body.classList.remove("dragging-entry");
+  if (!chip || !event.dataTransfer) return;
+  event.preventDefault();
+  const entry = api.data?.entries.find((item) => item.id === event.dataTransfer!.getData("text/plain"));
+  if (!entry) return;
+  if (entry.card_id !== chip.dataset.card) {
+    notice = "Solte a compra num mês do mesmo cartão. Para trocar de cartão, use “Editar”.";
+    render();
+    return;
+  }
+  fixTarget = chip.dataset.cycle || "";
+  modal = "fix-entry";
+  editId = entry.id;
+  render();
+});
+root.addEventListener("dragend", () => {
+  document.body.classList.remove("dragging-entry");
+  root.querySelectorAll(".invoice-chip.is-drop").forEach((item) => item.classList.remove("is-drop"));
+});
+// Relatos que ficaram guardados no aparelho são enviados quando há conexão.
+setInterval(() => {
+  if (api.data && !api.demo) void flushFeedbackQueue(api).catch(() => undefined);
+}, 120000);
+window.addEventListener("online", () => { if (api.data && !api.demo) void flushFeedbackQueue(api).catch(() => undefined); });
 
 root.addEventListener(
   "cancel",
