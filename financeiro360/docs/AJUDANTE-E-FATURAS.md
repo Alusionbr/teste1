@@ -109,7 +109,7 @@ npm run test:faturas   # navegador: ajudante, simulador, histórico, mover compr
 - A pessoa vê os próprios relatos com a situação (Recebido, Em análise, Resolvido, Não será feito) e a resposta. O administrador vê todos e muda a situação, escrevendo a resposta.
 - Código: `src/family/feedback.ts`; visual em `src/family/feedback.css`.
 - Tabela: `public.fin_feedback`, migração `supabase/migrations/20261207120000_family_feedback.sql`, testada em `tests/feedback-db.test.mjs`. RLS: cada um lê os próprios relatos, o administrador lê todos e só ele resolve.
-- **Pendente:** aplicar essa migração no Supabase de produção. Enquanto ela não existir, os relatos ficam numa fila no aparelho (`localStorage`, chave `fin-feedback-fila`) e são enviados sozinhos depois. O app tenta de novo ao abrir, a cada 2 minutos e quando a internet volta.
+- **Aplicada em produção em 07/12/2026** (projeto `iowuejrpzoibyidiuvpt`). Testes feitos lá: RLS ligado, quatro políticas, sem acesso para `anon`, e gravação como membro (desfeita em seguida). Se o banco ficar fora do ar, o relato vai para uma fila no aparelho (`localStorage`, chave `fin-feedback-fila`) e é reenviado ao abrir o app, a cada 2 minutos e quando a internet volta.
 
 ### Correção de fatura com motivo
 - Em cada compra da fatura: **Mudar fatura…** abre o diálogo. Ele mostra a data da compra (editável), a lista de faturas pelo vencimento com as etiquetas "pela data da compra" e "está aqui hoje", motivos prontos para tocar e um campo livre.
