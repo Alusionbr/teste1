@@ -13,7 +13,7 @@ try {
   for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 900 }]) {
     const page = await browser.newPage({ viewport });
     page.on("pageerror", (error) => errors.push(error.message));
-    page.on("dialog", (dialog) => dialog.accept());
+    page.on("dialog", (dialog) => { if (!dialog.message().includes("repetidas")) dialog.accept(); });
     await page.goto(process.env.FIN_TEST_URL || "http://localhost:5173");
     await page.getByRole("button", { name: "Explorar demonstração" }).click();
     const nav = (id) => page.evaluate((target) => document.querySelector(`.nav-item[data-page="${target}"]`).click(), id);
@@ -53,6 +53,20 @@ try {
       assert.equal(await page.locator(".card-panel").count(), 1);
       await page.locator('[data-action="clear-card-filters"]').click();
     }
+    // Lançar vários: mostra a fatura de cada linha e marca duplicata antes de salvar.
+    await page.locator('.cards-intro [data-action="open-batch"]').click();
+    const rows = page.locator(".batch-row");
+    for (const i of [0, 2]) {
+      await rows.nth(i).locator('[name="b_description"]').fill("Farmácia");
+      await rows.nth(i).locator('[name="b_amount"]').fill("42,44");
+      await rows.nth(i).locator('[name="b_category"]').selectOption({ index: 1 });
+    }
+    assert.match(await rows.nth(0).locator(".batch-hint").innerText(), /Fatura de .* \(vence /);
+    assert.equal(await page.locator(".batch-row.is-duplicate").count(), 1);
+    page.once("dialog", (dialog) => dialog.dismiss()); // "Cancelar" = salvar só as que não são repetidas
+    await page.locator('#batch-form button[type="submit"]').click();
+    await page.getByText(/1 lançamento salvo \(1 repetido/).first().waitFor();
+
     // Relatar problema pelo botão flutuante.
     await page.locator(".feedback-fab").click();
     await page.locator('#feedback-form textarea[name="message"]').fill("Teste: a fatura do cartão que vence dia 01 aparece no mês errado.");

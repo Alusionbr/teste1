@@ -94,3 +94,26 @@ dialog[open] ~ .feedback-fab, body:has(dialog[open]) .feedback-fab { display: no
   .month-nav select { min-width: 112px; max-width: 128px; font-size: 14px; padding: 6px 4px; }
   .month-arrow { min-width: 30px; padding: 0 4px; }
 }
+
+/* Lançar vários */
+.modal.modal-batch { width: min(980px, calc(100% - 24px)); }
+.batch-form { display: grid; gap: 12px; }
+#batch-rows { display: grid; gap: 10px; }
+.batch-row { border: 1px solid var(--f360-border, #e1e8f3); border-radius: 14px; padding: 10px 12px; margin: 0; }
+.batch-row.is-duplicate { border-color: #e08a00; background: var(--aj-soon-soft); }
+.batch-row.is-invalid { border-color: #d93a3a; }
+.batch-grid { display: grid; grid-template-columns: 140px minmax(160px, 2fr) 120px minmax(150px, 1.3fr) 80px minmax(140px, 1.2fr); gap: 8px; align-items: end; }
+.batch-grid label { display: grid; gap: 4px; font-size: 12px; color: var(--f360-subtle, #60718c); min-width: 0; }
+.batch-grid input, .batch-grid select { width: 100%; min-width: 0; min-height: 42px; }
+.batch-grid label[hidden] { display: none; }
+.batch-hint { margin: 6px 0 0; font-size: 13px; color: var(--f360-ink, var(--ink)); min-height: 1em; }
+.batch-row.is-duplicate .batch-hint { color: #9a5b00; font-weight: 600; }
+.batch-row-actions { display: flex; gap: 12px; justify-content: flex-end; }
+.batch-row-actions button { min-height: 32px; padding: 0; font-size: 13px; }
+.batch-summary { margin: 0; font-weight: 700; color: var(--f360-ink, var(--ink)); }
+.batch-shortcut { margin: 0 0 4px; padding: 8px 12px; border-radius: 12px; background: var(--aj-info-soft); }
+.batch-shortcut button { padding: 0 4px; min-height: 0; }
+@media (max-width: 860px) {
+  .batch-grid { grid-template-columns: 1fr 1fr; }
+  .batch-grid .batch-desc { grid-column: 1 / -1; }
+}

@@ -129,3 +129,11 @@ select created_at, kind, status, message, context->>'description' as compra,
        context->>'from_due' as de, context->>'to_due' as para, context->>'by_purchase_date_due' as pela_data
 from public.fin_feedback order by created_at desc;
 ```
+
+### Lançar vários de uma vez
+- O botão **Lançar vários** fica na tela de cartões e na tela Dinheiro. Também há um atalho no topo do formulário de novo gasto.
+- Cada linha tem data, descrição, valor total, "Pagou com" (qualquer cartão ou conta), parcelas (só no cartão) e categoria.
+- Botões por linha: Repetir linha (copia tudo para lançar a mesma compra com outra data) e Tirar linha. "Adicionar linha" herda a data, o cartão e a categoria da linha anterior.
+- Embaixo de cada linha aparece, em tempo real, a fatura em que a compra vai cair ("→ Fatura de dezembro/2026 (vence 01/12/2026)") e, em laranja, o aviso de duplicata: igual a um lançamento já salvo (mesmo valor, data e cartão/conta) ou a outra linha da lista.
+- Ao salvar com duplicatas, o app pergunta: OK salva tudo; Cancelar salva só as que não são repetidas.
+- Código: `batchModal()`, `syncBatch()` e o envio do `#batch-form` em `app.ts`; visual em `feedback.css`.

@@ -568,7 +568,7 @@ function entries() {
   const totals = entryPeriod === "weekly" ? financialTotalsInRange(data.entries, range.start, range.end) : financialTotals(data.entries, month);
   const tabs = [["all", "Tudo"], ["expenses", "Gastos"], ["income", "Receitas"],
     ["payments", "Pagamentos"], ["transfers", "Transferências"]];
-  return `<section class="page-intro"><div><h2>Todos os movimentos, no lugar certo.</h2><p>Veja gastos, dinheiro recebido e pagamentos sem misturar os totais.</p></div><div class="button-row">${button("nav", "Categorias", "secondary", 'data-page="categories"')}${api.allowed("entries") ? button("add-entry", icon("plus") + " Novo lançamento") : ""}</div></section>${periodControls(entryPeriod, true)}<div class="entry-overview"><div><span>Gastos lançados · ${esc(rangeLabel(entryPeriod))}</span><strong>${brl(totals.spending)}</strong></div><div><span>Entrou</span><strong>${brl(totals.received)}</strong></div><div><span>Saiu das contas</span><strong>${brl(totals.paid)}</strong></div></div><section class="panel entry-panel"><div class="entry-tabs" role="group" aria-label="Tipo de lançamento">${tabs.map(([kind, label]) => button("entry-kind", label, entryKind === kind ? "active" : "", `data-kind="${kind}" aria-pressed="${entryKind === kind}"`)).join("")}</div><div class="entry-search">${input("search", "search", filter, 'placeholder="Buscar descrição, lugar ou categoria" aria-label="Buscar lançamentos"')}<span>${rows.length} registro(s)</span></div><details class="entry-extra-filters" ${entryFiltersOpen ? "open" : ""}><summary>Filtrar por pessoa, categoria ou situação</summary><div class="filters"><select name="area" aria-label="Filtrar área">${opt("all", "Todas as áreas", area) + opt("household", "Casa", area) + opt("personal", "Pessoal", area) + opt("business", "Empresa", area)}</select><select name="owner" aria-label="Filtrar responsável">${opt("all", "Todas as pessoas", owner) + data.members.map((item) => opt(item.user_id, item.display_name, owner)).join("")}</select><select name="status" aria-label="Filtrar situação">${opt("all", "Todas as situações", status) + opt("paid", "Confirmados", status) + opt("pending", "A pagar", status) + opt("pending_review", "Em revisão", status)}</select><select name="entry_category" aria-label="Filtrar categoria">${opt("all", "Todas as categorias", entryCategory) + categoryNames.map((item) => opt(item, item, entryCategory)).join("")}</select><select name="entry_subcategory" aria-label="Filtrar subcategoria">${opt("all", "Todas as subcategorias", entrySubcategory) + subcategoryNames.map((item) => opt(item, item, entrySubcategory)).join("")}</select></div></details>${entryList(rows)}</section>`;
+  return `<section class="page-intro"><div><h2>Todos os movimentos, no lugar certo.</h2><p>Veja gastos, dinheiro recebido e pagamentos sem misturar os totais.</p></div><div class="button-row">${button("nav", "Categorias", "secondary", 'data-page="categories"')}${api.allowed("entries") ? button("open-batch", "Lançar vários", "secondary") + button("add-entry", icon("plus") + " Novo lançamento") : ""}</div></section>${periodControls(entryPeriod, true)}<div class="entry-overview"><div><span>Gastos lançados · ${esc(rangeLabel(entryPeriod))}</span><strong>${brl(totals.spending)}</strong></div><div><span>Entrou</span><strong>${brl(totals.received)}</strong></div><div><span>Saiu das contas</span><strong>${brl(totals.paid)}</strong></div></div><section class="panel entry-panel"><div class="entry-tabs" role="group" aria-label="Tipo de lançamento">${tabs.map(([kind, label]) => button("entry-kind", label, entryKind === kind ? "active" : "", `data-kind="${kind}" aria-pressed="${entryKind === kind}"`)).join("")}</div><div class="entry-search">${input("search", "search", filter, 'placeholder="Buscar descrição, lugar ou categoria" aria-label="Buscar lançamentos"')}<span>${rows.length} registro(s)</span></div><details class="entry-extra-filters" ${entryFiltersOpen ? "open" : ""}><summary>Filtrar por pessoa, categoria ou situação</summary><div class="filters"><select name="area" aria-label="Filtrar área">${opt("all", "Todas as áreas", area) + opt("household", "Casa", area) + opt("personal", "Pessoal", area) + opt("business", "Empresa", area)}</select><select name="owner" aria-label="Filtrar responsável">${opt("all", "Todas as pessoas", owner) + data.members.map((item) => opt(item.user_id, item.display_name, owner)).join("")}</select><select name="status" aria-label="Filtrar situação">${opt("all", "Todas as situações", status) + opt("paid", "Confirmados", status) + opt("pending", "A pagar", status) + opt("pending_review", "Em revisão", status)}</select><select name="entry_category" aria-label="Filtrar categoria">${opt("all", "Todas as categorias", entryCategory) + categoryNames.map((item) => opt(item, item, entryCategory)).join("")}</select><select name="entry_subcategory" aria-label="Filtrar subcategoria">${opt("all", "Todas as subcategorias", entrySubcategory) + subcategoryNames.map((item) => opt(item, item, entrySubcategory)).join("")}</select></div></details>${entryList(rows)}</section>`;
 }
 // Na tela de cartões, o mês selecionado é o mês em que a fatura VENCE.
 // selectedCycle devolve o ciclo interno (mês de fechamento) correspondente.
@@ -734,6 +734,69 @@ function reviewModal() {
   items.forEach((item) => byCard.set(item.card.id, [...(byCard.get(item.card.id) || []), item]));
   return `<p class="fine">Estas compras estão numa fatura diferente da que a data da compra indica. Se o banco cobrou mesmo em outra fatura, toque em “Está certo”. Se não, “Usar a data da compra” corrige na hora.</p>${[...byCard.values()].map((list) => `<section class="review-card"><div class="review-card-head"><h3>${esc(list[0].card.name)}</h3>${list.length > 1 ? button("review-apply-card", `Usar a data da compra em todas (${list.length})`, "secondary", `data-id="${list[0].card.id}"`) : ""}</div>${list.map(({ entry, card, current, byDate }) => `<article class="review-row"><div><strong>${esc(entry.description)}</strong><small>${brl(entry.amount_cents)}${entry.installments > 1 ? ` em ${entry.installments}x` : ""} · compra em ${brDate(entry.date)}</small><p class="review-move"><span class="review-now">Hoje: vence ${brDate(cycleDueDate(card, current))}</span> → <span class="review-rule">Pela data: vence ${brDate(cycleDueDate(card, byDate))}</span></p></div><div class="button-row">${button("review-apply", "Usar a data da compra", "secondary", `data-id="${entry.id}"`)}${button("review-fix", "Escolher outra…", "text-button", `data-id="${entry.id}"`)}${button("review-keep", "Está certo", "text-button", `data-id="${entry.id}"`)}</div></article>`).join("")}</section>`).join("")}`;
 }
+// ---------------------------------------------------------------------------
+// Lançar vários de uma vez: cada linha é um gasto (data, valor, cartão ou conta,
+// parcelas e categoria). Mostra a fatura de cada compra e avisa duplicatas
+// (já lançadas ou repetidas na própria lista) antes de salvar.
+// ---------------------------------------------------------------------------
+const paymentOptions = (current: string) =>
+  `<optgroup label="Cartão de crédito">${api.data!.cards.filter((c) => own(c) && !c.archived_at).map((c) => opt(`card:${c.id}`, c.name, current)).join("")}</optgroup><optgroup label="Pix, débito ou dinheiro">${opt("cash:", "Pix / débito / dinheiro", current)}${api.data!.accounts.filter(own).map((a) => opt(`cash:${a.id}`, a.name, current)).join("")}</optgroup>`;
+function batchRow(preset: { date?: string; payment?: string; category?: string } = {}) {
+  return `<fieldset class="batch-row"><div class="batch-grid"><label><span>Data</span>${input("b_date", "date", preset.date || today(), "required")}</label><label class="batch-desc"><span>Descrição</span>${input("b_description", "text", "", 'maxlength="160" placeholder="Ex.: farmácia" required')}</label><label><span>Valor total (R$)</span>${moneyInput("b_amount", "")}</label><label><span>Pagou com</span><select name="b_payment">${paymentOptions(preset.payment || "")}</select></label><label class="batch-installments"><span>Parcelas</span>${input("b_installments", "number", 1, 'min="1" max="48"')}</label><label><span>Categoria</span><select name="b_category" required>${opt("", "Escolha", preset.category || "")}${categoryOptions(preset.category || "")}</select></label></div><p class="batch-hint" aria-live="polite"></p><div class="batch-row-actions">${button("batch-duplicate-row", "Repetir linha", "text-button")}${button("batch-remove-row", "Tirar linha", "text-button")}</div></fieldset>`;
+}
+function batchModal() {
+  const firstCard = api.data!.cards.find((c) => own(c) && !c.archived_at);
+  const preset = { payment: firstCard ? `card:${firstCard.id}` : "cash:" };
+  return `<form id="batch-form" class="batch-form" novalidate><p class="fine">Adicione quantos gastos quiser. Cada linha pode ter data, cartão e parcelas diferentes. Antes de salvar, o app mostra em qual fatura cada compra cai e avisa se ela já foi lançada.</p><div id="batch-rows">${batchRow(preset)}${batchRow(preset)}${batchRow(preset)}</div>${button("batch-add-row", icon("plus") + " Adicionar linha", "secondary")}<p class="batch-summary" aria-live="polite"></p><div class="button-row"><button type="submit" class="primary">Salvar lançamentos</button>${button("close", "Cancelar", "secondary")}</div></form>`;
+}
+interface BatchLine { row: HTMLElement; date: string; description: string; amount: number | null; payment: "card" | "cash"; cardId: string | null; accountId: string | null; installments: number; category: string }
+function readBatch(form: HTMLFormElement): BatchLine[] {
+  return Array.from(form.querySelectorAll<HTMLElement>(".batch-row")).map((row) => {
+    const get = (name: string) => (row.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value || "").trim();
+    const [kind, ref] = get("b_payment").split(":");
+    return {
+      row, date: get("b_date"), description: get("b_description"), amount: parseMoney(get("b_amount")),
+      payment: kind === "card" ? "card" : "cash", cardId: kind === "card" ? ref || null : null,
+      accountId: kind === "cash" ? ref || null : null, installments: Math.max(1, Number(get("b_installments")) || 1), category: get("b_category"),
+    };
+  });
+}
+const batchFilled = (line: BatchLine) => !!(line.description || line.amount);
+/** Atualiza, em cada linha, a fatura em que a compra cai e o aviso de duplicata. Devolve as linhas repetidas. */
+function syncBatch(): BatchLine[] {
+  const form = root.querySelector<HTMLFormElement>("#batch-form");
+  if (!form) return [];
+  const lines = readBatch(form);
+  const twins: BatchLine[] = [];
+  lines.forEach((line, index) => {
+    const hint = line.row.querySelector<HTMLElement>(".batch-hint")!;
+    const installments = line.row.querySelector<HTMLElement>(".batch-installments")!;
+    installments.hidden = line.payment !== "card";
+    line.row.classList.remove("is-duplicate");
+    if (!batchFilled(line)) { hint.textContent = ""; return; }
+    const card = line.cardId ? api.data!.cards.find((c) => c.id === line.cardId) : undefined;
+    const parts: string[] = [];
+    if (card && validIsoDate(line.date)) {
+      const cycle = purchaseCycle(card, line.date);
+      parts.push(`→ ${invoiceTitle(card, cycle)} (vence ${brDate(cycleDueDate(card, cycle))})${line.installments > 1 ? ` · ${line.installments}x de ${formatBrl(Math.floor((line.amount || 0) / line.installments))}` : ""}`);
+    } else if (line.payment === "cash") parts.push("→ Sai da conta na data informada");
+    const candidate = { id: "", kind: "expense" as const, payment: line.payment, amount_cents: line.amount ?? 0, date: line.date, card_id: line.cardId };
+    const existing = line.amount ? similarEntries(api.data!.entries, candidate)[0] : undefined;
+    const repeated = lines.slice(0, index).find((other) => batchFilled(other) && other.amount === line.amount && other.date === line.date &&
+      other.payment === line.payment && other.cardId === line.cardId);
+    if (existing || repeated) {
+      twins.push(line);
+      line.row.classList.add("is-duplicate");
+      parts.push(existing ? `⚠ Já existe “${existing.description}” de ${formatBrl(existing.amount_cents)} em ${brDate(existing.date)}` : `⚠ Igual à linha ${lines.indexOf(repeated!) + 1} desta lista`);
+    }
+    hint.textContent = parts.join("  ");
+  });
+  const filled = lines.filter(batchFilled);
+  const total = filled.reduce((sum, line) => sum + (line.amount || 0), 0);
+  const summary = form.querySelector<HTMLElement>(".batch-summary");
+  if (summary) summary.textContent = filled.length ? `${filled.length} lançamento${filled.length > 1 ? "s" : ""} · total ${formatBrl(total)}${twins.length ? ` · ${twins.length} possível(is) duplicata(s) marcada(s) em laranja` : ""}` : "";
+  return twins;
+}
 function invoiceImport() {
   const data = api.data!;
   if (!api.allowed("entries") || !api.allowed("cards"))
@@ -869,7 +932,7 @@ function cards() {
   const summary = `<section class="panel cards-summary"><div class="cards-summary-numbers"><div><span class="eyebrow">FALTA PAGAR</span><strong>${brl(openTotal)}</strong></div><div><span class="eyebrow">TOTAL DAS FATURAS</span><strong>${brl(invoiceTotal)}</strong></div><div><span class="eyebrow">PRÓXIMO VENCIMENTO</span><strong>${nextDue ? `${esc(nextDue.card.name)} · ${brDate(nextDue.date).slice(0, 5)}` : "Nenhum"}</strong></div></div>${late.length ? `<p class="cards-late-alert">${late.length === 1 ? `A fatura do ${esc(late[0].name)} está vencida.` : `${late.length} faturas estão vencidas.`} Se já pagou, registre o pagamento; se não, veja a ordem sugerida no ${button("nav", "Ajudante", "text-button", 'data-page="assistant"')}.</p>` : ""}<details class="card-filters-toggle" ${filtering ? "open" : ""}><summary>Filtrar cartões${filtering ? " (filtro ativo)" : ""}</summary><div class="card-filters"><label><span>Cartão</span><select name="card_id_filter">${opt("all", "Todos os cartões", cardIdFilter)}${availableCards.map((card) => opt(card.id, card.name, cardIdFilter)).join("")}</select></label><label><span>Titular</span><select name="card_owner_filter">${opt("all", "Todos os titulares", cardOwnerFilter)}${owners.map((member) => opt(member.user_id, member.display_name, cardOwnerFilter)).join("")}</select></label><label><span>Situação</span><select name="card_status_filter">${opt("all", "Todas as faturas", cardStatusFilter)}${opt("open", "Com valor em aberto", cardStatusFilter)}${opt("paid", "Quitadas", cardStatusFilter)}</select></label></div>${filtering ? button("clear-card-filters", "Limpar filtros", "text-button") : ""}</details></section>`;
   const quietList = quiet.length ? `<details class="panel section-gap cards-quiet"><summary>${quiet.length} cart${quiet.length > 1 ? "ões" : "ão"} sem compras com vencimento em ${esc(monthName(month).replace(/\/\d{4}$/, ""))}</summary>${quiet.map((card) => `<div class="detail-line cards-quiet-row"><div><strong>${esc(card.name)}</strong><small>${esc(names(card.owner_id))} · vence ${brDate(cardDueDate(card)).slice(0, 5)}</small></div>${button("focus-card", "Abrir", "text-button", `data-id="${card.id}"`)}</div>`).join("")}</details>` : "";
   const archived = d.cards.some((c) => c.archived_at) ? `<details class="panel section-gap"><summary>Cartões arquivados (${d.cards.filter((c) => c.archived_at).length})</summary>${d.cards.filter((c) => c.archived_at).map((c) => `<p class="detail-line">${esc(c.name)} · ${esc(names(c.owner_id))}${c.merged_into_id ? ` · unido a ${esc(d.cards.find((item) => item.id === c.merged_into_id)?.name || "outro cartão")}` : ""}${!c.merged_into_id && own(c) && api.allowed("cards") ? button("restore-card", "Restaurar", "text-button", `data-id="${c.id}"`) : ""}</p>`).join("")}</details>` : "";
-  return `<section class="page-intro cards-intro"><div><h2>Faturas que vencem em ${esc(monthName(month))}</h2><p>Cada fatura aparece no mês em que vence, como no app do banco.</p>${stepper}</div><div class="button-row">${api.allowed("cards") ? button("add-card", icon("plus") + " Adicionar cartão") : ""}${button("nav", "Ajudante", "secondary", 'data-page="assistant"')}${button("nav", "Importar fatura", "secondary", 'data-page="invoice-import"')}</div></section>${adminFinancialNotes()}${duplicates.length ? `<div class="hint-banner">${icon("cards")}<div><strong>Possíveis cartões duplicados</strong><p>${[...new Set(duplicates.map((item) => item.name))].map(esc).join(", ")}. Em “Mais opções do cartão”, toque em “Unir duplicado”. Compras e anexos serão preservados.</p></div></div>` : ""}${(() => { const n = reviewItems().length; return n ? `<div class="hint-banner review-banner">${icon("check")}<div><strong>${n} compra${n > 1 ? "s estão" : " está"} numa fatura diferente da data da compra</strong><p>Confira se o banco cobrou mesmo em outra fatura ou corrija com um toque.</p></div>${button("open-review", "Conferir", "secondary")}</div>` : ""; })()}${summary}<div class="card-grid">${full.map(cardPanel).join("") || (availableCards.length ? '<p class="fine">Nenhum cartão com compras neste mês.</p>' : empty("Cadastre seu primeiro cartão", "add-card"))}</div>${quietList}${archived}`;
+  return `<section class="page-intro cards-intro"><div><h2>Faturas que vencem em ${esc(monthName(month))}</h2><p>Cada fatura aparece no mês em que vence, como no app do banco.</p>${stepper}</div><div class="button-row">${api.allowed("entries") ? button("open-batch", icon("plus") + " Lançar vários") : ""}${button("nav", "Ajudante", "secondary", 'data-page="assistant"')}${api.allowed("cards") ? button("add-card", "Adicionar cartão", "secondary") : ""}${button("nav", "Importar fatura", "secondary", 'data-page="invoice-import"')}</div></section>${adminFinancialNotes()}${duplicates.length ? `<div class="hint-banner">${icon("cards")}<div><strong>Possíveis cartões duplicados</strong><p>${[...new Set(duplicates.map((item) => item.name))].map(esc).join(", ")}. Em “Mais opções do cartão”, toque em “Unir duplicado”. Compras e anexos serão preservados.</p></div></div>` : ""}${(() => { const n = reviewItems().length; return n ? `<div class="hint-banner review-banner">${icon("check")}<div><strong>${n} compra${n > 1 ? "s estão" : " está"} numa fatura diferente da data da compra</strong><p>Confira se o banco cobrou mesmo em outra fatura ou corrija com um toque.</p></div>${button("open-review", "Conferir", "secondary")}</div>` : ""; })()}${summary}<div class="card-grid">${full.map(cardPanel).join("") || (availableCards.length ? '<p class="fine">Nenhum cartão com compras neste mês.</p>' : empty("Cadastre seu primeiro cartão", "add-card"))}</div>${quietList}${archived}`;
 }
 function loanSchedule(debt: Debt, entries: Entry[]) {
   if (!debt.installment_count || !debt.first_due_date || !debt.installment_cents) return "";
@@ -1041,7 +1104,7 @@ function entryForm(preset: Partial<Entry> = {}) {
   };
   const conditional = (name: string, content: string, wide = false) =>
     `<div class="conditional-field ${wide ? "wide" : ""}" data-entry-field="${name}">${content}</div>`;
-  return `<form id="entry-form" class="form-grid">${input("id", "hidden", e.id || "")}${field(
+  return `<form id="entry-form" class="form-grid">${!e.id && (e.kind === "expense" || !e.kind) && api.allowed("entries") ? `<p class="wide batch-shortcut">Vai lançar mais de um gasto? ${button("open-batch", "Lançar vários de uma vez", "text-button")}</p>` : ""}${input("id", "hidden", e.id || "")}${field(
     "kind",
     "O que você quer registrar?",
     `<select name="kind">${[
@@ -1098,6 +1161,8 @@ function modalContent() {
   switch (modal) {
     case "feedback":
       return feedbackModal();
+    case "batch":
+      return batchModal();
     case "fix-entry":
       return fixEntryModal();
     case "review":
@@ -1225,6 +1290,7 @@ function render() {
   }
   const titles: Record<string, string> = {
     feedback: "Relatar problema ou sugestão",
+    batch: "Lançar vários gastos",
     "fix-entry": "Corrigir em qual fatura a compra entra",
     review: "Conferir compras fora da data",
     entry: "Novo lançamento",
@@ -1280,7 +1346,7 @@ function render() {
     )
     .join(
       "",
-    )}</nav></div></div>${api.data ? feedbackFab() : ""}${modal ? `<dialog open class="modal ${modal === "fix-entry" || modal === "review" || modal === "feedback" ? "modal-wide" : ""}" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title">${esc(titles[modal])}</h2><button type="button" class="close" data-action="close" aria-label="Fechar">×</button></div>${notice ? `<div class="notice" role="alert">${esc(notice)}</div>` : ""}${modalContent()}</dialog><div class="scrim"></div>` : ""}`;
+    )}</nav></div></div>${api.data ? feedbackFab() : ""}${modal ? `<dialog open class="modal ${modal === "fix-entry" || modal === "review" || modal === "feedback" ? "modal-wide" : modal === "batch" ? "modal-wide modal-batch" : ""}" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title">${esc(titles[modal])}</h2><button type="button" class="close" data-action="close" aria-label="Fechar">×</button></div>${notice ? `<div class="notice" role="alert">${esc(notice)}</div>` : ""}${modalContent()}</dialog><div class="scrim"></div>` : ""}`;
   const dashboard = root.querySelector<HTMLElement>(".dashboard-grid");
   if (dashboard) {
     const tiles = new Map(
@@ -1471,6 +1537,41 @@ root.addEventListener("click", (event) => {
     }
     return;
   }
+  if (a === "open-batch") {
+    modal = "batch";
+    editId = "";
+    notice = "";
+    render();
+    syncBatch();
+    root.querySelector<HTMLInputElement>('#batch-form [name="b_description"]')?.focus();
+    return;
+  }
+  if (a === "batch-add-row" || a === "batch-duplicate-row") {
+    const rows = root.querySelector<HTMLElement>("#batch-rows");
+    const source = a === "batch-duplicate-row" ? b.closest<HTMLElement>(".batch-row") : rows?.lastElementChild as HTMLElement | null;
+    if (!rows) return;
+    const get = (name: string) => source?.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value || "";
+    const holder = document.createElement("div");
+    holder.innerHTML = batchRow({ date: get("b_date") || today(), payment: get("b_payment"), category: get("b_category") });
+    const row = holder.firstElementChild as HTMLElement;
+    if (a === "batch-duplicate-row" && source) {
+      ["b_description", "b_amount", "b_installments"].forEach((name) => {
+        const to = row.querySelector<HTMLInputElement>(`[name="${name}"]`);
+        if (to) to.value = get(name);
+      });
+      source.after(row);
+    } else rows.append(row);
+    syncBatch();
+    row.querySelector<HTMLInputElement>(a === "batch-duplicate-row" ? '[name="b_date"]' : '[name="b_description"]')?.focus();
+    return;
+  }
+  if (a === "batch-remove-row") {
+    const rows = root.querySelectorAll(".batch-row");
+    if (rows.length > 1) b.closest(".batch-row")?.remove();
+    else root.querySelectorAll<HTMLInputElement>('.batch-row input:not([type="date"])').forEach((item) => (item.value = item.name === "b_installments" ? "1" : ""));
+    syncBatch();
+    return;
+  }
   if (a === "open-feedback") {
     modal = "feedback";
     editId = "";
@@ -1529,7 +1630,7 @@ root.addEventListener("click", (event) => {
         await api.save("entries", { id: item.entry.id, first_invoice_month: null });
         logCorrection(item.entry, item.card, item.current, item.byDate, "Usou a fatura da data da compra (Conferir).", "review");
       }
-      modal = invoiceMismatches(api.data!).length ? "review" : "";
+      modal = reviewItems().length ? "review" : "";
     }, items.length === 1 ? `“${items[0].entry.description}” agora está na ${invoiceTitle(items[0].card, items[0].byDate).replace("Fatura", "fatura")}.` : `${items.length} compras corrigidas pela data da compra.`);
     return;
   }
@@ -1932,6 +2033,7 @@ root.addEventListener("click", (event) => {
 root.addEventListener("change", (event) => {
   const changed = event.target as HTMLInputElement;
   if (changed.closest("#entry-form")) syncEntryForm();
+  if (changed.closest("#batch-form")) syncBatch();
   if (changed.name === "category" && changed.closest("#quick-expense-form")) {
     const form = changed.closest<HTMLFormElement>("#quick-expense-form")!;
     const items = subcategoriesFor(changed.value);
@@ -1978,6 +2080,10 @@ root.addEventListener("change", (event) => {
 });
 root.addEventListener("input", (event) => {
   const el = event.target as HTMLInputElement;
+  if (el.closest("#batch-form")) {
+    syncBatch();
+    return;
+  }
   if (
     el.closest("#entry-form") &&
     ["amount", "installments", "date", "first_invoice_month"].includes(el.name)
@@ -2196,7 +2302,7 @@ root.addEventListener("submit", (event) => {
     }, "Senha atualizada. Entre com a nova senha.");
     return;
   }
-  if (f.id === "feedback-form") {
+  if (f.getAttribute("id") === "feedback-form") {
     const kind = (val(f, "kind") || "problem") as FeedbackKind;
     feedbackKind = kind;
     void run(async () => {
@@ -2209,7 +2315,44 @@ root.addEventListener("submit", (event) => {
     });
     return;
   }
-  if (f.id === "fix-entry-form") {
+  if (f.getAttribute("id") === "batch-form") {
+    const twins = syncBatch();
+    const lines = readBatch(f).filter(batchFilled);
+    if (!lines.length) {
+      notice = "Preencha pelo menos uma linha.";
+      render();
+      return;
+    }
+    const invalid = lines.findIndex((line) => !line.description || !line.amount || line.amount <= 0 || !validIsoDate(line.date) || !line.category || (line.payment === "card" && !line.cardId));
+    if (invalid >= 0) {
+      lines[invalid].row.scrollIntoView({ block: "center" });
+      lines[invalid].row.classList.add("is-invalid");
+      alert(`Confira a linha ${invalid + 1}: falta data, descrição, valor, categoria ou cartão.`);
+      return;
+    }
+    let toSave = lines;
+    if (twins.length) {
+      const keepAll = confirm(`${twins.length} linha(s) parecem repetidas (marcadas em laranja).\n\nOK = salvar mesmo assim\nCancelar = salvar só as que não são repetidas`);
+      if (!keepAll) toSave = lines.filter((line) => !twins.some((twin) => twin.row === line.row));
+    }
+    void run(async () => {
+      let saved = 0;
+      for (const line of toSave) {
+        await api.save("entries", {
+          description: line.description, payee: null, amount_cents: line.amount!, date: line.date, due_date: null,
+          kind: "expense", category: line.category, subcategory: null, area: "household", shared: true, status: "paid",
+          payment: line.payment, card_id: line.cardId, account_id: line.accountId, target_account_id: null, debt_id: null,
+          debt_installment_number: null, installments: line.payment === "card" ? line.installments : 1,
+          first_invoice_month: null, invoice_month: null, source_ref: null,
+        });
+        saved++;
+      }
+      modal = "";
+      pendingNotice = `${saved} lançamento${saved === 1 ? "" : "s"} salvo${saved === 1 ? "" : "s"}${toSave.length < lines.length ? ` (${lines.length - toSave.length} repetido(s) ficaram de fora)` : ""}.`;
+    });
+    return;
+  }
+  if (f.getAttribute("id") === "fix-entry-form") {
     void run(async () => {
       const entry = api.data!.entries.find((item) => item.id === val(f, "id"));
       const card = entry?.card_id ? api.data!.cards.find((item) => item.id === entry.card_id) : undefined;
