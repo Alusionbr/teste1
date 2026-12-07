@@ -574,6 +574,9 @@ small {
 .record[hidden] {
   display: none;
 }
+.form-grid [data-new-document-category][hidden] {
+  display: none;
+}
 .record {
   display: flex;
   gap: 13px;
