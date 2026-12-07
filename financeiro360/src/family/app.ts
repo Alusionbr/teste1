@@ -1,5 +1,7 @@
 import "./style.css";
 import "./design-family-blue.css";
+import "./assistant.css";
+import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
 import { FamilyAPI } from "./api.ts";
 import { parseStatement, statementFingerprint, type StatementRow } from "./statement-import.ts";
 import {
@@ -15,6 +17,16 @@ import {
   parseMoney,
   permissions,
   validIsoDate,
+  cycleForDueMonth,
+  cycleDueMonth,
+  cycleDueDate,
+  cycleClosingDate,
+  invoiceTitle,
+  invoiceDates,
+  purchaseCycle,
+  cycleChoices,
+  similarEntries,
+  monthName,
   type Data,
   type Entry,
   type Debt,
@@ -36,7 +48,6 @@ import {
 } from "./insights.ts";
 import {
   addMonths,
-  dueDate,
   invoiceMonth,
   installmentAmount,
   parseBackup,
@@ -75,6 +86,11 @@ let page = "overview",
 let invoiceImportRows: Array<StatementRow & { duplicate: boolean }> = [];
 let invoiceImportCardId = "";
 let invoiceImportMonth = month;
+// Mensagem de sucesso calculada durante o salvamento (ex.: em qual fatura a compra entrou).
+let pendingNotice = "";
+// Simulação do Ajudante ("entrou dinheiro"): só na tela, nada é gravado.
+let simAmount = "",
+  simAccount = "";
 let invoiceImportWarnings: string[] = [];
 const esc = (v: unknown) =>
   String(v ?? "").replace(
@@ -108,11 +124,13 @@ const icon = (name: string) => {
     debt: "M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6",
     analysis: "M4 20V11 M10 20V5 M16 20v-8 M22 20v-13 M2 20h20",
     categories: "M4 5h16 M4 12h11 M4 19h16 M18 10l3 3-3 3",
+    assistant: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ? `<path d="${paths[name]}"/>` : '<circle cx="12" cy="12" r="9"/>'}</svg>`;
 };
 const nav = [
   ["overview", "Início"],
+  ["assistant", "Ajudante"],
   ["entries", "Dinheiro"],
   ["analysis", "Análises"],
   ["shopping", "Compras"],
@@ -129,7 +147,7 @@ const nav = [
   ["family", "Família e acesso"],
   ["categories", "Categorias"],
 ];
-const primaryNav = new Set(["overview", "entries", "analysis", "shopping", "pantry", "settings"]);
+const primaryNav = new Set(["overview", "assistant", "entries", "analysis", "shopping", "pantry", "settings"]);
 const navButton = ([id, label]: string[]) => `<button type="button" class="nav-item ${page === id ? "active" : ""}" data-action="nav" data-page="${id}">${icon(id)}<span>${label}</span>${id === "shopping" && api.data!.shopping.some((s) => !s.bought) || (id === "reminders" || id === "calendar") && api.data!.reminders.some((r) => r.kind !== "post_it" && r.due_on && !r.completed && daysFromToday(r.due_on) <= 7) ? "<i></i>" : ""}</button>`;
 function sidebarNav() {
   const primary = nav.filter(([id]) => primaryNav.has(id)).map(navButton).join("");
@@ -472,7 +490,7 @@ function entryList(rows: Entry[]) {
     const invoiceMonthLabel = entry.kind === "expense" && entry.payment === "card" && card
       ? entry.first_invoice_month || invoiceMonth(entry.date, card.closing_day) : null;
     const canManage = (admin() || own(entry)) && api.allowed("entries");
-    const entryActions = `${share("entries", entry)}${invoiceMonthLabel ? button("entry-invoice", "Ver fatura", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
+    const entryActions = `${share("entries", entry)}${invoiceMonthLabel && card ? button("entry-invoice", `Ver ${invoiceTitle(card, invoiceMonthLabel).replace("Fatura", "fatura")}`, "text-button", `data-id="${entry.id}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
     const state = entry.status === "pending_review" ? "Em revisão" : entry.status === "pending" ? "A pagar" : entry.payment === "card" ? "No cartão" : "Confirmado";
     return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
   }).join("")}</div>`;
@@ -543,11 +561,97 @@ function entries() {
     ["payments", "Pagamentos"], ["transfers", "Transferências"]];
   return `<section class="page-intro"><div><h2>Todos os movimentos, no lugar certo.</h2><p>Veja gastos, dinheiro recebido e pagamentos sem misturar os totais.</p></div><div class="button-row">${button("nav", "Categorias", "secondary", 'data-page="categories"')}${api.allowed("entries") ? button("add-entry", icon("plus") + " Novo lançamento") : ""}</div></section>${periodControls(entryPeriod, true)}<div class="entry-overview"><div><span>Gastos lançados · ${esc(rangeLabel(entryPeriod))}</span><strong>${brl(totals.spending)}</strong></div><div><span>Entrou</span><strong>${brl(totals.received)}</strong></div><div><span>Saiu das contas</span><strong>${brl(totals.paid)}</strong></div></div><section class="panel entry-panel"><div class="entry-tabs" role="group" aria-label="Tipo de lançamento">${tabs.map(([kind, label]) => button("entry-kind", label, entryKind === kind ? "active" : "", `data-kind="${kind}" aria-pressed="${entryKind === kind}"`)).join("")}</div><div class="entry-search">${input("search", "search", filter, 'placeholder="Buscar descrição, lugar ou categoria" aria-label="Buscar lançamentos"')}<span>${rows.length} registro(s)</span></div><details class="entry-extra-filters" ${entryFiltersOpen ? "open" : ""}><summary>Filtrar por pessoa, categoria ou situação</summary><div class="filters"><select name="area" aria-label="Filtrar área">${opt("all", "Todas as áreas", area) + opt("household", "Casa", area) + opt("personal", "Pessoal", area) + opt("business", "Empresa", area)}</select><select name="owner" aria-label="Filtrar responsável">${opt("all", "Todas as pessoas", owner) + data.members.map((item) => opt(item.user_id, item.display_name, owner)).join("")}</select><select name="status" aria-label="Filtrar situação">${opt("all", "Todas as situações", status) + opt("paid", "Confirmados", status) + opt("pending", "A pagar", status) + opt("pending_review", "Em revisão", status)}</select><select name="entry_category" aria-label="Filtrar categoria">${opt("all", "Todas as categorias", entryCategory) + categoryNames.map((item) => opt(item, item, entryCategory)).join("")}</select><select name="entry_subcategory" aria-label="Filtrar subcategoria">${opt("all", "Todas as subcategorias", entrySubcategory) + subcategoryNames.map((item) => opt(item, item, entrySubcategory)).join("")}</select></div></details>${entryList(rows)}</section>`;
 }
-const cardDueDate = (card: Data["cards"][number]) => dueDate(month, {
-  id: card.id, name: card.name, owner: "wife", limitCents: card.limit_cents || 0,
-  closingDay: card.closing_day, dueDay: card.due_day,
-});
+// Na tela de cartões, o mês selecionado é o mês em que a fatura VENCE.
+// selectedCycle devolve o ciclo interno (mês de fechamento) correspondente.
+const selectedCycle = (card: Data["cards"][number]) => cycleForDueMonth(card, month);
+const cardDueDate = (card: Data["cards"][number]) => cycleDueDate(card, selectedCycle(card));
+const brDate = (iso: string) => iso.split("-").reverse().join("/");
+const entryCycle = (entry: Entry, card: Data["cards"][number]) =>
+  entry.first_invoice_month || purchaseCycle(card, entry.date);
+/** Opções de "Em qual fatura entra?" no formulário de compra no cartão. */
+function firstInvoiceOptions(cardId: string | null | undefined, date: string, selected: string | null | undefined) {
+  const card = api.data?.cards.find((item) => item.id === cardId);
+  if (!card) return opt("", "Automática, pela data da compra", selected || "");
+  const purchaseDate = validIsoDate(date) ? date : today();
+  const auto = purchaseCycle(card, purchaseDate);
+  const cycles = new Set(cycleChoices(auto, 1, 4).filter((cycle) => cycle >= purchaseDate.slice(0, 7) && cycle !== auto));
+  if (selected && selected !== auto) cycles.add(selected);
+  return opt("", `Automática: ${invoiceTitle(card, auto)} (${invoiceDates(card, auto)})`, selected === auto ? "" : selected || "") +
+    [...cycles].sort().map((cycle) => opt(cycle, `${invoiceTitle(card, cycle)} (${invoiceDates(card, cycle)})`, selected || "")).join("");
+}
+/** Opções de fatura para pagamento e alinhamento, sempre pelo vencimento. */
+function cycleOptions(cardId: string | null | undefined, selected: string | null | undefined, withRemaining = false) {
+  const card = api.data?.cards.find((item) => item.id === cardId);
+  if (!card) return opt("", "Escolha o cartão primeiro", "");
+  const center = selected || selectedCycle(card);
+  const cycles = new Set(cycleChoices(center, 3, 2));
+  if (selected) cycles.add(selected);
+  return [...cycles].sort().map((cycle) => {
+    const f = withRemaining ? invoice(api.data!, card, cycle) : null;
+    const extra = f ? (f.total ? ` · falta ${formatBrl(f.remaining)}` : " · sem compras") : "";
+    return opt(cycle, `${invoiceTitle(card, cycle)} (${invoiceDates(card, cycle)})${extra}`, center);
+  }).join("");
+}
 
+// ---------------------------------------------------------------------------
+// Ajudante de contas (regras em assistant.ts; aqui só a tela)
+// ---------------------------------------------------------------------------
+function dueBadge(item: Obligation) {
+  const [, m, d] = item.due.split("-");
+  const when = item.overdue ? `vencida há ${-item.days} dia${item.days === -1 ? "" : "s"}` : item.days === 0 ? "vence hoje"
+    : item.days === 1 ? "vence amanhã" : `em ${item.days} dias`;
+  const tone = item.overdue ? "late" : item.days <= 3 ? "soon" : "ok";
+  return `<div class="aj-date aj-${tone}"><strong>${d}</strong><span>${["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"][Number(m) - 1]}</span><small>${when}</small></div>`;
+}
+function obligationActions(item: Obligation, stale = false) {
+  const d = api.data!;
+  if (item.kind === "card") {
+    const card = d.cards.find((c) => c.id === item.card_id);
+    if (!card) return "";
+    const canPay = own(card) && api.allowed("payments");
+    return `${button("assistant-invoice", "Ver compras", "text-button", `data-id="${card.id}" data-cycle="${item.cycle}"`)}${canPay && !stale ? button("assistant-pay", "Pagar", "secondary", `data-id="${card.id}" data-cycle="${item.cycle}"`) : ""}${canPay && (item.overdue || stale) ? button("assistant-already-paid", "Já paguei", "text-button", `data-key="${esc(item.key)}"`) : ""}`;
+  }
+  if (item.kind === "bill" && item.entry_id) {
+    const entry = d.entries.find((e) => e.id === item.entry_id);
+    const can = entry && (admin() || own(entry)) && api.allowed("entries");
+    return can ? `${button("edit-entry", "Pagar / editar", "secondary", `data-id="${item.entry_id}"`)}${item.overdue ? button("assistant-already-paid", "Já paguei", "text-button", `data-key="${esc(item.key)}"`) : ""}` : "";
+  }
+  return api.allowed("entries") ? button("nav", "Despesas fixas", "text-button", 'data-page="planning"') : "";
+}
+function allocationRow(row: Allocation) {
+  const item = row.obligation;
+  const pct = item.amount_cents ? Math.round((row.covered / item.amount_cents) * 100) : 100;
+  const label = { card: "Fatura", bill: "Conta", fixed: "Fixa prevista" }[item.kind];
+  return `<article class="aj-item ${item.overdue ? "is-late" : ""}">${dueBadge(item)}<div class="aj-body"><div class="aj-head"><div><span class="aj-tag aj-tag-${item.kind}">${label}</span><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div><strong class="aj-amount">${brl(item.amount_cents)}</strong></div><div class="aj-bar" role="img" aria-label="${pct}% coberto pelo saldo conhecido"><b style="width:${pct}%"></b></div><p class="aj-sources">${row.sources.length ? row.sources.map((source) => `<span class="aj-chip">Pagar com <strong>${esc(source.account.name)}</strong> · ${brl(source.cents)}</span>`).join("") : ""}${row.missing ? `<span class="aj-chip aj-chip-missing">Falta ${brl(row.missing)}</span>` : ""}</p><div class="aj-actions">${obligationActions(item)}</div></div></article>`;
+}
+function coverageRing(covered: number, total: number) {
+  const pct = total ? Math.min(100, Math.round((covered / total) * 100)) : 100;
+  const r = 52, c = 2 * Math.PI * r;
+  return `<svg class="aj-ring" viewBox="0 0 128 128" role="img" aria-label="${pct}% das contas cobertas"><circle cx="64" cy="64" r="${r}" class="aj-ring-bg"/><circle cx="64" cy="64" r="${r}" class="aj-ring-fg ${pct < 100 ? "is-short" : ""}" stroke-dasharray="${(c * pct) / 100} ${c}" transform="rotate(-90 64 64)"/><text x="64" y="62" text-anchor="middle" class="aj-ring-pct">${pct}%</text><text x="64" y="82" text-anchor="middle" class="aj-ring-label">coberto</text></svg>`;
+}
+function assistantPage() {
+  const d = api.data!;
+  const simCents = parseMoney(simAmount) || 0;
+  const base = assistantPlan(d, today());
+  const plan = simCents > 0 && simAccount ? assistantPlan(d, today(), { simulation: { account_id: simAccount, cents: simCents } }) : base;
+  const known = plan.accounts;
+  const short = plan.missing > 0;
+  const monthLabel = monthName(today().slice(0, 7));
+  const simResult = simCents > 0 && simAccount
+    ? `<p class="aj-sim-result ${plan.missing > 0 ? "is-short" : "is-ok"}">${plan.missing > 0
+      ? `Com essa entrada ainda faltam <strong>${brl(plan.missing)}</strong> (antes faltavam ${brl(base.missing)}).`
+      : base.missing > 0 ? `Com essa entrada <strong>tudo fica coberto</strong> e sobram ${brl(plan.available - plan.covered)}.`
+        : `Tudo já estava coberto. Essa entrada fica livre: ${brl(simCents)}.`}</p>${api.allowed("entries") ? button("assistant-register-income", "Registrar essa entrada", "secondary") : ""}`
+    : '<p class="fine">Digite um valor e escolha a conta para ver, antes de registrar, como ele muda o plano.</p>';
+  return `<section class="page-intro"><div><h2>Ajudante de contas</h2><p>O que vence, de qual conta pagar e quanto deixar guardado — calculado com os dados que você já lançou.</p></div><div class="button-row">${button("nav", "Ver faturas", "secondary", 'data-page="cards"')}${button("nav", "Conferir saldos", "secondary", 'data-page="accounts"')}</div></section>
+<section class="aj-hero ${short ? "is-short" : "is-ok"}">${coverageRing(plan.covered, plan.totalDue)}<div class="aj-hero-numbers"><div><span>Vence até ${plan.horizon.split("-").reverse().join("/")}</span><strong>${brl(plan.totalDue)}</strong></div><div><span>Dinheiro conhecido nas contas</span><strong>${brl(plan.available)}</strong></div><div><span>${short ? "Falta" : "Sobra depois de reservar"}</span><strong class="${short ? "aj-neg" : "aj-pos"}">${brl(short ? plan.missing : plan.available - plan.covered)}</strong></div></div><div class="aj-month"><span class="eyebrow">PARA FECHAR ${esc(monthLabel.toUpperCase())}</span><p>Falta pagar <strong>${brl(plan.month.due)}</strong> até ${plan.month.end.split("-").reverse().join("/")}${plan.month.missing ? ` · sem dinheiro para <strong class="aj-neg">${brl(plan.month.missing)}</strong>` : " · coberto"}${plan.month.paid ? ` · já pago no mês: ${brl(plan.month.paid)}` : ""}</p></div></section>
+${plan.tips.length ? `<section class="aj-tips">${plan.tips.map((tip) => `<p class="aj-tip aj-tip-${tip.tone}">${esc(tip.text)}</p>`).join("")}</section>` : ""}
+<section class="panel aj-sim"><div class="panel-title"><div><span class="eyebrow">SIMULADOR</span><h3>Entrou dinheiro?</h3></div></div><div class="aj-sim-form"><label><span>Valor (R$)</span><input name="sim_amount" inputmode="decimal" value="${esc(simAmount)}" placeholder="Ex.: 1.500,00" autocomplete="off"></label><label><span>Em qual conta?</span><select name="sim_account">${opt("", "Escolha a conta", simAccount)}${known.map(({ account }) => opt(account.id, account.name, simAccount)).join("")}${base.unknownAccounts.length ? `<optgroup label="Sem saldo informado">${base.unknownAccounts.map((account) => opt(account.id, account.name + " (saldo desconhecido)", simAccount)).join("")}</optgroup>` : ""}</select></label>${simAmount || simAccount ? button("assistant-sim-clear", "Limpar", "text-button") : ""}</div>${simResult}</section>
+<section class="panel section-gap"><div class="panel-title"><div><span class="eyebrow">ORDEM DE PAGAMENTO</span><h3>O que pagar primeiro</h3></div><span class="badge">${plan.allocations.length}</span></div>${plan.allocations.map(allocationRow).join("") || '<p class="fine">Nada vencendo nas próximas semanas. Bom trabalho!</p>'}</section>
+<section class="panel section-gap"><div class="panel-title"><div><span class="eyebrow">RESERVAS</span><h3>Quanto deixar em cada conta</h3></div></div>${known.length ? `<div class="aj-accounts">${known.map((item) => { const pct = item.cents > 0 ? Math.min(100, Math.round((item.reserved / item.cents) * 100)) : 0; return `<div class="aj-account"><div class="aj-head"><strong>${esc(item.account.name)}</strong><span>saldo ${brl(item.cents)}</span></div><div class="aj-bar aj-bar-reserve"><b style="width:${pct}%"></b></div><p><span>Reservar <strong>${brl(item.reserved)}</strong></span><span>Livre <strong class="${item.free > 0 ? "aj-pos" : ""}">${brl(Math.max(0, item.free))}</strong></span></p></div>`; }).join("")}</div>` : '<p class="fine">Nenhuma conta com saldo informado. Em “Contas e dívidas”, toque em “Conferir saldo” para o ajudante saber quanto dinheiro existe.</p>'}${base.unknownAccounts.length ? `<p class="fine">Sem saldo informado: ${base.unknownAccounts.map((account) => esc(account.name)).join(", ")}.</p>` : ""}</section>
+${plan.stale.length ? `<details class="panel section-gap aj-stale"><summary>Antigas sem pagamento registrado (${plan.stale.length}) · ${brl(plan.stale.reduce((sum, item) => sum + item.amount_cents, 0))}</summary><p class="fine">Venceram há mais de 45 dias. Se já foram pagas fora do app, toque em “Já paguei” — isso registra a quitação sem mexer no saldo das contas.</p>${plan.stale.map((item) => `<article class="aj-item is-stale">${dueBadge(item)}<div class="aj-body"><div class="aj-head"><div><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div><strong class="aj-amount">${brl(item.amount_cents)}</strong></div><div class="aj-actions">${obligationActions(item, true)}</div></div></article>`).join("")}</details>` : ""}
+<details class="panel section-gap aj-rules"><summary>Como o ajudante decide</summary><ol><li>Faturas de cartão vencidas primeiro: atraso no cartão costuma ser o mais caro.</li><li>Depois, contas a pagar vencidas.</li><li>Em seguida, o que vence primeiro. No mesmo dia: cartão, depois boleto, depois despesa fixa prevista.</li><li>Para cada pagamento, usa a conta que paga tudo sozinha e sobra menos; se nenhuma paga sozinha, junta das maiores.</li><li>Só usa saldos informados. Contas sem saldo, compras não lançadas e juros que o app não conhece ficam de fora — por isso confira os saldos de vez em quando.</li></ol><p class="fine">Nada aqui é gravado automaticamente: o ajudante só sugere. Os pagamentos continuam sendo registrados por você.</p></details>`;
+}
 function invoiceImport() {
   const data = api.data!;
   if (!api.allowed("entries") || !api.allowed("cards"))
@@ -558,7 +662,7 @@ function invoiceImport() {
     opt(card.id, card.name + ' · fecha dia ' + card.closing_day + ' e vence dia ' + card.due_day, invoiceImportCardId)).join('');
   const source = '<section class="panel"><form id="invoice-source-form" class="form-grid">' +
     field('invoice_card', 'Cartão de destino', '<select name="invoice_card" required>' + options + '</select>', true) +
-    field('invoice_month', 'Mês da fatura', input('invoice_month', 'month', invoiceImportMonth, 'required')) +
+    field('invoice_month', 'Mês em que a fatura vence', input('invoice_month', 'month', (() => { const card = data.cards.find((item) => item.id === invoiceImportCardId); return card ? cycleDueMonth(card, invoiceImportMonth) : month; })(), 'required')) +
     field('invoice_file', 'Arquivo CSV/TXT (máximo 1 MB)', '<input name="invoice_file" type="file" accept=".csv,.txt,.tsv,text/csv,text/plain">', true) +
     '<label class="wide"><span>Ou cole o texto das compras</span><textarea name="invoice_text" rows="5" placeholder="05/10/2026;Paraíba;76,89&#10;10/10/2026;Pijama + secante;78,78"></textarea></label>' +
     '<p class="fine wide">Para PDF com texto selecionável, copie os lançamentos e cole acima. PDFs digitalizados e imagens exigem OCR, ainda não incluído. Antes de confirmar, a leitura fica no seu navegador e não grava nem envia o arquivo.</p>' +
@@ -599,22 +703,27 @@ function cards() {
   const visibleCards = availableCards.filter((card) =>
     (cardIdFilter === "all" || card.id === cardIdFilter) &&
     (cardOwnerFilter === "all" || card.owner_id === cardOwnerFilter) &&
-    (cardStatusFilter === "all" || (cardStatusFilter === "open" ? invoice(d, card, month).remaining > 0 : invoice(d, card, month).remaining === 0)))
+    (cardStatusFilter === "all" || (cardStatusFilter === "open" ? invoice(d, card, selectedCycle(card)).remaining > 0 : invoice(d, card, selectedCycle(card)).remaining === 0)))
     .sort((a, b) => cardDueDate(a).localeCompare(cardDueDate(b)));
-  const invoiceTotal = visibleCards.reduce((sum, card) => sum + invoice(d, card, month).total, 0);
-  const openTotal = visibleCards.reduce((sum, card) => sum + invoice(d, card, month).remaining, 0);
-  const nextDue = visibleCards.filter((card) => invoice(d, card, month).remaining > 0)
+  const invoiceTotal = visibleCards.reduce((sum, card) => sum + invoice(d, card, selectedCycle(card)).total, 0);
+  const openTotal = visibleCards.reduce((sum, card) => sum + invoice(d, card, selectedCycle(card)).remaining, 0);
+  const nextDue = visibleCards.filter((card) => invoice(d, card, selectedCycle(card)).remaining > 0)
     .map((card) => ({ card, date: cardDueDate(card) })).sort((a, b) => a.date.localeCompare(b.date))[0];
-  return `<section class="page-intro"><div><h2>Cartões sem surpresas.</h2><p>Confira o total de cada cartão e seu próprio vencimento.</p></div><div class="button-row">${button("nav", "Importar fatura", "secondary", 'data-page="invoice-import"')}${api.allowed("cards") ? button("add-card", icon("plus") + " Adicionar cartão") : ""}</div></section>${adminFinancialNotes()}${duplicates.length ? `<div class="hint-banner">${icon("cards")}<div><strong>Possíveis cartões duplicados</strong><p>${[...new Set(duplicates.map((item) => item.name))].map(esc).join(", ")}. Abra o cartão que será removido e toque em “Unir duplicado”. Compras e anexos serão preservados.</p></div></div>` : ""}<section class="panel card-filter-panel"><div class="card-filter-heading"><div><span class="eyebrow">FATURAS PREVISTAS</span><strong>${brl(invoiceTotal)}</strong></div><div><span class="eyebrow">EM ABERTO</span><strong>${brl(openTotal)}</strong></div><div><span class="eyebrow">PRÓXIMO VENCIMENTO</span><strong>${nextDue ? `${esc(nextDue.card.name)} · ${nextDue.date.split("-").reverse().join("/")}` : "Nenhum"}</strong></div></div><div class="card-filters"><label><span>Cartão</span><select name="card_id_filter">${opt("all", "Todos os cartões", cardIdFilter)}${availableCards.map((card) => opt(card.id, card.name, cardIdFilter)).join("")}</select></label><label><span>Titular</span><select name="card_owner_filter">${opt("all", "Todos os titulares", cardOwnerFilter)}${owners.map((member) => opt(member.user_id, member.display_name, cardOwnerFilter)).join("")}</select></label><label><span>Situação</span><select name="card_status_filter">${opt("all", "Todas as faturas", cardStatusFilter)}${opt("open", "Com valor em aberto", cardStatusFilter)}${opt("paid", "Quitadas", cardStatusFilter)}</select></label></div><p class="fine">Os totais respeitam a fatura e o vencimento cadastrados em cada cartão.</p></section><div class="card-grid">${
+  return `<section class="page-intro"><div><h2>Faturas que vencem em ${esc(monthName(month))}</h2><p>Cada fatura aparece no mês em que vence, como no app do banco.</p><div class="month-stepper" role="group" aria-label="Trocar o mês das faturas">${button("shift-month", "‹ " + esc(monthName(addMonths(month, -1))), "secondary", 'data-dir="-1"')}${month !== today().slice(0, 7) ? button("shift-month", "Este mês", "text-button", 'data-dir="0"') : ""}${button("shift-month", esc(monthName(addMonths(month, 1))) + " ›", "secondary", 'data-dir="1"')}</div></div><div class="button-row">${button("nav", "Ajudante", "secondary", 'data-page="assistant"')}${button("nav", "Importar fatura", "secondary", 'data-page="invoice-import"')}${api.allowed("cards") ? button("add-card", icon("plus") + " Adicionar cartão") : ""}</div></section>${adminFinancialNotes()}${duplicates.length ? `<div class="hint-banner">${icon("cards")}<div><strong>Possíveis cartões duplicados</strong><p>${[...new Set(duplicates.map((item) => item.name))].map(esc).join(", ")}. Abra o cartão que será removido e toque em “Unir duplicado”. Compras e anexos serão preservados.</p></div></div>` : ""}<section class="panel card-filter-panel"><div class="card-filter-heading"><div><span class="eyebrow">FATURAS PREVISTAS</span><strong>${brl(invoiceTotal)}</strong></div><div><span class="eyebrow">EM ABERTO</span><strong>${brl(openTotal)}</strong></div><div><span class="eyebrow">PRÓXIMO VENCIMENTO</span><strong>${nextDue ? `${esc(nextDue.card.name)} · ${nextDue.date.split("-").reverse().join("/")}` : "Nenhum"}</strong></div></div><div class="card-filters"><label><span>Cartão</span><select name="card_id_filter">${opt("all", "Todos os cartões", cardIdFilter)}${availableCards.map((card) => opt(card.id, card.name, cardIdFilter)).join("")}</select></label><label><span>Titular</span><select name="card_owner_filter">${opt("all", "Todos os titulares", cardOwnerFilter)}${owners.map((member) => opt(member.user_id, member.display_name, cardOwnerFilter)).join("")}</select></label><label><span>Situação</span><select name="card_status_filter">${opt("all", "Todas as faturas", cardStatusFilter)}${opt("open", "Com valor em aberto", cardStatusFilter)}${opt("paid", "Quitadas", cardStatusFilter)}</select></label></div><p class="fine">Os totais respeitam a fatura e o vencimento cadastrados em cada cartão.</p></section><div class="card-grid">${
     visibleCards
       .map((c, i) => {
-        const f = invoice(d, c, month),
-          openMonth = invoiceMonth(today(), c.closing_day),
-          lines = invoiceInstallments(d.entries, c, month),
+        const cycle = selectedCycle(c),
+          f = invoice(d, c, cycle),
+          openMonth = purchaseCycle(c, today()),
+          lines = invoiceInstallments(d.entries, c, cycle),
           categoryTotals = Array.from(lines.reduce((totals, line) =>
             totals.set(line.entry.category, (totals.get(line.entry.category) || 0) + line.amount_cents),
           new Map<string, number>()).entries()).sort((a, b) => b[1] - a[1]);
-        return `<section class="panel card-panel"><div class="credit-card cc-${i % 3}"><span>${esc(c.name)}</span>${icon("cards")}<strong>•••• &nbsp; •••• &nbsp; ••••</strong><small>${esc(names(c.owner_id))}</small></div><p class="invoice-open-hint">Compras feitas agora entram na fatura de <strong>${openMonth.split("-").reverse().join("/")}</strong> ${month !== openMonth ? button("open-invoice", "Abrir fatura em aberto", "text-button", `data-month="${openMonth}"`) : ""}</p><div class="invoice-stats"><div><span>Fatura prevista · ${month.split("-").reverse().join("/")}</span><strong>${brl(f.total)}</strong></div><div><span>A pagar · vence ${cardDueDate(c).split("-").reverse().join("/")}</span><strong>${brl(f.remaining)}</strong></div></div>${f.alignment ? `<p class="fine">Alinhada em ${f.alignment.cutoff_on.split("-").reverse().join("/")}: ${brl(f.alignment.total_cents)} + ${brl(f.added)} em compras posteriores. ${f.untracked > 0 ? `${brl(f.untracked)} sem compra detalhada.` : f.untracked < 0 ? `Confira ${brl(-f.untracked)} em compras anteriores acima do valor informado.` : "Compras anteriores conferidas."}${f.overpaid ? ` Crédito: ${brl(f.overpaid)}.` : ""}</p>` : ""}<p class="fine">Fecha dia ${c.closing_day} · limite ${c.limit_cents === null ? "não informado" : brl(c.limit_cents)}${c.created_at ? ` · cadastrado em ${c.created_at.slice(0, 10).split("-").reverse().join("/")}` : ""}</p><p class="fine">Fatura selecionada: ${month.split("-").reverse().join("/")} · compras até o fechamento entram nela; depois do fechamento, passam para a próxima competência.</p><div class="button-row">${share("cards", c)}${own(c) && api.allowed("cards") ? button("align-invoice", "Alinhar fatura", "secondary", `data-id="${c.id}"`) : ""}${own(c) && api.allowed("payments") ? button("card-payment", "Registrar pagamento", "secondary", `data-id="${c.id}"`) : ""}${own(c) && api.allowed("cards") ? button("edit-card", "Editar cartão", "text-button", `data-id="${c.id}"`) + button("merge-card", "Unir duplicado", "text-button", `data-id="${c.id}"`) + button("archive-card", "Arquivar", "text-button", `data-id="${c.id}"`) + (!d.entries.some((item) => item.card_id === c.id) && !d.documents.some((item) => item.card_id === c.id) && !d.invoice_alignments.some((item) => item.card_id === c.id) ? deleteButton("cards", c.id) : "") : ""}</div><details><summary>Ver ${lines.length} compra(s) e categorias</summary>${categoryTotals.length ? `<div class="card-category-breakdown"><h4>Gastos por categoria</h4><div class="category-chart">${categoryTotals.map(([category, amount], index) => `<div class="category-row"><span><i style="background:var(--chart-${index % 4})"></i>${esc(category)}</span><strong>${brl(amount)}</strong><div class="bar"><b style="width:${f.total ? Math.round((amount / f.total) * 100) : 0}%;background:var(--chart-${index % 4})"></b></div></div>`).join("")}</div></div>` : '<p class="fine">Ainda não há compras nesta fatura.</p>'}${lines.length ? lines.map((line) => { const ex = f.alignment && d.invoice_alignment_exceptions.find((item) => item.alignment_id === f.alignment!.id && item.entry_id === line.entry.id); const after = ex?.count_after ?? (f.alignment ? line.entry.date > f.alignment.cutoff_on : false); return `<p class="detail-line">${esc(line.entry.description)} <strong>Parcela ${line.number}/${line.total} · ${brl(line.amount_cents)}</strong><small>${esc(line.entry.category)} · compra em ${line.entry.date.split("-").reverse().join("/")}</small>${f.alignment && own(c) ? button("toggle-alignment-entry", after ? "Já estava no valor alinhado" : "Somar ao valor alinhado", "text-button", `data-id="${line.entry.id}" data-alignment="${f.alignment.id}" data-after="${after}"`) : ""}</p>`; }).join("") : ""}</details></section>`;
+        return `<section class="panel card-panel"><div class="credit-card cc-${i % 3}"><span>${esc(c.name)}</span>${icon("cards")}<strong>•••• &nbsp; •••• &nbsp; ••••</strong><small>${esc(names(c.owner_id))}</small></div><p class="invoice-open-hint">Compras feitas hoje entram na <strong>${esc(invoiceTitle(c, openMonth))}</strong> (${esc(invoiceDates(c, openMonth))}) ${cycle !== openMonth ? button("open-invoice", "Ver essa fatura", "text-button", `data-month="${cycleDueMonth(c, openMonth)}"`) : ""}</p><div class="invoice-stats"><div><span>${esc(invoiceTitle(c, cycle))} · total</span><strong>${brl(f.total)}</strong></div><div><span>A pagar · vence ${cardDueDate(c).split("-").reverse().join("/")}</span><strong>${brl(f.remaining)}</strong></div></div><div class="invoice-history" aria-label="Faturas anteriores e próximas">${cycleChoices(openMonth, 5, 1).reverse().map((h) => { const hf = invoice(d, c, h); const state = !hf.total ? "empty" : hf.remaining === 0 ? "paid" : cycleDueDate(c, h) < today() ? "late" : "open"; return `<button type="button" class="invoice-chip is-${state} ${h === cycle ? "is-current" : ""}" data-action="open-invoice" data-month="${cycleDueMonth(c, h)}" title="${esc(invoiceTitle(c, h))} · ${esc(invoiceDates(c, h))}"><span>${esc(monthName(cycleDueMonth(c, h)).replace(/\/\d{4}$/, "").slice(0, 3))}</span><strong>${hf.total ? brl(hf.total) : "—"}</strong><small>${{ empty: "sem compras", paid: "paga", late: "vencida", open: "em aberto" }[state]}</small></button>`; }).join("")}</div>${f.alignment ? `<p class="fine">Alinhada em ${f.alignment.cutoff_on.split("-").reverse().join("/")}: ${brl(f.alignment.total_cents)} + ${brl(f.added)} em compras posteriores. ${f.untracked > 0 ? `${brl(f.untracked)} sem compra detalhada.` : f.untracked < 0 ? `Confira ${brl(-f.untracked)} em compras anteriores acima do valor informado.` : "Compras anteriores conferidas."}${f.overpaid ? ` Crédito: ${brl(f.overpaid)}.` : ""}</p>` : ""}<p class="fine">Fecha dia ${c.closing_day} · limite ${c.limit_cents === null ? "não informado" : brl(c.limit_cents)}${c.created_at ? ` · cadastrado em ${c.created_at.slice(0, 10).split("-").reverse().join("/")}` : ""}</p><p class="fine">Entram na ${esc(invoiceTitle(c, cycle).replace("Fatura", "fatura"))} as compras feitas até ${brDate(cycleClosingDate(c, cycle))}. Compra no lugar errado? Na lista abaixo, use “Fatura anterior” ou “Próxima fatura”.</p><div class="button-row">${share("cards", c)}${own(c) && api.allowed("cards") ? button("align-invoice", "Alinhar fatura", "secondary", `data-id="${c.id}"`) : ""}${own(c) && api.allowed("payments") ? button("card-payment", "Registrar pagamento", "secondary", `data-id="${c.id}"`) : ""}${own(c) && api.allowed("cards") ? button("edit-card", "Editar cartão", "text-button", `data-id="${c.id}"`) + button("merge-card", "Unir duplicado", "text-button", `data-id="${c.id}"`) + button("archive-card", "Arquivar", "text-button", `data-id="${c.id}"`) + (!d.entries.some((item) => item.card_id === c.id) && !d.documents.some((item) => item.card_id === c.id) && !d.invoice_alignments.some((item) => item.card_id === c.id) ? deleteButton("cards", c.id) : "") : ""}</div><details ${lines.length && lines.length <= 12 ? "open" : ""}><summary>${lines.length} compra(s) nesta fatura</summary>${categoryTotals.length ? `<div class="card-category-breakdown"><h4>Gastos por categoria</h4><div class="category-chart">${categoryTotals.map(([category, amount], index) => `<div class="category-row"><span><i style="background:var(--chart-${index % 4})"></i>${esc(category)}</span><strong>${brl(amount)}</strong><div class="bar"><b style="width:${f.total ? Math.round((amount / f.total) * 100) : 0}%;background:var(--chart-${index % 4})"></b></div></div>`).join("")}</div></div>` : '<p class="fine">Ainda não há compras nesta fatura.</p>'}${lines.length ? lines.map((line) => { const ex = f.alignment && d.invoice_alignment_exceptions.find((item) => item.alignment_id === f.alignment!.id && item.entry_id === line.entry.id); const after = ex?.count_after ?? (f.alignment ? line.entry.date > f.alignment.cutoff_on : false); const canFix = (admin() || own(line.entry)) && api.allowed("entries");
+              const first = entryCycle(line.entry, c);
+              const canPrev = addMonths(first, -1) >= line.entry.date.slice(0, 7);
+              const fix = canFix ? `<span class="invoice-line-actions">${button("edit-entry", "Editar", "text-button", `data-id="${line.entry.id}"`)}${canPrev ? button("move-invoice", "‹ Fatura anterior", "text-button", `data-id="${line.entry.id}" data-dir="-1"`) : ""}${button("move-invoice", "Próxima fatura ›", "text-button", `data-id="${line.entry.id}" data-dir="1"`)}${deleteButton("entries", line.entry.id)}</span>` : "";
+              return `<div class="detail-line invoice-line"><div><strong>${esc(line.entry.description)}</strong><small>${line.total > 1 ? `Parcela ${line.number}/${line.total} · ` : ""}${esc(line.entry.category)} · compra em ${brDate(line.entry.date)}</small></div><strong>${brl(line.amount_cents)}</strong>${f.alignment && own(c) ? button("toggle-alignment-entry", after ? "Já estava no valor alinhado" : "Somar ao valor alinhado", "text-button", `data-id="${line.entry.id}" data-alignment="${f.alignment.id}" data-after="${after}"`) : ""}${fix}</div>`; }).join("") : ""}</details></section>`;
       })
       .join("") || empty("Cadastre seu primeiro cartão", "add-card")
   }</div>${d.cards.some((c) => c.archived_at) ? `<details class="panel section-gap"><summary>Cartões arquivados (${d.cards.filter((c) => c.archived_at).length})</summary>${d.cards.filter((c) => c.archived_at).map((c) => `<p class="detail-line">${esc(c.name)} · ${esc(names(c.owner_id))}${c.merged_into_id ? ` · unido a ${esc(d.cards.find((item) => item.id === c.merged_into_id)?.name || "outro cartão")}` : ""}${!c.merged_into_id && own(c) && api.allowed("cards") ? button("restore-card", "Restaurar", "text-button", `data-id="${c.id}"`) : ""}</p>`).join("")}</details>` : ""}`;
@@ -803,7 +912,7 @@ function entryForm(preset: Partial<Entry> = {}) {
       .filter(([v]) => !api.preferences.simple_mode || ["expense", "payable", "income"].includes(v) || v === e.kind)
       .map(([v, l]) => opt(v, l, e.kind === "expense" && e.status === "pending" && e.payment === "cash" ? "payable" : e.kind))
       .join("")}</select>`,
-  )}${conditional("payment", field("payment", "Como pagou?", `<select name="payment">${opt("cash", "Pix, débito ou dinheiro", e.payment) + opt("card", "Cartão", e.payment)}</select>`))}${conditional("card", field("card_id", "Cartão", `<select name="card_id">${cardOptions(e.card_id)}</select>`))}${conditional("installment-basis", field("installment_basis", "Qual valor você tem?", `<select name="installment_basis">${opt("total", "Tenho o total da compra", "total") + opt("each", "Tenho o valor da parcela", "total")}</select>`))}<label><span id="amount-label">Valor (R$)</span>${moneyInput("amount", e.amount_cents ? (e.amount_cents / 100).toFixed(2).replace(".", ",") : "")}</label>${conditional("installments", field("installments", "Número de parcelas", input("installments", "number", e.installments, 'min="1" max="48" required')))}${conditional("first-invoice", field("first_invoice_month", "Primeira fatura (se precisar ajustar)", input("first_invoice_month", "month", e.first_invoice_month || "") + '<small>Se deixar vazio, usamos o fechamento atual do cartão.</small>'))}${field("description", "Descrição", input("description", "text", e.description || "", 'maxlength="160" placeholder="Ex.: compras da semana" required'), true)}${field("payee", "Estabelecimento ou destinatário (opcional)", input("payee", "text", e.payee || "", 'maxlength="160" list="payees" placeholder="Ex.: farmácia, iFood ou pessoa"') + `<datalist id="payees">${[...new Set(api.data!.entries.map((item) => item.payee).filter(Boolean))].map((item) => `<option value="${esc(item)}"></option>`).join("")}</datalist>`, true)}${field("date", "Data da compra", input("date", "date", e.date, "required"))}${field("category", "Categoria", `<select name="category" required>${opt("", "Selecione uma categoria", e.category)}${categoryOptions(e.category)}</select>`)}${field("subcategory", "Subcategoria (opcional)", input("subcategory", "text", e.subcategory || "", 'list="subcategories" maxlength="80" placeholder="Ex.: vacinas"') + subcategoryList(e.category) + `<div class="subcategory-chips" data-subcategory-chips>${subcategoryChips(e.category, e.subcategory || "")}</div>`)}<p class="fine wide">Toque em uma sugestão ou digite um nome novo. Salve suas opções frequentes em Categorias.</p>${conditional("due-date", field("due_date", "Vencimento", input("due_date", "date", e.due_date || "")))}<details class="more-details wide" ${api.preferences.simple_mode ? "" : "open"}><summary>Mais detalhes</summary><div class="form-grid">${field(
+  )}${conditional("payment", field("payment", "Como pagou?", `<select name="payment">${opt("cash", "Pix, débito ou dinheiro", e.payment) + opt("card", "Cartão", e.payment)}</select>`))}${conditional("card", field("card_id", "Cartão", `<select name="card_id">${cardOptions(e.card_id)}</select>`))}${conditional("installment-basis", field("installment_basis", "Qual valor você tem?", `<select name="installment_basis">${opt("total", "Tenho o total da compra", "total") + opt("each", "Tenho o valor da parcela", "total")}</select>`))}<label><span id="amount-label">Valor (R$)</span>${moneyInput("amount", e.amount_cents ? (e.amount_cents / 100).toFixed(2).replace(".", ",") : "")}</label>${conditional("installments", field("installments", "Número de parcelas", input("installments", "number", e.installments, 'min="1" max="48" required')))}${conditional("first-invoice", field("first_invoice_month", "Em qual fatura entra?", `<select name="first_invoice_month" data-selected="${esc(e.first_invoice_month || "")}">${firstInvoiceOptions(e.card_id, e.date, e.first_invoice_month)}</select><small>Pelo vencimento, igual ao app do banco. Deixe em “Automática” se não tiver certeza.</small>`))}${field("description", "Descrição", input("description", "text", e.description || "", 'maxlength="160" placeholder="Ex.: compras da semana" required'), true)}${field("payee", "Estabelecimento ou destinatário (opcional)", input("payee", "text", e.payee || "", 'maxlength="160" list="payees" placeholder="Ex.: farmácia, iFood ou pessoa"') + `<datalist id="payees">${[...new Set(api.data!.entries.map((item) => item.payee).filter(Boolean))].map((item) => `<option value="${esc(item)}"></option>`).join("")}</datalist>`, true)}${field("date", "Data da compra", input("date", "date", e.date, "required"))}${field("category", "Categoria", `<select name="category" required>${opt("", "Selecione uma categoria", e.category)}${categoryOptions(e.category)}</select>`)}${field("subcategory", "Subcategoria (opcional)", input("subcategory", "text", e.subcategory || "", 'list="subcategories" maxlength="80" placeholder="Ex.: vacinas"') + subcategoryList(e.category) + `<div class="subcategory-chips" data-subcategory-chips>${subcategoryChips(e.category, e.subcategory || "")}</div>`)}<p class="fine wide">Toque em uma sugestão ou digite um nome novo. Salve suas opções frequentes em Categorias.</p>${conditional("due-date", field("due_date", "Vencimento", input("due_date", "date", e.due_date || "")))}<details class="more-details wide" ${api.preferences.simple_mode ? "" : "open"}><summary>Mais detalhes</summary><div class="form-grid">${field(
     "area",
     "Área",
     `<select name="area">${[
@@ -823,7 +932,7 @@ function entryForm(preset: Partial<Entry> = {}) {
     ]
       .map(([v, l]) => opt(v, l, e.status))
       .join("")}</select>`,
-  ))}${conditional("source", field("source_ref", "Referência / origem", input("source_ref", "text", e.source_ref || "", 'maxlength="160"'), true))}</div></details><p class="installment-preview wide" id="installment-preview" aria-live="polite"></p>${conditional("account", field("account_id", "Conta usada", `<select name="account_id">${accountOptions(e.account_id)}</select>`))}${conditional("target-account", field("target_account_id", "Conta de destino", `<select name="target_account_id">${accountOptions(e.target_account_id)}</select>`))}${conditional("invoice-month", field("invoice_month", "Competência da fatura paga", input("invoice_month", "month", e.invoice_month || month)))}${conditional("debt", field(
+  ))}${conditional("source", field("source_ref", "Referência / origem", input("source_ref", "text", e.source_ref || "", 'maxlength="160"'), true))}</div></details><p class="installment-preview wide" id="installment-preview" aria-live="polite"></p>${conditional("account", field("account_id", "Conta usada", `<select name="account_id">${accountOptions(e.account_id)}</select>`))}${conditional("target-account", field("target_account_id", "Conta de destino", `<select name="target_account_id">${accountOptions(e.target_account_id)}</select>`))}${conditional("invoice-month", field("invoice_month", "Qual fatura você pagou?", `<select name="invoice_month" data-selected="${esc(e.invoice_month || "")}">${cycleOptions(e.card_id, e.invoice_month, true)}</select>`))}${conditional("debt", field(
     "debt_id",
     "Dívida (pagamento de principal)",
     `<select name="debt_id">${
@@ -849,19 +958,21 @@ function modalContent() {
     case "entry":
       return entryForm(editId ? d.entries.find((e) => e.id === editId) : {});
     case "income":
-      return entryForm({ kind: "income", category: "" });
+      return entryForm({ kind: "income", category: "", ...(simAmount && editId === "sim"
+        ? { amount_cents: parseMoney(simAmount) || undefined, account_id: simAccount || null, description: "Entrada de dinheiro" } : {}) });
     case "payable":
       return entryForm({ kind: "expense", status: "pending", payment: "cash", category: "" });
-    case "card-payment":
+    case "card-payment": {
+      const card = d.cards.find((c) => c.id === editId)!;
       return entryForm({
         kind: "card_payment",
         card_id: editId,
-        invoice_month: month,
+        invoice_month: selectedCycle(card),
         description: "Pagamento de fatura",
         category: "Fatura",
-        amount_cents: invoice(d, d.cards.find((c) => c.id === editId)!, month)
-          .remaining,
+        amount_cents: invoice(d, card, selectedCycle(card)).remaining || undefined,
       });
+    }
     case "debt-payment": {
       const debt = d.debts.find((item) => item.id === editId);
       const next = debt?.installment_count && debt.installment_cents
@@ -876,8 +987,8 @@ function modalContent() {
       return entryForm({ kind: "transfer", account_id: editId || null, description: "Transferência entre contas", category: "Transferência" });
     case "alignment": {
       const card = d.cards.find((item) => item.id === editId)!;
-      const current = invoice(d, card, month);
-      return `<form id="alignment-form" class="form-grid">${field("invoice_month", "Fatura", input("invoice_month", "month", month, "required"))}${field("cutoff_on", "Data da conferência", input("cutoff_on", "date", today(), "required"))}${field("total", "Total informado na fatura, antes de pagamentos (R$)", moneyInput("total", current.alignment ? (current.total / 100).toFixed(2).replace(".", ",") : ""), true)}${field("note", "Observação (opcional)", input("note", "text", "", 'maxlength="500" placeholder="Ex.: valor visto no app do banco"'), true)}<p class="fine wide">Este total substitui a soma das compras anteriores à data de conferência. Compras posteriores desta fatura serão somadas. Pagamentos serão abatidos à parte. O alinhamento anterior continua no histórico.</p>${formEnd("Alinhar fatura")}</form>`;
+      const current = invoice(d, card, selectedCycle(card));
+      return `<form id="alignment-form" class="form-grid">${field("invoice_month", "Fatura", `<select name="invoice_month" required>${cycleOptions(card.id, selectedCycle(card))}</select>`)}${field("cutoff_on", "Data da conferência", input("cutoff_on", "date", today(), "required"))}${field("total", "Total informado na fatura, antes de pagamentos (R$)", moneyInput("total", current.alignment ? (current.total / 100).toFixed(2).replace(".", ",") : ""), true)}${field("note", "Observação (opcional)", input("note", "text", "", 'maxlength="500" placeholder="Ex.: valor visto no app do banco"'), true)}<p class="fine wide">Este total substitui a soma das compras anteriores à data de conferência. Compras posteriores desta fatura serão somadas. Pagamentos serão abatidos à parte. O alinhamento anterior continua no histórico.</p>${formEnd("Alinhar fatura")}</form>`;
     }
     case "merge-card": {
       const source = d.cards.find((item) => item.id === editId)!;
@@ -990,6 +1101,7 @@ function render() {
   };
   const views: Record<string, () => string> = {
     overview: summary,
+    assistant: assistantPage,
     entries,
     analysis,
     categories,
@@ -1055,9 +1167,11 @@ async function run(work: () => Promise<unknown>, message = "") {
     .querySelectorAll<HTMLButtonElement>("button")
     .forEach((b) => (b.disabled = true));
   try {
+    pendingNotice = "";
     await work();
     if (api.data) lastUpdatedAt = new Date();
-    notice = message;
+    notice = pendingNotice || message;
+    pendingNotice = "";
   } catch (e) {
     failed = true;
     notice =
@@ -1205,11 +1319,72 @@ root.addEventListener("click", (event) => {
     }
     return;
   }
+  if (a === "shift-month") {
+    const dir = Number(b.dataset.dir);
+    month = dir === 0 ? today().slice(0, 7) : addMonths(month, dir < 0 ? -1 : 1);
+    render();
+    return;
+  }
+  if (a === "assistant-sim-clear") {
+    simAmount = "";
+    simAccount = "";
+    render();
+    return;
+  }
+  if (a === "assistant-register-income") {
+    show("income", "sim");
+    return;
+  }
+  if (a === "assistant-invoice" || a === "assistant-pay") {
+    const card = api.data!.cards.find((item) => item.id === id);
+    const cycle = b.dataset.cycle;
+    if (!card || !cycle) return;
+    month = cycleDueMonth(card, cycle);
+    if (a === "assistant-pay") show("card-payment", card.id);
+    else {
+      page = "cards";
+      cardIdFilter = card.id;
+      render();
+      window.scrollTo(0, 0);
+    }
+    return;
+  }
+  if (a === "assistant-already-paid") {
+    const plan = assistantPlan(api.data!, today());
+    const item = [...plan.obligations, ...plan.stale].find((ob) => ob.key === b.dataset.key);
+    if (!item) return;
+    const card = item.card_id ? api.data!.cards.find((c) => c.id === item.card_id) : undefined;
+    if (!confirm(`Registrar “${item.title}” (${formatBrl(item.amount_cents)}) como paga?\n\nIsso não tira dinheiro de nenhuma conta — use quando o pagamento já aconteceu e só faltou anotar.`)) return;
+    void run(async () => {
+      if (card && item.cycle)
+        await api.save("entries", {
+          kind: "card_payment", card_id: card.id, invoice_month: item.cycle, amount_cents: item.amount_cents,
+          date: item.due <= today() ? item.due : today(), due_date: null, description: "Pagamento de fatura (anotado depois)",
+          payee: null, category: "Fatura", subcategory: null, area: "household", status: "paid", payment: "cash",
+          account_id: null, target_account_id: null, debt_id: null, debt_installment_number: null,
+          installments: 1, first_invoice_month: null, source_ref: null,
+        });
+      else if (item.entry_id) await api.save("entries", { id: item.entry_id, status: "paid" });
+    }, `“${item.title}” marcada como paga.`);
+    return;
+  }
+  if (a === "move-invoice") {
+    // Correção em um toque: leva a compra (e as parcelas seguintes) para a fatura anterior ou a próxima.
+    const entry = api.data!.entries.find((item) => item.id === id);
+    const card = entry?.card_id ? api.data!.cards.find((item) => item.id === entry.card_id) : undefined;
+    if (!entry || !card) return;
+    const target = addMonths(entryCycle(entry, card), Number(b.dataset.dir) < 0 ? -1 : 1);
+    void run(async () => {
+      await api.save("entries", { id: entry.id, first_invoice_month: target });
+      pendingNotice = `“${entry.description}” agora está na ${invoiceTitle(card, target).replace("Fatura", "fatura")} (vence ${brDate(cycleDueDate(card, target))}).`;
+    });
+    return;
+  }
   if (a === "entry-invoice") {
     const entry = api.data!.entries.find((item) => item.id === id);
     const card = entry?.card_id ? api.data!.cards.find((item) => item.id === entry.card_id) : undefined;
     if (entry && card) {
-      month = entry.first_invoice_month || invoiceMonth(entry.date, card.closing_day);
+      month = cycleDueMonth(card, entryCycle(entry, card));
       page = "cards";
       render();
       window.scrollTo(0, 0);
@@ -1551,6 +1726,11 @@ root.addEventListener("change", (event) => {
     if (el.name === "entry_subcategory") entrySubcategory = el.value;
     render();
   }
+  if (el.name === "sim_account") {
+    simAccount = el.value;
+    render();
+    return;
+  }
   if (["card_id_filter", "card_owner_filter", "card_status_filter"].includes(el.name)) {
     if (el.name === "card_id_filter") cardIdFilter = el.value;
     if (el.name === "card_owner_filter") cardOwnerFilter = el.value;
@@ -1565,6 +1745,15 @@ root.addEventListener("input", (event) => {
     ["amount", "installments", "date", "first_invoice_month"].includes(el.name)
   )
     syncEntryForm();
+  if (el.name === "sim_amount") {
+    const pos = el.selectionStart;
+    simAmount = el.value;
+    render();
+    const next = root.querySelector<HTMLInputElement>('[name="sim_amount"]');
+    next?.focus();
+    next?.setSelectionRange(pos, pos);
+    return;
+  }
   if (el.name === "search") {
     const pos = el.selectionStart;
     filter = el.value;
@@ -1646,6 +1835,22 @@ function syncEntryForm() {
     installmentSelect.innerHTML = opt("", "Sem parcela vinculada", selected) +
       Array.from({ length: debt?.installment_count || 0 }, (_, index) => opt(String(index + 1), `Parcela ${index + 1}/${debt!.installment_count}`, selected)).join("");
   }
+  // As faturas dependem do cartão e da data: reconstrói as opções mantendo a escolha.
+  const firstSelect = form.elements.namedItem("first_invoice_month");
+  if (firstSelect instanceof HTMLSelectElement) {
+    const selected = firstSelect.dataset.selected ?? firstSelect.value;
+    delete firstSelect.dataset.selected;
+    firstSelect.innerHTML = firstInvoiceOptions(raw("card_id"), raw("date"), selected);
+  }
+  const paidSelect = form.elements.namedItem("invoice_month");
+  if (paidSelect instanceof HTMLSelectElement) {
+    const selected = paidSelect.dataset.selected ?? paidSelect.value;
+    delete paidSelect.dataset.selected;
+    const card = api.data?.cards.find((item) => item.id === raw("card_id"));
+    const keep = selected && card && paidSelect.dataset.card === card.id ? selected : card ? selectedCycle(card) : "";
+    paidSelect.dataset.card = card?.id || "";
+    paidSelect.innerHTML = cycleOptions(raw("card_id"), keep || null, true);
+  }
   form.dataset.lastKind = kind;
   const enabled =
     kind === "expense" && raw("payment") === "card";
@@ -1715,14 +1920,14 @@ function syncEntryForm() {
     preview.textContent = "A primeira fatura deve ser no mês da compra ou depois.";
     return;
   }
-  const first = manualFirst || invoiceMonth(date, card.closing_day);
+  const first = manualFirst || purchaseCycle(card, date);
   const last = addMonths(first, count - 1);
   const schedule = Array.from({ length: count }, (_, index) => ({
     number: index + 1,
     month: addMonths(first, index),
     amount: installmentAmount(total, count, index),
   }));
-  preview.innerHTML = `<strong>Total da compra: ${brl(total)}</strong><span>Primeira fatura: ${first}; última: ${last}.</span><ol>${schedule.map((item) => `<li><span>Parcela ${item.number}/${count} · ${item.month.split("-").reverse().join("/")}</span><strong>${brl(item.amount)}</strong></li>`).join("")}</ol>`;
+  preview.innerHTML = `<strong>Total da compra: ${brl(total)}</strong><span>${count > 1 ? `Primeira parcela: ${esc(invoiceTitle(card, first))} (vence ${brDate(cycleDueDate(card, first))}); última: ${esc(invoiceTitle(card, last))}.` : `Entra na ${esc(invoiceTitle(card, first))} · vence ${brDate(cycleDueDate(card, first))}.`}</span><ol>${schedule.map((item) => `<li><span>Parcela ${item.number}/${count} · vence ${brDate(cycleDueDate(card, item.month))}</span><strong>${brl(item.amount)}</strong></li>`).join("")}</ol>`;
 }
 const cash = (f: HTMLFormElement, n: string, allowZero = false) => {
   const cents = parseMoney(val(f, n));
@@ -1760,9 +1965,10 @@ root.addEventListener("submit", (event) => {
       const cardId = val(f, "invoice_card");
       const card = api.data!.cards.find(c => c.id === cardId && !c.archived_at && own(c));
       if (!card) throw Error("Selecione um cartão ativo.");
-      const invoiceMonthValue = val(f, "invoice_month");
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(invoiceMonthValue))
-        throw Error("Informe um mês de fatura válido.");
+      const dueMonthValue = val(f, "invoice_month");
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(dueMonthValue))
+        throw Error("Informe o mês em que a fatura vence.");
+      const invoiceMonthValue = cycleForDueMonth(card, dueMonthValue);
       let rawText = val(f, "invoice_text");
       const file = f.querySelector<HTMLInputElement>('[name="invoice_file"]')?.files?.[0];
       if (file) {
@@ -2005,6 +2211,15 @@ root.addEventListener("submit", (event) => {
       const cardId = payment === "card" ? val(f, "card_id") : "";
       if (payment === "card" && (!cardId || !api.data!.cards.some((card) => card.id === cardId && own(card) && !card.archived_at)))
         throw Error("Escolha um cartão válido para esta compra.");
+      const twin = similarEntries(api.data!.entries, { id: "", kind: "expense", payment, amount_cents: parseMoney(val(f, "amount")) ?? 0,
+        date: val(f, "date"), card_id: cardId || null })[0];
+      if (twin && !confirm(`Já existe “${twin.description}” de ${formatBrl(twin.amount_cents)} em ${brDate(twin.date)}.\n\nSalvar outro mesmo assim?`))
+        throw Error("Nada foi salvo. Para corrigir um lançamento existente, use “Editar” nele.");
+      const quickCard = api.data!.cards.find((card) => card.id === cardId);
+      if (quickCard) {
+        const cycle = purchaseCycle(quickCard, val(f, "date"));
+        pendingNotice = `Gasto salvo na ${invoiceTitle(quickCard, cycle).replace("Fatura", "fatura")} do ${quickCard.name} (vence ${brDate(cycleDueDate(quickCard, cycle))}).`;
+      }
       await api.save("entries", {
         description: val(f, "description"), payee: null, amount_cents: cash(f, "amount"),
         date: val(f, "date"), due_date: null, kind: "expense", category: val(f, "category"),
@@ -2027,7 +2242,8 @@ root.addEventListener("submit", (event) => {
         ...(admin() ? { shared: f.querySelector<HTMLInputElement>('[name="shared"]')?.checked || false } : {}) });
     } else if (f.getAttribute("id") === "alignment-form") {
       await api.alignInvoice(editId, val(f, "invoice_month"), val(f, "cutoff_on"), cash(f, "total", true), val(f, "note"));
-      month = val(f, "invoice_month");
+      const alignedCard = api.data!.cards.find((item) => item.id === editId);
+      month = alignedCard ? cycleDueMonth(alignedCard, val(f, "invoice_month")) : val(f, "invoice_month");
     } else if (f.getAttribute("id") === "merge-card-form") {
       if (!val(f, "target")) throw Error("Escolha o cartão que permanecerá.");
       await api.mergeCards(editId, val(f, "target"));
@@ -2039,6 +2255,12 @@ root.addEventListener("submit", (event) => {
             ? "card"
             : "cash";
       const existing = id ? api.data!.entries.find((e) => e.id === id) : null;
+      if (!id && kind !== "card_payment") {
+        const twin = similarEntries(api.data!.entries, { id: "", kind, payment, amount_cents: parseMoney(val(f, "amount")) ?? 0,
+          date: val(f, "date"), card_id: payment === "card" ? val(f, "card_id") || null : null })[0];
+        if (twin && !confirm(`Já existe “${twin.description}” de ${formatBrl(twin.amount_cents)} em ${brDate(twin.date)}${twin.card_id ? " neste cartão" : ""}.\n\nSe você queria corrigir esse lançamento, toque em Cancelar e use “Editar” nele.\nSalvar outro mesmo assim?`))
+          throw Error("Nada foi salvo. Para corrigir um lançamento existente, use “Editar” nele.");
+      }
       await api.save("entries", {
         ...(existing || {}),
         ...(id ? { id } : {}),
@@ -2081,6 +2303,19 @@ root.addEventListener("submit", (event) => {
         source_ref: val(f, "source_ref") || null,
       });
       month = val(f, "date").slice(0, 7);
+      const usedCard = api.data!.cards.find((item) => item.id === val(f, "card_id"));
+      if (usedCard && payment === "card") {
+        const cycle = val(f, "first_invoice_month") || purchaseCycle(usedCard, val(f, "date"));
+        pendingNotice = `Salvo na ${invoiceTitle(usedCard, cycle).replace("Fatura", "fatura")} do ${usedCard.name} (vence ${brDate(cycleDueDate(usedCard, cycle))}).`;
+        if (page === "cards") month = cycleDueMonth(usedCard, cycle);
+      } else if (kind === "income" && editId === "sim") {
+        simAmount = "";
+        simAccount = "";
+      } else if (usedCard && kind === "card_payment") {
+        const cycle = val(f, "invoice_month");
+        if (cycle) pendingNotice = `Pagamento registrado na ${invoiceTitle(usedCard, cycle).replace("Fatura", "fatura")} do ${usedCard.name}.`;
+        if (page === "cards" && cycle) month = cycleDueMonth(usedCard, cycle);
+      }
     } else if (f.getAttribute("id") === "recurring-form")
       await api.save("recurring", {
         name: val(f, "name"),

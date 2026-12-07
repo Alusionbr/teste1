@@ -3,7 +3,7 @@ import test from "node:test";
 import { demoData } from "./demo.ts";
 import { addMonths, invoiceMonth } from "../logic.ts";
 import { financialSeries, financialTotals, spendingGroups } from "./insights.ts";
-import {
+import { purchaseCycle, cycleDueDate, invoiceTitle, invoiceDates, cycleForDueMonth, cycleChoices, similarEntries,
   forecast,
   recommendations,
   invoice,
@@ -262,4 +262,31 @@ test("saved first invoice stays fixed when the card closing day changes", () => 
   assert.equal(invoiceInstallments([purchase], card, "2027-03")[0].amount_cents, 3333);
   assert.deepEqual(invoiceInstallments([purchase], card, "2026-12"), []);
   assert.throws(() => validateEntry({ ...purchase, first_invoice_month: "2026-11" }));
+});
+
+test("fatura pelo vencimento: cartão que fecha dia 26 e vence dia 01 (BV/Americanas)", () => {
+  const card = { closing_day: 26, due_day: 1 };
+  // Compra de 23/11 cai no ciclo que fecha em 26/11 e vence em 01/12.
+  assert.equal(purchaseCycle(card, "2026-11-23"), "2026-11");
+  assert.equal(cycleDueDate(card, "2026-11"), "2026-12-01");
+  assert.equal(invoiceTitle(card, "2026-11"), "Fatura de dezembro/2026");
+  assert.equal(invoiceDates(card, "2026-11"), "vence 01/12/2026 · fecha 26/11");
+  // Quem escolhe "dezembro" na tela de cartões vê o ciclo de novembro.
+  assert.equal(cycleForDueMonth(card, "2026-12"), "2026-11");
+  // Compra depois do fechamento vai para a fatura de janeiro.
+  assert.equal(cycleDueDate(card, purchaseCycle(card, "2026-11-27")), "2027-01-01");
+});
+
+test("fatura pelo vencimento: cartão que fecha e vence no mesmo mês", () => {
+  const card = { closing_day: 10, due_day: 19 };
+  assert.equal(cycleForDueMonth(card, "2026-12"), "2026-12");
+  assert.equal(cycleDueDate(card, "2026-12"), "2026-12-19");
+  assert.deepEqual(cycleChoices("2026-12", 1, 1), ["2026-11", "2026-12", "2027-01"]);
+});
+
+test("aviso de lançamento parecido", () => {
+  const base = { kind: "expense", payment: "card", card_id: "c1", amount_cents: 16500, date: "2026-10-24" } as const;
+  const entries = [{ ...base, id: "a" }, { ...base, id: "b", card_id: "c2" }] as unknown as Parameters<typeof similarEntries>[0];
+  assert.deepEqual(similarEntries(entries, { ...base, id: "novo" }).map((item) => item.id), ["a"]);
+  assert.equal(similarEntries(entries, { ...base, id: "a" }).length, 0);
 });

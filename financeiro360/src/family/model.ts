@@ -294,6 +294,70 @@ export function invoiceInstallments(entries: Entry[], c: Card, month: string) {
   }
   return lines;
 }
+// ---------------------------------------------------------------------------
+// Faturas pela DATA DE VENCIMENTO
+//
+// Internamente cada fatura é identificada pelo "ciclo" = mês (AAAA-MM) em que
+// ela FECHA (campos first_invoice_month e invoice_month no banco). Quem usa o
+// app pensa na fatura pelo mês em que ela VENCE. Para cartões que vencem no
+// mês seguinte ao fechamento (ex.: BV e Americanas: fecha dia 26, vence dia 01)
+// os dois meses são diferentes. Toda tela deve mostrar a fatura pelo vencimento
+// usando as funções abaixo; nunca exibir o ciclo cru como "mês da fatura".
+// ---------------------------------------------------------------------------
+type CardDays = Pick<Card, "closing_day" | "due_day">;
+const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
+  "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+const dueInNextMonth = (card: CardDays) => card.due_day <= card.closing_day;
+function dayOf(month: string, day: number) {
+  const [year, index] = month.split("-").map(Number);
+  const last = new Date(Date.UTC(year, index, 0)).getUTCDate();
+  return `${month}-${String(Math.min(day, last)).padStart(2, "0")}`;
+}
+const br = (iso: string) => iso.split("-").reverse().join("/");
+/** Mês em que vence a fatura do ciclo informado. */
+export function cycleDueMonth(card: CardDays, cycle: string) {
+  return dueInNextMonth(card) ? addMonths(cycle, 1) : cycle;
+}
+/** Ciclo (mês de fechamento) da fatura que vence no mês informado. */
+export function cycleForDueMonth(card: CardDays, dueMonth: string) {
+  return dueInNextMonth(card) ? addMonths(dueMonth, -1) : dueMonth;
+}
+export function cycleDueDate(card: CardDays, cycle: string) {
+  return dayOf(cycleDueMonth(card, cycle), card.due_day);
+}
+export function cycleClosingDate(card: CardDays, cycle: string) {
+  return dayOf(cycle, card.closing_day);
+}
+export function monthName(month: string) {
+  const [year, index] = month.split("-").map(Number);
+  return `${MONTH_NAMES[index - 1]}/${year}`;
+}
+/** Ex.: "Fatura de dezembro/2026". */
+export function invoiceTitle(card: CardDays, cycle: string) {
+  return `Fatura de ${monthName(cycleDueMonth(card, cycle))}`;
+}
+/** Ex.: "vence 01/12/2026 · fecha 26/11". */
+export function invoiceDates(card: CardDays, cycle: string) {
+  return `vence ${br(cycleDueDate(card, cycle))} · fecha ${br(cycleClosingDate(card, cycle)).slice(0, 5)}`;
+}
+/** Ciclo em que cai uma compra feita na data informada (sem ajuste manual). */
+export function purchaseCycle(card: CardDays, date: string) {
+  return invoiceMonth(date, card.closing_day);
+}
+/** Ciclos vizinhos para escolher a fatura num formulário. */
+export function cycleChoices(center: string, before = 2, after = 3) {
+  return Array.from({ length: before + after + 1 }, (_, index) => addMonths(center, index - before));
+}
+/**
+ * Lançamentos parecidos já cadastrados: mesmo tipo, mesmo valor, mesma data e
+ * mesmo cartão/conta. Serve para avisar antes de salvar uma duplicata.
+ */
+export function similarEntries(entries: Entry[], candidate: Pick<Entry, "id" | "kind" | "amount_cents" | "date" | "card_id" | "payment">) {
+  return entries.filter((item) => item.id !== candidate.id && item.kind === candidate.kind &&
+    item.amount_cents === candidate.amount_cents && item.date === candidate.date &&
+    (candidate.payment === "card" ? item.card_id === candidate.card_id : item.payment === candidate.payment));
+}
+
 export function invoice(data: Data, c: Card, month: string) {
   const lines = invoiceInstallments(data.entries, c, month);
   const listed = lines.reduce(
@@ -435,10 +499,7 @@ export function monthPicture(data: Data, month: string) {
       e.status === "pending" && (e.due_date || e.date).startsWith(month))
     .reduce((sum, e) => sum + e.amount_cents, 0);
   const cardDue = data.cards.reduce((sum, card) => {
-    const cycles = [month, addMonths(month, -1)];
-    return sum + cycles
-      .filter((cycle) => (card.due_day <= card.closing_day ? addMonths(cycle, 1) : cycle) === month)
-      .reduce((subtotal, cycle) => subtotal + invoice(data, card, cycle).remaining, 0);
+    return sum + invoice(data, card, cycleForDueMonth(card, month)).remaining;
   }, 0);
   const cashOut = visible
     .filter((e) => e.status === "paid" && e.payment === "cash" &&
