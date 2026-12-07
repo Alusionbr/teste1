@@ -571,6 +571,9 @@ small {
   display: flex;
   flex-direction: column;
 }
+.record[hidden] {
+  display: none;
+}
 .record {
   display: flex;
   gap: 13px;

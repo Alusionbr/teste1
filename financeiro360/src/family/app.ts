@@ -1042,9 +1042,19 @@ function planning() {
 function goals() {
   return `<section class="page-intro"><div><h2>Planos que ganham forma.</h2><p>Acompanhe sua reserva e os objetivos da família.</p></div>${api.allowed("entries") ? button("add-goal", "Nova meta") : ""}</section><div class="card-grid">${api.data!.goals.map((g) => `<section class="panel"><span class="record-icon">${icon("goals")}</span><h3>${esc(g.name)}</h3><strong class="large-number">${brl(g.saved_cents)}</strong><p>de ${brl(g.target_cents)}${g.due_date ? " · até " + g.due_date : ""}</p><div class="bar"><b style="width:${Math.min(100, (g.saved_cents / g.target_cents) * 100)}%"></b></div><p class="fine">${Math.round((g.saved_cents / g.target_cents) * 100)}% da meta · progresso informado manualmente</p><div class="button-row">${share("goals", g)}${own(g) && api.allowed("entries") ? button("edit-goal", "Atualizar progresso", "secondary", `data-id="${g.id}"`) + deleteButton("goals", g.id) : ""}</div></section>`).join("") || empty("Dê um nome ao seu próximo objetivo", "add-goal")}</div>`;
 }
+function filterDocuments() {
+  const search = root.querySelector<HTMLInputElement>('[name="document_search"]')?.value.trim().toLocaleLowerCase() || "";
+  const category = root.querySelector<HTMLSelectElement>('[name="document_filter"]')?.value || "";
+  const records = Array.from(root.querySelectorAll<HTMLElement>("[data-document-record]"));
+  for (const record of records) {
+    record.hidden = !(record.dataset.search || "").includes(search) || (!!category && record.dataset.category !== category);
+  }
+  const emptyMessage = root.querySelector<HTMLElement>("[data-document-empty]");
+  if (emptyMessage) emptyMessage.hidden = records.length === 0 || records.some((record) => !record.hidden);
+}
 function documents() {
   const d = api.data!;
-  return `<section class="page-intro"><div><h2>Comprovantes sempre à mão.</h2><p>Recibos, faturas e documentos protegidos por acesso.</p></div>${api.allowed("documents") ? button("add-document", "Anexar documento") : ""}</section><section class="panel">${d.documents.length ? d.documents.map((doc) => `<article class="record"><span class="record-icon">${icon("documents")}</span><div class="record-info"><strong>${esc(doc.name)}</strong><small>${Math.ceil(doc.size / 1024)} KB · ${esc(names(doc.owner_id))}${doc.category ? ` · ${esc(doc.category)}` : ""}</small></div><div class="record-actions">${share("documents", doc)}${button("open-document", "Abrir", "secondary", `data-id="${doc.id}"`)}${own(doc) && api.allowed("documents") ? deleteButton("documents", doc.id) : ""}</div></article>`).join("") : empty("Tudo organizado desde o primeiro recibo", "add-document")}<p class="fine">PDF, JPG, PNG ou WebP até 10 MB. Documentos vinculados a um gasto privado continuam privados mesmo que você marque o documento como compartilhado.</p></section>`;
+  return `<section class="page-intro"><div><h2>Comprovantes sempre à mão.</h2><p>Recibos, faturas e documentos protegidos por acesso.</p></div>${api.allowed("documents") ? button("add-document", "Anexar documento") : ""}</section><section class="panel"><div class="form-grid">${field("document_search", "Buscar comprovante", '<input name="document_search" type="search" placeholder="Nome, categoria ou subcategoria">')}${field("document_filter", "Categoria", `<select name="document_filter">${opt("", "Todas as categorias")}${sortCategoriesByUse(d.documents.map((doc) => doc.category || "")).map((category) => opt(category, category)).join("")}</select>`)}</div><p class="fine" data-document-empty hidden>Nenhum comprovante encontrado.</p>${d.documents.length ? d.documents.map((doc) => `<article class="record" data-document-record data-category="${esc(doc.category || "")}" data-search="${esc([doc.name, doc.category || "", doc.subcategory || ""].join(" ").toLocaleLowerCase())}"><span class="record-icon">${icon("documents")}</span><div class="record-info"><strong>${esc(doc.name)}</strong><small>${Math.ceil(doc.size / 1024)} KB · ${esc(names(doc.owner_id))}${doc.category ? ` · ${esc(doc.category)}` : ""}${doc.subcategory ? ` / ${esc(doc.subcategory)}` : ""}</small></div><div class="record-actions">${share("documents", doc)}${button("open-document", "Abrir", "secondary", `data-id="${doc.id}"`)}${own(doc) && api.allowed("documents") ? deleteButton("documents", doc.id) : ""}</div></article>`).join("") : empty("Tudo organizado desde o primeiro recibo", "add-document")}<p class="fine">PDF, JPG, PNG ou WebP até 10 MB. Documentos vinculados a um gasto privado continuam privados mesmo que você marque o documento como compartilhado.</p></section>`;
 }
 function family() {
   const d = api.data!;
@@ -1240,7 +1250,7 @@ function modalContent() {
     case "goal":
       return `<form id="goal-form" class="form-grid">${input("id", "hidden", g?.id || "")}${field("name", "Nome da meta", input("name", "text", g?.name || "", 'maxlength="160" required'), true)}${field("target", "Objetivo (R$)", moneyInput("target", g ? (g.target_cents / 100).toFixed(2).replace(".", ",") : ""))}${field("saved", "Valor guardado (R$)", moneyInput("saved", g ? (g.saved_cents / 100).toFixed(2).replace(".", ",") : "0,00"))}${field("due_date", "Data desejada", input("due_date", "date", g?.due_date || ""))}${formEnd()}</form>`;
     case "document":
-      return `<form id="document-form" class="form-grid">${field("file", "Arquivo (até 10 MB)", `<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required>`, true)}${field("document_category", "Categoria", `<select name="document_category" required>${opt("", "Escolha uma categoria")}${categoryOptions("")}</select>`, true)}${field("card_id", "Vincular a cartão (opcional)", `<select name="card_id">${cardOptions()}</select>`, true)}${formEnd("Enviar documento")}</form>`;
+      return `<form id="document-form" class="form-grid">${field("file", "Arquivo (até 10 MB)", `<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required>`, true)}${field("document_category", "Categoria", `<select name="document_category" required>${opt("", "Escolha uma categoria")}${api.allowed("entries") ? opt("__new__", "＋ Criar categoria") : ""}${sortCategoriesByUse([...commonCategories, ...d.category_presets.map((item) => item.category), ...d.entries.map((item) => item.category)]).map((category) => opt(category, category)).join("")}</select>`, true)}<label class="wide" data-new-document-category hidden><span>Nome da nova categoria</span><input name="new_document_category" maxlength="80" placeholder="Ex.: Empréstimos"></label>${field("document_subcategory", "Subcategoria (opcional)", `<select name="document_subcategory" disabled>${opt("", "Escolha uma categoria primeiro")}</select>`, true)}${field("card_id", "Vincular a cartão (opcional)", `<select name="card_id">${cardOptions()}</select>`, true)}${formEnd("Enviar documento")}</form>`;
     case "recurring":
       return `<form id="recurring-form" class="form-grid">${field("name", "Descrição", input("name", "text", "", 'maxlength="160" required'), true)}${field("amount", "Valor previsto (R$)", moneyInput("amount"))}${field("day", "Dia do vencimento", input("day", "number", 5, 'min="1" max="31" required'))}${field("start_month", "A partir do mês", input("start_month", "month", month, "required"))}${field("category", "Categoria", input("category", "text", "Moradia", 'maxlength="80" required'))}${field("area", "Área", `<select name="area">${opt("household", "Lar") + opt("personal", "Pessoal") + opt("business", "Empresa")}</select>`)}${formEnd()}</form>`;
     case "member":
@@ -2021,6 +2031,18 @@ root.addEventListener("click", (event) => {
 });
 root.addEventListener("change", (event) => {
   const changed = event.target as HTMLInputElement;
+  if (changed.name === "document_filter") filterDocuments();
+  if (changed.name === "document_category" && changed.closest("#document-form")) {
+    const form = changed.closest<HTMLFormElement>("#document-form")!;
+    const newCategory = form.querySelector<HTMLElement>("[data-new-document-category]")!;
+    const newCategoryInput = form.querySelector<HTMLInputElement>('[name="new_document_category"]')!;
+    newCategory.hidden = changed.value !== "__new__";
+    newCategoryInput.required = !newCategory.hidden;
+    const subcategory = form.querySelector<HTMLSelectElement>('select[name="document_subcategory"]')!;
+    const options = changed.value && changed.value !== "__new__" ? subcategoriesFor(changed.value) : [];
+    subcategory.innerHTML = opt("", options.length ? "Sem subcategoria" : "Nenhuma subcategoria disponível") + options.map((item) => opt(item, item)).join("");
+    subcategory.disabled = options.length === 0;
+  }
   if (changed.closest("#entry-form")) syncEntryForm();
   if (changed.closest("#batch-form")) syncBatch();
   if (changed.name === "category" && changed.closest("#quick-expense-form")) {
@@ -2069,6 +2091,7 @@ root.addEventListener("change", (event) => {
 });
 root.addEventListener("input", (event) => {
   const el = event.target as HTMLInputElement;
+  if (el.name === "document_search") filterDocuments();
   if (el.closest("#batch-form")) {
     syncBatch();
     return;
@@ -2507,10 +2530,20 @@ root.addEventListener("submit", (event) => {
     }
     if (f.getAttribute("id") === "document-form") {
       const file = new FormData(f).get("file") as File;
+      let category = val(f, "document_category");
+      if (category === "__new__") {
+        category = val(f, "new_document_category").trim();
+        if (!category || category.length > 80 || categoryIsHidden(category)) throw Error("Escolha um nome válido para a categoria.");
+        const existing = sortCategoriesByUse([...commonCategories, ...api.data!.category_presets.map((item) => item.category), ...api.data!.entries.map((item) => item.category)])
+          .find((item) => item.toLocaleLowerCase() === category.toLocaleLowerCase());
+        if (existing) category = existing;
+        else await api.save("category_presets", { category, subcategory: null });
+      }
       await api.upload(file, {
         entry_id: null,
         card_id: val(f, "card_id") || null,
-        category: val(f, "document_category"),
+        category,
+        subcategory: val(f, "document_subcategory") || null,
       });
       modal = "";
       return;

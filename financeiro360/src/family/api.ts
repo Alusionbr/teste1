@@ -469,7 +469,7 @@ export class FamilyAPI {
   }
   async upload(
     file: File,
-    parent: { entry_id: string | null; card_id: string | null; category: string },
+    parent: { entry_id: string | null; card_id: string | null; category: string; subcategory: string | null },
   ) {
     if (this.demo)
       throw Error("Anexos reais ficam disponíveis após ativar o banco.");
