@@ -35,9 +35,24 @@ try {
       await move.click();
       await page.getByText(/agora está na fatura de/).waitFor();
     }
-    await page.locator('[data-action="shift-month"][data-dir="-1"]').click();
-    await page.locator('[data-action="card-payment"]').first().click();
+    if (process.env.FIN_TEST_ARTIFACTS) await page.screenshot({ path: `${process.env.FIN_TEST_ARTIFACTS}/cartoes-${viewport.width}.png`, fullPage: true });
+    // Pagamento: lista as faturas pelo vencimento.
+    await page.locator('[data-action="shift-month"][data-dir="1"]').click();
+    await page.locator('.card-primary [data-action="card-payment"]').first().click();
     assert.match((await page.locator('select[name="invoice_month"] option').allInnerTexts()).join(" "), /Fatura de .* \(vence /);
+    await page.keyboard.press("Escape");
+    // Mês anterior e volta para este mês.
+    await page.locator('[data-action="shift-month"][data-dir="-1"]').click();
+    await page.locator('[data-action="shift-month"][data-dir="-1"]').click();
+    await page.locator('[data-action="shift-month"][data-dir="0"]').click();
+    // Cartão sem compras fica numa linha compacta e abre com um toque.
+    const quiet = page.locator('[data-action="focus-card"]').first();
+    if (await quiet.count()) {
+      await page.locator(".cards-quiet summary").click();
+      await quiet.click();
+      assert.equal(await page.locator(".card-panel").count(), 1);
+      await page.locator('[data-action="clear-card-filters"]').click();
+    }
     await page.close();
   }
   assert.deepEqual(errors, []);

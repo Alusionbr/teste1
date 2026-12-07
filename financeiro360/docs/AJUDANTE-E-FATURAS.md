@@ -37,6 +37,16 @@ Regra para quem continuar: **nunca exiba `first_invoice_month`/`invoice_month` d
 - Cada cartão mostra uma faixa com as últimas faturas (paga, em aberto, vencida, sem compras). Um toque abre a fatura.
 - A lista de compras da fatura abre sozinha (até 12 compras) e cada compra tem **Editar**, **‹ Fatura anterior**, **Próxima fatura ›** e **Excluir**. Mover leva a compra (e as parcelas seguintes) um ciclo para trás ou para frente.
 
+**Organização do painel de cada cartão** (`cardPanel()` em `app.ts`, visual em `src/family/cards.css`), de cima para baixo:
+1. Nome, titular, dias de fechamento e vencimento, e selo de situação (Vencida, Em aberto, Paga, Sem compras).
+2. Valor a pagar em destaque, com a data limite; ao lado, total e já pago.
+3. Botão principal "Registrar pagamento" (só aparece se falta pagar).
+4. Faixa do histórico de faturas e a linha "Compras de hoje entram…".
+5. Lista de compras com correção rápida.
+6. "Mais opções do cartão" recolhido: alinhar com o valor do banco, editar, unir duplicado, arquivar, excluir e compartilhar.
+
+Ordem dos cartões: vencidas primeiro, depois em aberto, pagas e, por fim, os sem compras no mês. Os sem compras viram uma lista compacta ("N cartões sem compras…"), e o botão "Abrir" mostra o painel completo. Os filtros ficam recolhidos em "Filtrar cartões".
+
 **Formulários**
 - "Em qual fatura entra?" virou uma lista: "Automática: Fatura de dezembro/2026 (vence 01/12/2026 · fecha 26/11)" e as próximas. A lista se atualiza quando muda o cartão ou a data.
 - "Qual fatura você pagou?" mostra as faturas pelo vencimento com quanto falta em cada uma.
