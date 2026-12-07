@@ -157,6 +157,7 @@ export interface Shopping {
 }
 export interface Document extends RecordBase {
   name: string;
+  category: string | null;
   path: string;
   entry_id: string | null;
   card_id: string | null;
