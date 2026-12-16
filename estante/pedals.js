@@ -52,11 +52,14 @@ function renderPedalDialog(){
     const clear=document.createElement("button");clear.type="button";clear.textContent="×";clear.title="Voltar ao padrão";clear.setAttribute("aria-label",`Esquecer a tecla de ${label}`);clear.hidden=!map[id];
     clear.onclick=()=>{const m=pedalMap();delete m[id];setToolPref("pedalMap",m);renderPedalDialog()};
     row.append(name,key,learn,clear);list.appendChild(row);
+    if(pedalLearning===id)requestAnimationFrame(()=>learn.focus());
   });
 }
 // Enquanto ensina, a próxima tecla é do pedal: não fecha o diálogo, não rola.
-$("pedalDialog").addEventListener("keydown",e=>{
-  if(!pedalLearning)return;
+// Escuta no documento (captura): ao redesenhar a lista o botão tocado sai da
+// tela e o foco cai no body, fora do diálogo — a tecla do pedal chega lá.
+document.addEventListener("keydown",e=>{
+  if(!pedalLearning||!$("pedalDialog").open)return;
   if(["Shift","Control","Alt","Meta"].includes(e.key))return;
   e.preventDefault();e.stopPropagation();
   if(e.key==="Escape"){pedalLearning=null;renderPedalDialog();return}
