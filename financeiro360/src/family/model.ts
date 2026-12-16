@@ -439,9 +439,9 @@ export function metrics(data: Data, month: string, date = today()) {
     income,
     home,
     categories: [...categories].sort((a, b) => b[1] - a[1]),
-    overdue: valid.filter(
-      (e) => e.status === "pending" && e.due_date && e.due_date < date,
-    ),
+    // Mesma regra do Ajudante: só contas a pagar (fora do cartão) contam como vencidas,
+    // e a conta sem vencimento usa a própria data.
+    overdue: valid.filter(isOverdueBill(date)),
     pending: data.entries.filter((e) => e.status === "pending_review"),
     cash: current
       .filter(
@@ -505,6 +505,38 @@ export function financialOverview(data: Data, month: string) {
   };
 }
 
+/** Contas a pagar fora do cartão com vencimento (ou data, se não tiver) antes de `date`. */
+export function isOverdueBill(date: string) {
+  return (e: Entry) => e.kind === "expense" && e.payment === "cash" &&
+    e.status === "pending" && (e.due_date || e.date) < date;
+}
+
+/** Cartões em uso: arquivados ou unidos a outro não entram em totais. */
+export function activeCards(data: Pick<Data, "cards">) {
+  return data.cards.filter((card) => !card.archived_at);
+}
+
+/**
+ * Compra no cartão não fica "a pagar" sozinha: quem se paga é a fatura.
+ * Só "Em revisão" é mantido, porque tira o lançamento dos totais até confirmar.
+ */
+export function normalizeCardStatus<T extends Pick<Entry, "kind" | "payment" | "status">>(entry: T): T {
+  if (entry.kind === "expense" && entry.payment === "card" && entry.status === "pending")
+    return { ...entry, status: "paid" };
+  return entry;
+}
+
+/**
+ * Saldo conhecido que ficou negativo depois de um pagamento ou gasto.
+ * Serve de aviso: quase sempre é conta errada no lançamento ou saldo desatualizado.
+ */
+export function negativeBalance(data: Data, accountId: string | null | undefined) {
+  const account = accountId ? data.accounts.find((item) => item.id === accountId) : undefined;
+  if (!account) return null;
+  const value = balance(data, account);
+  return value !== null && value < 0 ? { account, value } : null;
+}
+
 export function monthPicture(data: Data, month: string) {
   const visible = data.entries.filter((e) => e.status !== "pending_review");
   const purchased = visible
@@ -514,7 +546,7 @@ export function monthPicture(data: Data, month: string) {
     .filter((e) => e.kind === "expense" && e.payment === "cash" &&
       e.status === "pending" && (e.due_date || e.date).startsWith(month))
     .reduce((sum, e) => sum + e.amount_cents, 0);
-  const cardDue = data.cards.reduce((sum, card) => {
+  const cardDue = activeCards(data).reduce((sum, card) => {
     return sum + invoice(data, card, cycleForDueMonth(card, month)).remaining;
   }, 0);
   const cashOut = visible

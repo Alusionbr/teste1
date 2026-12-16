@@ -31,6 +31,8 @@ import {
   similarEntries,
   monthName,
   invoiceMismatches,
+  activeCards,
+  negativeBalance,
   type Data,
   type Entry,
   type Debt,
@@ -385,11 +387,18 @@ function periodControls(period: "weekly" | "monthly", compact = false, target: "
   const action = target === "analysis" ? "analysis-range-period" : `${target}-period`;
   return `<div class="range-controls ${compact ? "compact" : ""}"><div class="period-switch" role="group" aria-label="Período dos gastos">${button(action, "Semana", isWeek ? "active" : "", 'data-period="weekly" aria-pressed="' + isWeek + '"')}${button(action, "Mês", !isWeek ? "active" : "", 'data-period="monthly" aria-pressed="' + !isWeek + '"')}</div><div class="range-navigation">${button(`${target}-period-shift`, "‹", "secondary", 'data-step="-1" aria-label="Período anterior"')}${button(`${target}-period-current`, isWeek ? "Esta semana" : "Este mês", "text-button")}${button(`${target}-period-shift`, "›", "secondary", 'data-step="1" aria-label="Próximo período"')}</div><strong class="range-label">${esc(rangeLabel(period))}</strong></div>`;
 }
+/** Avisa, sem bloquear, quando o saldo conhecido da conta usada fica negativo. */
+function warnNegativeBalance(accountId: string) {
+  const low = api.data ? negativeBalance(api.data, accountId) : null;
+  if (!low) return;
+  const warning = `Atenção: o saldo conhecido de ${low.account.name} ficou ${api.preferences.hide_values ? "negativo" : `em ${formatBrl(low.value)}`}. Confira se saiu mesmo dessa conta ou atualize o saldo.`;
+  pendingNotice = pendingNotice ? `${pendingNotice} ${warning}` : warning;
+}
 function nextMonthEstimate(data: Data, nextMonth: string) {
   const known = monthPicture(data, nextMonth);
   const recurring = data.recurring.filter((item) => item.start_month <= nextMonth &&
     !data.entries.some((entry) => entry.source_ref === `recurring:${item.id}:${nextMonth}`));
-  const cardInvoices = data.cards.map((card) => {
+  const cardInvoices = activeCards(data).map((card) => {
     const cycles = [nextMonth, addMonths(nextMonth, -1)].filter((cycle) =>
       (card.due_day <= card.closing_day ? addMonths(cycle, 1) : cycle) === nextMonth);
     const amount = cycles.reduce((sum, cycle) => sum + invoice(data, card, cycle).remaining, 0);
@@ -500,8 +509,8 @@ function entryList(rows: Entry[]) {
       ? entry.first_invoice_month || invoiceMonth(entry.date, card.closing_day) : null;
     const canManage = (admin() || own(entry)) && api.allowed("entries");
     const entryActions = `${share("entries", entry)}${invoiceMonthLabel && card ? button("entry-invoice", `Ver ${invoiceTitle(card, invoiceMonthLabel).replace("Fatura", "fatura")}`, "text-button", `data-id="${entry.id}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
-    const state = entry.status === "pending_review" ? "Em revisão" : entry.status === "pending" ? "A pagar" : entry.payment === "card" ? "No cartão" : "Confirmado";
-    return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
+    const state = entry.status === "pending_review" ? "Em revisão" : entry.payment === "card" && entry.kind === "expense" ? "No cartão" : entry.status === "pending" ? "A pagar" : "Confirmado";
+    return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && entry.payment !== "card" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
   }).join("")}</div>`;
 }
 function flowChart(points: FlowPoint[], title: string) {
@@ -1160,9 +1169,20 @@ function entryForm(preset: Partial<Entry> = {}) {
     }</select>`,
   ))}${conditional("debt-installment", field("debt_installment_number", "Parcela deste empréstimo (opcional)", `<select name="debt_installment_number" data-selected="${e.debt_installment_number || ""}"><option value="">Sem parcela vinculada</option></select>`))}<p class="fine wide">${admin() ? "Seus gastos pessoais ficam visíveis para você. Os gastos da casa são compartilhados com a família." : "Gastos da casa são compartilhados automaticamente. Gastos pessoais ficam só para você até escolher compartilhar."}</p>${formEnd("Salvar lançamento")}</form>`;
 }
+/** Gasto rápido lembra como foi pago da última vez, para não escolher tudo de novo. */
+const QUICK_LAST_KEY = "fin-gasto-rapido-ultimo";
+function quickLast(): { payment: string; card_id: string } {
+  try {
+    const saved = JSON.parse(localStorage.getItem(QUICK_LAST_KEY) || "{}");
+    return { payment: saved.payment === "card" ? "card" : "cash", card_id: typeof saved.card_id === "string" ? saved.card_id : "" };
+  } catch { return { payment: "cash", card_id: "" }; }
+}
 function quickExpenseForm() {
   const cards = api.data!.cards.filter((card) => own(card) && !card.archived_at);
-  return `<form id="quick-expense-form" class="form-grid quick-expense-form">${field("description", "O que você comprou?", input("description", "text", "", 'maxlength="160" placeholder="Ex.: vacina do filho" required'), true)}${field("amount", "Valor total (R$)", moneyInput("amount", ""))}${field("date", "Data da compra", input("date", "date", today(), "required"))}${field("category", "Categoria", `<select name="category" required>${opt("", "Escolha uma categoria")}${categoryOptions("")}</select>`)}${field("subcategory", "Subcategoria (opcional)", input("subcategory", "text", "", 'list="quick-subcategories" maxlength="80" placeholder="Ex.: Vacinas"') + `<datalist id="quick-subcategories"></datalist><div class="subcategory-chips" data-quick-subcategory-chips></div>`)}${field("area", "Tipo de gasto", `<select name="area">${opt("household", "Da casa · compartilhado", "household")}${opt("personal", "Pessoal · só para mim")}</select>`)}${field("payment", "Como pagou?", `<select name="payment">${opt("cash", "Pix, débito ou dinheiro", "cash")}${opt("card", "Cartão")}</select>`)}${cards.length ? field("card_id", "Qual cartão?", `<select name="card_id">${cardOptions()}</select>`) : ""}<p class="fine wide">Compras no cartão entram na fatura conforme o fechamento cadastrado.</p><div class="button-row wide"><button type="submit" class="primary">Salvar gasto</button>${button("add-entry", "Mais opções", "secondary")}</div></form>`;
+  const last = quickLast();
+  const lastCard = cards.some((card) => card.id === last.card_id) ? last.card_id : "";
+  const lastPayment = last.payment === "card" && lastCard ? "card" : "cash";
+  return `<form id="quick-expense-form" class="form-grid quick-expense-form">${field("description", "O que você comprou?", input("description", "text", "", 'maxlength="160" placeholder="Ex.: vacina do filho" required'), true)}${field("amount", "Valor total (R$)", moneyInput("amount", ""))}${field("date", "Data da compra", input("date", "date", today(), "required"))}${field("category", "Categoria", `<select name="category" required>${opt("", "Escolha uma categoria")}${categoryOptions("")}</select>`)}${field("subcategory", "Subcategoria (opcional)", input("subcategory", "text", "", 'list="quick-subcategories" maxlength="80" placeholder="Ex.: Vacinas"') + `<datalist id="quick-subcategories"></datalist><div class="subcategory-chips" data-quick-subcategory-chips></div>`)}${field("area", "Tipo de gasto", `<select name="area">${opt("household", "Da casa · compartilhado", "household")}${opt("personal", "Pessoal · só para mim")}</select>`)}${field("payment", "Como pagou?", `<select name="payment">${opt("cash", "Pix, débito ou dinheiro", lastPayment)}${opt("card", "Cartão", lastPayment)}</select>`)}${cards.length ? field("card_id", "Qual cartão?", `<select name="card_id">${cardOptions(lastCard)}</select>`) : ""}<p class="fine wide">Compras no cartão entram na fatura conforme o fechamento cadastrado.</p><div class="button-row wide"><button type="submit" class="primary">Salvar gasto</button>${button("add-entry", "Mais opções", "secondary")}</div></form>`;
 }
 function modalContent() {
   const d = api.data!;
@@ -1927,10 +1947,10 @@ root.addEventListener("click", (event) => {
       )
     )
       return;
-    void run(
-      () => api.save("entries", { ...e, status: "paid" }),
-      "Registro confirmado.",
-    );
+    void run(async () => {
+      await api.save("entries", { ...e, status: "paid" });
+      if (e.payment === "cash" && e.kind !== "income" && e.account_id) warnNegativeBalance(e.account_id);
+    }, "Registro confirmado.");
     return;
   }
   if (a === "toggle-member") {
@@ -2669,6 +2689,7 @@ root.addEventListener("submit", (event) => {
         debt_installment_number: null, installments: 1, first_invoice_month: null,
         invoice_month: null, source_ref: null,
       });
+      try { localStorage.setItem(QUICK_LAST_KEY, JSON.stringify({ payment, card_id: cardId })); } catch { /* segue */ }
       month = val(f, "date").slice(0, 7);
     } else if (f.getAttribute("id") === "category-preset-form") {
       const category = val(f, "category").trim();
@@ -2757,6 +2778,7 @@ root.addEventListener("submit", (event) => {
         if (cycle) pendingNotice = `Pagamento registrado na ${invoiceTitle(usedCard, cycle).replace("Fatura", "fatura")} do ${usedCard.name}.`;
         if (page === "cards" && cycle) month = cycleDueMonth(usedCard, cycle);
       }
+      if (payment === "cash" && kind !== "income") warnNegativeBalance(val(f, "account_id"));
     } else if (f.getAttribute("id") === "recurring-form")
       await api.save("recurring", {
         name: val(f, "name"),
