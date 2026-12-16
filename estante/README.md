@@ -5,6 +5,19 @@
 Em **Aparência**, escolha **Palco Premium** (escuro e imersivo), **Biblioteca Clean** (claro e organizado) ou **Híbrido inteligente** (biblioteca clara e palco escuro). Os temas anteriores continuam disponíveis em **Ver temas clássicos**. O Híbrido inteligente é o tema inicial. Uma migração única atualiza temas antigos para esse padrão; após isso, a escolha do usuário sempre prevalece. A preferência é salva no aparelho, sem alterar músicas ou repertórios. No celular, **Mais** revela as ações adicionais do cabeçalho e **Ajustes** revela os controles secundários da pedaleira.
 
 
+## Ferramentas de palco (versão 4.4.0)
+
+| Recurso | Como funciona |
+|---|---|
+| **Tom pelo nome** | O app descobre o tom pelas cifras e mostra o nome ("G", "A +2") no lugar do número de semitons. Abaixo do título fica a linha da música: tom, BPM, compasso, capotraste e duração. |
+| **Desenho do acorde** | Com a música parada, tocar numa cifra abre o desenho dela no braço do violão. Com a rolagem, a sincronia ou o karaokê andando, o toque continua só pausando. Entende a notação brasileira: `7M`, `m7(b5)`, `7(9)`, `D4`, `º`, `5+` e baixo invertido (`D/F#`). |
+| **Acordes da música** | O botão **Acordes** (no celular, em **Mais**) mostra um desenho para cada acorde diferente da música, já no tom e no capo escolhidos. Abas para **Violão**, **Ukulele** e **Teclado**. Com capotraste, o violão mostra as formas que a mão faz e o teclado mostra o som real. |
+| **Metrônomo** | Botão **Metrônomo** na pedaleira (tecla **M**) toca o clique com o tempo forte marcado e luz piscando. No ♩ ao lado: andamento, **Bater o tempo** (toque no ritmo para medir o BPM), compasso (2/4, 3/4, 4/4, 5/4, 6/8, 7/8, 12/8), volume e **Guardar nesta música**, que salva BPM e compasso no arranjo. |
+| **Contagem antes de rolar** | No ♩, escolha 1 ou 2 compassos de contagem. Ao tocar **Rolar**, o metrônomo conta e a letra começa a andar no fim da contagem. Tocar **Rolar** de novo durante a contagem cancela. |
+| **Pedaleira ensinada** | Em **Pedaleira** (menu lateral), toque **Ensinar** numa ação e aperte o pedal ou a tecla que quer usar. Ações: rolar/pausar, próxima e anterior, meia tela para cima e para baixo, mais rápido, mais devagar, sincronia, metrônomo, modo palco e voltar ao topo. Fica guardado só neste aparelho. |
+| **Agenda do show** | Ao criar ou editar um repertório: data, horário, local e anotações (passagem de som, contato). Abaixo da barra de repertório aparece "dom 20/12 · 21:00 · Bar do Zé · faltam 4 dias", e a impressão leva esses dados no cabeçalho. As anotações não vão no link compartilhado. |
+| **Lembrete de backup** | Se houver músicas novas e o último backup tiver mais de 14 dias, o app lembra com um botão **Exportar agora**. No máximo uma vez a cada 3 dias. |
+
 Organizador de ensaios e repertórios feito para tocar: biblioteca de arranjos reutilizáveis, sessões de ensaio, repertórios salvos no aparelho, busca em várias fontes, rolagem automática, sincronia, transposição e anotações.
 
 Faz parte do [conjunto de ferramentas](../README.md) deste repositório.
@@ -37,7 +50,7 @@ Faz parte do [conjunto de ferramentas](../README.md) deste repositório.
 
 ### Atalhos de teclado
 
-Funcionam também com pedaleiras Bluetooth que enviam essas teclas.
+Funcionam também com pedaleiras Bluetooth que enviam essas teclas. Para usar outras teclas, ensine em **Pedaleira**.
 
 | Tecla | Ação |
 |---|---|
@@ -48,6 +61,7 @@ Funcionam também com pedaleiras Bluetooth que enviam essas teclas.
 | P | modo palco |
 | F | tela cheia |
 | Esc | para tudo |
+| M | liga / desliga o metrônomo |
 
 Dentro do **karaokê** as mesmas teclas mudam de sentido — ver a seção abaixo.
 

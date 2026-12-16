@@ -26,3 +26,37 @@ jobs:
           node --check estante/sw.js
       - name: Unit and contract tests
         run: node --test estante/tests/*.test.js
+  browser:
+    # Abre o app num Chrome de verdade e salva capturas de tela das telas novas.
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Instalar Playwright (só para o teste)
+        run: npm i --no-save --prefix /tmp/pw playwright@1
+      - name: Servidor local
+        run: |
+          cd estante
+          nohup python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/server.log 2>&1 &
+          sleep 2
+      - name: Teste de navegador (geral)
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          ESTANTE_BROWSER: /usr/bin/google-chrome
+        run: node estante/tests/browser-smoke.js
+      - name: Teste de navegador (ferramentas de palco)
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          ESTANTE_BROWSER: /usr/bin/google-chrome
+          ESTANTE_SHOTS: ${{ runner.temp }}/capturas
+        run: node estante/tests/stage-tools-browser.js
+      - name: Guardar capturas de tela
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: estante-capturas
+          path: ${{ runner.temp }}/capturas
+          if-no-files-found: ignore
