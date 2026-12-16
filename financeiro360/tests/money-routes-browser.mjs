@@ -11,6 +11,8 @@ for(const width of [390,1440]){
   await p.goto(url);
   await p.getByRole("button",{name:"Explorar demonstração"}).click();
   const map=p.locator("[data-money-routes]");
+  assert.equal(await map.evaluate(el => Boolean(el.compareDocumentPosition(document.querySelector(".account-cash-overview")) & Node.DOCUMENT_POSITION_FOLLOWING)),true);
+  if(width>=1000) assert.ok((await p.locator(".account-cash-card").first().boundingBox()).height<205);
   await map.getByRole("button",{name:"Abrir mapa",exact:true}).click();
   await map.getByRole("heading",{name:"Mapa de rotas",exact:true}).waitFor();
   await map.getByRole("button",{name:/Moradia/}).click();
@@ -25,6 +27,17 @@ for(const width of [390,1440]){
   assert.match(await map.innerText(),/Nenhuma saída visível/);
   assert.doesNotMatch(await map.innerText(),/Aluguel da casa|Conta pessoal/);
   assert.equal(await map.getByRole("button",{name:"Por conta",exact:true}).isDisabled(),true);
+  await p.getByRole("button",{name:"Gasto rápido",exact:true}).click();
+  const cardPurchase=p.locator("#quick-expense-form");
+  await cardPurchase.locator('[name="description"]').fill("Mercado no cartão");
+  await cardPurchase.locator('[name="amount"]').fill("50,00");
+  await cardPurchase.locator('[name="category"]').selectOption("Mercado");
+  await cardPurchase.locator('[name="payment"]').selectOption("card");
+  await cardPurchase.locator('[name="card_id"]').selectOption({label:"Cartão da esposa"});
+  await cardPurchase.locator('button[type="submit"]').click();
+  await cardPurchase.waitFor({state:"hidden"});
+  assert.match(await map.innerText(),/Cartões de crédito/);
+  assert.match(await map.innerText(),/50,00/);
   await nav(p,"accounts");
   await p.getByRole("button",{name:"Nova conta",exact:true}).click();
   const f=p.locator("#account-form");
@@ -40,7 +53,7 @@ for(const width of [390,1440]){
   await exp.locator('[name="account_id"]').selectOption({label:"Conta exclusiva da esposa"});
   await exp.locator('button[type="submit"]').click();
   await exp.waitFor({state:"hidden"});
-  assert.match(await map.innerText(),/123,45/);
+  assert.match(await map.innerText(),/173,45/);
   await map.getByRole("button",{name:"Por conta",exact:true}).click();
   assert.equal(await map.getByRole("combobox").locator("option").count(),1);
   await map.getByRole("button",{name:"Ver lançamentos",exact:true}).click();

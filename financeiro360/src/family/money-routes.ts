@@ -1,12 +1,13 @@
 import { accountCashDelta, canViewAccountStatement } from "./account-statement.ts";
-import { brl, entryVisibleTo, type Account, type Data, type Entry, type Member } from "./model.ts";
+import { brl, entryVisibleTo, type Data, type Entry, type Member } from "./model.ts";
 
 export type RouteViewer = { id: string; role: Member["role"] };
 export type RouteScope = { mode: "home" } | { mode: "account"; accountId: string };
 export type RouteRange = { start: string; end: string };
-type RouteRow = { entry: Entry; account: Account; cents: number; key: string; label: string };
+type RouteOrigin = { id: string; name: string };
+type RouteRow = { entry: Entry; origin: RouteOrigin; cents: number; key: string; label: string };
 type RouteGroup = { key: string; label: string; cents: number; rows: RouteRow[] };
-type RouteSource = { account: Account; cents: number; groups: Map<string, number> };
+type RouteSource = { origin: RouteOrigin; cents: number; groups: Map<string, number> };
 
 export function routeAccounts(data: Data, viewer: RouteViewer) {
   return data.accounts.filter((account) => account.home_id === data.home.id &&
@@ -18,18 +19,38 @@ export function moneyRoutes(data: Data, viewer: RouteViewer, range: RouteRange, 
   const labels: Partial<Record<Entry["kind"], string>> = {
     card_payment: "Pagamento de fatura", transfer: "Transferências", debt_payment: "Pagamento de dívida",
   };
+  const origins = new Map<string, RouteOrigin>(accounts);
+  const cards = new Set(data.cards.filter((card) => card.home_id === data.home.id &&
+    Boolean(viewer.id) && (card.owner_id === viewer.id || card.shared || viewer.role === "admin")).map((card) => card.id));
+  const cardOrigin = { id: "origin:credit", name: "Cartões de crédito" };
   const rows: RouteRow[] = [];
   for (const entry of data.entries) {
-    const account = entry.account_id ? accounts.get(entry.account_id) : undefined;
-    if (!account || entry.home_id !== data.home.id || entry.date < range.start || entry.date > range.end ||
+    if (entry.home_id !== data.home.id || entry.date < range.start || entry.date > range.end ||
         !entryVisibleTo(entry, viewer.id, viewer.role, data.members)) continue;
-    if (scope.mode === "home" && (entry.kind !== "expense" || entry.area !== "household" || !entry.shared)) continue;
-    if (scope.mode === "account" && account.id !== scope.accountId) continue;
-    const cents = -accountCashDelta(entry, account.id);
+    const account = entry.account_id ? accounts.get(entry.account_id) : undefined;
+    let origin: RouteOrigin;
+    let cents: number;
+    if (scope.mode === "home") {
+      if (entry.kind !== "expense" || entry.area !== "household" || !entry.shared || entry.status !== "paid") continue;
+      if (entry.payment === "card") {
+        if (!entry.card_id || !cards.has(entry.card_id)) continue;
+        origin = cardOrigin;
+        cents = entry.amount_cents;
+      } else {
+        if (!account) continue;
+        origin = account;
+        cents = -accountCashDelta(entry, account.id);
+      }
+    } else {
+      if (!account || account.id !== scope.accountId) continue;
+      origin = account;
+      cents = -accountCashDelta(entry, account.id);
+    }
     if (!Number.isSafeInteger(cents) || cents <= 0) continue;
+    origins.set(origin.id, origin);
     const label = labels[entry.kind] || entry.category.trim() || "Sem categoria";
     const key = labels[entry.kind] ? entry.kind : `expense:${label}`;
-    rows.push({ entry, account, cents, key, label });
+    rows.push({ entry, origin, cents, key, label });
   }
 
   const groups = new Map<string, RouteGroup>();
@@ -46,13 +67,13 @@ export function moneyRoutes(data: Data, viewer: RouteViewer, range: RouteRange, 
     visibleGroups.push({ key: "rest", label: "Outras categorias", cents: rest.reduce((n, g) => n + g.cents, 0), rows: rest.flatMap((g) => g.rows) });
   }
   const sources: RouteSource[] = [];
-  for (const account of accounts.values()) {
+  for (const origin of origins.values()) {
     const totals = new Map<string, number>();
     for (const group of visibleGroups) {
-      const cents = group.rows.reduce((sum, r) => sum + (r.account.id === account.id ? r.cents : 0), 0);
+      const cents = group.rows.reduce((sum, r) => sum + (r.origin.id === origin.id ? r.cents : 0), 0);
       if (cents) totals.set(group.key, cents);
     }
-    if (totals.size) sources.push({ account, cents: [...totals.values()].reduce((a,b) => a+b, 0), groups: totals });
+    if (totals.size) sources.push({ origin, cents: [...totals.values()].reduce((a,b) => a+b, 0), groups: totals });
   }
   return { total: rows.reduce((n,row) => n + row.cents, 0), groups: visibleGroups, sources };
 }
@@ -93,7 +114,7 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
   select.value = state.accountId;
   account.disabled = !available.length;
   const household = moneyRoutes(data, viewer, range, { mode: "home" });
-  summary.textContent = household.total ? `${brl(household.total)} em gastos compartilhados no período.` : "Veja as saídas vinculadas às suas contas no período.";
+  summary.textContent = household.total ? `${brl(household.total)} em gastos da casa no período.` : "Veja os gastos da casa e as saídas das suas contas.";
   let diagram = household;
   let frame = 0;
   function highlight() {
@@ -139,9 +160,9 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
       label.animate([{ opacity: .45, transform: "translateY(3px)" }, { opacity: 1, transform: "none" }], { duration: 150, easing: "ease-out" });
     if (state.details) {
       const rows = [...group.rows].sort((a,b)=>b.entry.date.localeCompare(a.entry.date));
-      details.replaceChildren(...rows.map(({ entry, account, cents }) => {
+      details.replaceChildren(...rows.map(({ entry, origin, cents }) => {
         const row=node("li"), meta=node("span");
-        meta.append(node("b",entry.kind === "transfer" ? "Transferência" : entry.description || entry.category),node("small",`${entry.date.split("-").reverse().join("/")} · ${account.name}`));
+        meta.append(node("b",entry.kind === "transfer" ? "Transferência" : entry.description || entry.category),node("small",`${entry.date.split("-").reverse().join("/")} · ${origin.name}`));
         row.append(meta,node("strong",brl(cents))); return row;
       }));
     }
@@ -157,12 +178,12 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
     select.hidden=state.mode!=="account";
     if (!diagram.groups.some((g)=>g.key===state.group)) state.group=diagram.groups[0]?.key ?? "";
     scopeText.textContent=diagram.groups.length
-      ? state.mode==="home" ? `${brl(diagram.total)} em despesas compartilhadas das contas visíveis. Faturas e transferências não são novas despesas.`
+      ? state.mode==="home" ? `${brl(diagram.total)} em compras da casa, à vista ou no cartão. Pagar a fatura não conta a compra de novo.`
         : `${brl(diagram.total)} em saídas visíveis. Faturas, transferências e principal de dívidas têm rótulos próprios.`
       : "Nenhuma saída visível para este período.";
     chart.hidden = !diagram.groups.length;
     chart.dataset.single = String(diagram.groups.length === 1 && diagram.sources.length === 1);
-    from.replaceChildren(...diagram.sources.map((s)=>{const e=node("div");e.append(node("span",s.account.name),node("strong",brl(s.cents)));return e}));
+    from.replaceChildren(...diagram.sources.map((s)=>{const e=node("div");e.append(node("span",s.origin.name),node("strong",brl(s.cents)));return e}));
     to.replaceChildren(...diagram.groups.map((g)=>{
       const b=node("button");b.type="button";b.dataset.group=g.key;b.append(node("span",g.label),node("strong",brl(g.cents)));
       b.onclick=()=>{state.group=g.key;highlight();updateDetails(true);};
