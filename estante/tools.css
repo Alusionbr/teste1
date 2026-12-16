@@ -88,3 +88,7 @@ body.countingIn #scrollBtn{box-shadow:0 0 0 2px var(--accent);animation:countPul
   .pedalRow{grid-template-columns:minmax(0,1fr) auto 32px}
   .pedalRow kbd{grid-column:1;justify-self:start}
 }
+
+/* Menu "Mais" aberto no celular: o cabeçalho (z-index 1) ficava abaixo da
+   barra "Selecionar trecho" (z-index 4), que cobria os botões do menu. */
+.songHeader:has(.headerActions.expanded){z-index:12}
