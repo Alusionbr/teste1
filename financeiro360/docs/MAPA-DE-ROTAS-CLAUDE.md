@@ -2,9 +2,9 @@
 
 ## Pedido do Beto
 
-No início, logo abaixo de **Saldos e dívidas**, colocar o cartão **“Pra onde foi o dinheiro?”**. Um clique abre o mapa ali mesmo, sem lotar a abertura. A prévia aprovada tem aparência de aplicativo real: visual sóbrio, sem brilho, sem cores demais e com animação curta ao desenhar as linhas. Só o caminho selecionado se destaca. Sem loop, respeitando redução de movimento. Deixar usável no celular e no computador.
+No início, logo depois do filtro de período, acima de **Saldos e dívidas**, colocar o cartão **“Pra onde foi o dinheiro?”**. Um clique abre o mapa ali mesmo, sem lotar a abertura. A prévia aprovada tem aparência de aplicativo real: visual sóbrio, sem brilho, sem cores demais e com animação curta ao desenhar as linhas. Só o caminho selecionado se destaca. Sem loop, respeitando redução de movimento. Deixar usável no celular e no computador.
 
-- **Casa:** mostrar despesas compartilhadas, confirmadas e ligadas às contas que o perfil tem permissão de consultar. É um mapa das saídas de caixa da casa, não o total de compromissos, e não inclui compras no cartão, faturas, principal de dívidas ou transferências como novas despesas.
+- **Casa:** mostrar despesas compartilhadas confirmadas: à vista com conta autorizada, ou compras em cartões autorizados. Compra no cartão entra uma única vez pelo valor registrado, sem exigir conta de débito. Fatura, principal de dívida e transferência não entram como novas despesas.
 - **Por conta:** mostrar as saídas confirmadas da conta selecionada, agrupadas por destino. Pagamento da fatura, transferência e principal têm rótulos próprios. A compra no cartão não baixa a conta; o pagamento, se vinculado, baixa uma vez na lógica original. Os totais de Casa e Por conta não precisam ser iguais.
 - **Angélica:** nos dois filtros, só entram contas com acesso ao extrato e lançamentos já permitidos. Conta privada do Beto não aparece em seleção, caminhos, total, tooltip ou detalhes. Ver apenas um saldo compartilhado não concede acesso ao extrato. Não alargar acesso privado do membro para o admin.
 - Usar a mesma semana/mês do painel, totais em centavos, indicação de recorte vazio e detalhes com data, origem e valor. Lançamento sem conta não ganha uma origem por suposição.

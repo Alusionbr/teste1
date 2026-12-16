@@ -36,7 +36,7 @@ test("Casa soma só despesas compartilhadas ligadas a uma conta autorizada, mesm
   assert.deepEqual(routeAccounts(data,member).map(a=>a.id),["member-bank"]);
   const wife=moneyRoutes(data,member,month,{mode:"home"});
   assert.equal(wife.total,1000);
-  assert.deepEqual(wife.sources.map(r=>r.account.id),["member-bank"]);
+  assert.deepEqual(wife.sources.map(r=>r.origin.id),["member-bank"]);
   assert.deepEqual(wife.groups.flatMap(g=>g.rows.map(r=>r.entry.id)),["member-house"]);
   assert.equal(moneyRoutes(data,admin,month,{mode:"home"}).total,6000);
   assert.deepEqual(moneyRoutes(data,member,month,{mode:"account",accountId:"demo-account"}).groups,[]);
@@ -60,4 +60,24 @@ test("Outras categorias não perdem centavos e mantêm cada lançamento nas suas
   assert.equal(map.groups.find(x=>x.key==="rest")?.rows.length,3);
   assert.equal(map.sources[0].cents,36);
   assert.equal(map.groups.reduce((n,g)=>n+g.cents,0),36);
+});
+
+
+test("Casa inclui compra de cartão autorizado sem exigir conta; não inclui cartão privado, parcela duplicada ou pagamento da fatura",()=>{
+  const data=example();
+  const base=data.entries[0], hers=data.cards.find(c=>c.owner_id===MEMBER)!;
+  const privateCard=data.cards.find(c=>c.owner_id===ADMIN)!;
+  data.entries=[
+    {...base,id:"known-card",payment:"card",account_id:null,card_id:hers.id,installments:3,amount_cents:5700},
+    {...base,id:"unknown-card",payment:"card",account_id:null,card_id:"unknown",amount_cents:900},
+    {...base,id:"private-card",payment:"card",account_id:null,card_id:privateCard.id,amount_cents:9900},
+    {...base,id:"invoice-payment",kind:"card_payment",card_id:hers.id,amount_cents:1900},
+  ];
+  const home=moneyRoutes(data,member,month,{mode:"home"});
+  assert.equal(home.total,5700);
+  assert.deepEqual(home.sources.map(x=>x.origin.name),["Cartões de crédito"]);
+  assert.deepEqual(home.groups.flatMap(g=>g.rows.map(r=>r.entry.id)),["known-card"]);
+  const bank=moneyRoutes(data,member,month,{mode:"account",accountId:"member-bank"});
+  assert.equal(bank.total,1900);
+  assert.deepEqual(bank.groups.map(x=>x.key),["card_payment"]);
 });

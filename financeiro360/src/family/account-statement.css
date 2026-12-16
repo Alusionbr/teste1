@@ -46,3 +46,16 @@
   .account-cash-overview .account-cash-cards { grid-template-columns:1fr; }
   .account-cash-overview .account-cash-card { gap:.25rem; }
 }
+
+/* Wide dashboards: keep the dates and actions, without tall cards or stretched rows. */
+@media (min-width: 1000px) {
+  .account-cash-overview { padding: .9rem 1rem; border-radius: 1rem; }
+  .account-cash-overview h3 { font-size: 1.28rem; }
+  .account-cash-overview > .fine { font-size: .82rem; line-height: 1.35; }
+  .account-cash-overview .account-cash-cards { grid-template-columns: repeat(auto-fit, minmax(10.4rem, 1fr)); align-items: start; gap: .52rem; margin: .52rem 0 .1rem; }
+  .account-cash-overview .account-cash-card { display: flex; flex-direction: column; gap: .2rem; padding: .55rem .63rem; border-radius: .65rem; }
+  .account-cash-overview .account-cash-card b { font-size: .88rem; }
+  .account-cash-overview .account-cash-card strong { font-size: 1.22rem; line-height: 1.13; }
+  .account-cash-overview .account-cash-card small { font-size: .73rem; line-height: 1.25; }
+  .account-cash-overview .account-cash-card button { align-self: start; min-height: 32px; padding: .2rem .15rem; font-size: .74rem; }
+}
