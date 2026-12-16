@@ -1,0 +1,34 @@
+.money-routes{margin:0 0 16px;min-width:0}
+.money-routes-head{display:flex;align-items:center;justify-content:space-between;gap:.8rem;background:color-mix(in srgb,var(--f360-paper,#fff) 92%,var(--green,#076a60));border:1px solid var(--line,#d7e8e4);border-radius:13px;padding:13px 15px}
+.money-routes h3{margin:0;font-size:1.1rem;letter-spacing:-.025em}
+.money-routes-head p,.money-routes-panel .fine{margin:4px 0 0;font-size:.82rem}
+.money-routes-head button,.money-routes-controls button,.money-routes-selection button{min-height:40px}
+.money-routes-head button{white-space:nowrap}
+.money-routes-panel{margin-top:9px;min-width:0;animation:money-routes-open .22s ease-out}
+.money-routes-panel header,.money-routes-controls{display:flex;align-items:start;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.money-routes-tabs{display:flex;gap:3px;border:1px solid var(--line,#d8e0e1);border-radius:9px;padding:2px}
+.money-routes-tabs button,.money-routes-controls select{padding:4px 9px;border:1px solid transparent;border-radius:7px;background:transparent;color:inherit}
+.money-routes-tabs button[aria-pressed=true],.money-routes-controls select{border-color:var(--line,#c1dad4);background:var(--f360-paper,#fff)}
+.money-routes-tabs button[aria-pressed=true]{text-decoration:underline;text-underline-offset:.22em;font-weight:730}
+.money-routes-chart{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(94px,1fr) minmax(35px,.9fr) minmax(134px,1fr);gap:0;align-items:center;min-height:155px;margin:12px 0}
+.money-routes-chart svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+.money-routes-chart path{opacity:.24;transition:opacity .17s ease}
+.money-routes-chart path.selected{opacity:.89}
+.money-routes-chart path.trace{stroke-dasharray:1;stroke-dashoffset:1;animation:money-routes-trace .39s ease-out var(--route-delay,0ms) forwards}
+.money-routes-source,.money-routes-dest{display:grid;gap:6px;min-width:0}
+.money-routes-dest{grid-column:3}
+.money-routes-source div,.money-routes-dest button{border:1px solid var(--line,#cfe2de);border-radius:8px;min-width:0;padding:7px 10px;overflow-wrap:anywhere;font-size:.85rem}
+.money-routes-source div{background:color-mix(in srgb,var(--f360-paper,#fff) 90%,var(--green,#076a60))}
+.money-routes-source span,.money-routes-source strong,.money-routes-selection small,.money-routes-details small{display:block}
+.money-routes-dest button{display:flex;justify-content:space-between;align-items:center;gap:5px;min-height:43px;background:var(--f360-paper,#fff);color:inherit;text-align:left}
+.money-routes-dest button[aria-pressed=true]{border-color:#4d9b91;background:color-mix(in srgb,var(--f360-paper,#fff) 90%,var(--green,#076a60))}
+.money-routes-dest strong{white-space:nowrap}
+.money-routes-selection{display:flex;align-items:center;justify-content:space-between;gap:6px;border-top:1px solid var(--line,#d8e0e1);padding-top:8px}
+.money-routes-details{list-style:none;margin:8px 0 0;padding:0;max-height:20rem;overflow:auto}
+.money-routes-details li{display:flex;justify-content:space-between;gap:9px;padding:6px 2px;border-top:1px solid var(--line,#d8e0e1)}
+.money-routes-details li strong{white-space:nowrap}
+@keyframes money-routes-open{from{opacity:.35;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@keyframes money-routes-trace{to{stroke-dashoffset:0}}
+.money-routes [hidden]{display:none!important}
+@media(max-width:600px){.money-routes-head{padding:10px;align-items:start}.money-routes-head button{padding-inline:8px;min-height:38px;font-size:.8rem}.money-routes-chart{grid-template-columns:minmax(71px,1fr) minmax(23px,.46fr) minmax(97px,1.28fr)}.money-routes-dest button{display:block;padding:5px;font-size:.76rem}.money-routes-dest button span,.money-routes-dest button strong{display:block}.money-routes-source div{padding:5px;font-size:.75rem}.money-routes-selection button{font-size:.75rem;padding-inline:6px}}
+@media(prefers-reduced-motion:reduce){.money-routes-panel,.money-routes-chart path.trace{animation:none;stroke-dashoffset:0}.money-routes-chart path{transition:none}}

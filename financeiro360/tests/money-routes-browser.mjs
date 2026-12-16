@@ -1,0 +1,53 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+const browser=await chromium.launch({...(process.env.FIN_CHROMIUM ? {executablePath:process.env.FIN_CHROMIUM} : {}),args:["--no-sandbox","--disable-dev-shm-usage"]});
+const url=process.env.FIN_TEST_URL||"http://127.0.0.1:5174";
+const nav=(p,name)=>p.locator(`[data-action="nav"][data-page="${name}"]:visible`).first().click();
+try{
+for(const width of [390,1440]){
+  const p=await browser.newPage({viewport:{width,height:900},reducedMotion:"reduce",colorScheme:width===390?"light":"dark"});
+  p.setDefaultTimeout(5500); const errors=[];
+  p.on("pageerror",e=>errors.push(e.message));
+  await p.goto(url);
+  await p.getByRole("button",{name:"Explorar demonstração"}).click();
+  const map=p.locator("[data-money-routes]");
+  await map.getByRole("button",{name:"Abrir mapa",exact:true}).click();
+  await map.getByRole("heading",{name:"Mapa de rotas",exact:true}).waitFor();
+  await map.getByRole("button",{name:/Moradia/}).click();
+  await map.getByRole("button",{name:"Ver lançamentos",exact:true}).click();
+  assert.match(await map.locator("#money-routes-details").innerText(),/Aluguel da casa/);
+  assert.equal(await map.locator("svg path").count()>0,true);
+  assert.equal(await p.evaluate(()=>document.getAnimations().filter(a=>a.effect?.target?.closest?.(".money-routes")).length),0);
+  await map.getByRole("button",{name:"Por conta",exact:true}).click();
+  assert.match(await map.getByRole("combobox",{name:"Conta do mapa"}).innerText(),/Conta pessoal/);
+  await p.getByRole("button",{name:"Ver como esposa",exact:true}).click();
+  await map.getByRole("button",{name:"Abrir mapa",exact:true}).click();
+  assert.match(await map.innerText(),/Nenhuma saída visível/);
+  assert.doesNotMatch(await map.innerText(),/Aluguel da casa|Conta pessoal/);
+  assert.equal(await map.getByRole("button",{name:"Por conta",exact:true}).isDisabled(),true);
+  await nav(p,"accounts");
+  await p.getByRole("button",{name:"Nova conta",exact:true}).click();
+  const f=p.locator("#account-form");
+  await f.locator('[name="name"]').fill("Conta exclusiva da esposa");
+  await f.locator('button[type="submit"]').click();
+  await p.getByRole("heading",{name:"Conta exclusiva da esposa",exact:true}).waitFor();
+  await nav(p,"overview");
+  await p.getByRole("button",{name:"Gasto rápido",exact:true}).click();
+  const exp=p.locator("#quick-expense-form");
+  await exp.locator('[name="description"]').fill("Mercado de teste");
+  await exp.locator('[name="amount"]').fill("123,45");
+  await exp.locator('[name="category"]').selectOption("Mercado");
+  await exp.locator('[name="account_id"]').selectOption({label:"Conta exclusiva da esposa"});
+  await exp.locator('button[type="submit"]').click();
+  await exp.waitFor({state:"hidden"});
+  assert.match(await map.innerText(),/123,45/);
+  await map.getByRole("button",{name:"Por conta",exact:true}).click();
+  assert.equal(await map.getByRole("combobox").locator("option").count(),1);
+  await map.getByRole("button",{name:"Ver lançamentos",exact:true}).click();
+  assert.match(await map.locator("#money-routes-details").innerText(),/Mercado de teste/);
+  assert.doesNotMatch(await map.innerText(),/Aluguel da casa|Conta pessoal/);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  assert.deepEqual(errors,[]);
+  await p.close();console.log(`OK: ${width}px, mapa, filtros, detalhe, perfis e movimento reduzido.`);
+}
+}finally{await browser.close();}

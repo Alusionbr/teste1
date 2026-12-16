@@ -4,6 +4,8 @@ import "./assistant.css";
 import "./cards.css";
 import "./feedback.css";
 import "./account-statement.css";
+import "./money-routes.css";
+import { mountMoneyRoutes, newRouteState, type MoneyRouteState } from "./money-routes.ts";
 import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
 import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
 import { feedbackKinds, feedbackStatus, flushFeedbackQueue, listFeedback, sendFeedback, updateFeedback, type Feedback, type FeedbackKind, type FeedbackStatus } from "./feedback.ts";
@@ -482,6 +484,7 @@ function summary() {
   ${periodControls(overviewPeriod)}
   ${adminFinancialNotes()}
   ${accountsAtLogin(data)}
+  <div class="money-routes" data-money-routes></div>
   <section class="overview-hero"><div><span class="eyebrow">${overviewPeriod === "weekly" ? "GASTOS DESTA SEMANA" : "GASTOS LANÇADOS NO MÊS"}</span><strong>${brl(periodTotals.spending)}</strong><p>Compras pelo valor total, inclusive no cartão. Pagamentos são mostrados separadamente.</p><span class="overview-trend">${trend === null ? "Sem dados para comparar com o período anterior" : `${trend > 0 ? "↑" : trend < 0 ? "↓" : "="} ${Math.abs(trend)}% ${trendLabel}`}</span></div><div class="overview-hero-art" aria-hidden="true"><span></span><span></span><span></span><span></span></div></section>
   <div class="cash-summary" aria-label="Dinheiro recebido e pago no período"><article class="cash-tile cash-received"><span>${icon("accounts")} Entrou nas contas</span><strong>${brl(periodTotals.received)}</strong><small>Receitas confirmadas</small></article><article class="cash-tile cash-paid"><span>${icon("entries")} Saiu das contas</span><strong>${brl(periodTotals.paid)}</strong><small>Pagamentos confirmados, inclusive faturas</small></article></div>
   <section class="quick-create"><div><span class="eyebrow">REGISTRE EM SEGUNDOS</span><h3>O que aconteceu agora?</h3></div><div class="quick-create-actions">${api.allowed("entries") ? (api.preferences.quick_actions.includes("expense") ? button("quick-expense", `${icon("plus")} Gasto rápido`, "primary") : "") + button("add-entry", "Mais detalhes", "secondary") + button("add-income", `${icon("accounts")} Receita`, "secondary") + button("add-payable", `${icon("calendar")} Conta a pagar`, "secondary") + button("transfer", `${icon("arrow")} Transferência`, "secondary") : ""}</div></section>${quickPanel()}
@@ -1337,7 +1340,12 @@ function modalContent() {
       return "";
   }
 }
+let routeState: MoneyRouteState | undefined;
+let unmountRoutes: (() => void) | undefined;
 function render() {
+  unmountRoutes?.();
+  unmountRoutes = undefined;
+  if (!api.data) routeState = undefined;
   const pref = api.data ? api.preferences : defaultPreferences();
   const surface = document.documentElement;
   surface.dataset.theme = pref.theme;
@@ -1413,6 +1421,12 @@ function render() {
     .join(
       "",
     )}</nav></div></div>${api.data ? feedbackFab() : ""}${modal ? `<dialog open class="modal ${modal === "fix-entry" || modal === "review" || modal === "feedback" ? "modal-wide" : modal === "batch" ? "modal-wide modal-batch" : ""}" aria-labelledby="modal-title"><div class="modal-heading"><h2 id="modal-title">${esc(titles[modal])}</h2><button type="button" class="close" data-action="close" aria-label="Fechar">×</button></div>${notice ? `<div class="notice" role="alert">${esc(notice)}</div>` : ""}${modalContent()}</dialog><div class="scrim"></div>` : ""}`;
+  const routes = root.querySelector<HTMLElement>("[data-money-routes]");
+  if (routes && api.userId) {
+    if (routeState?.owner !== api.userId) routeState = newRouteState(api.userId);
+    unmountRoutes = mountMoneyRoutes(routes, api.data, { id: api.userId, role: api.me.role },
+      selectedRange(overviewPeriod), routeState, pref.hide_values);
+  }
   const dashboard = root.querySelector<HTMLElement>(".dashboard-grid");
   if (dashboard) {
     const tiles = new Map(
