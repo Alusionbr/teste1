@@ -12,6 +12,7 @@ estante/              aplicativo de letras e cifras para palco (PWA)
 controle360/          aplicativo de estoque, custos, vendas e consignado
 parque/               mapa do Beto Carrero World com GPS, rotas e grupo (PWA)
 karaoke/              karaokê da família: playlists, playback, letra sincronizada e controle pelo celular (PWA)
+apps-de-trabalho/     estúdio de conteúdo, painel da Shopee Vídeo e calculadora de preço
 tools/make-icons.js   gera os ícones PNG do Estante com a zlib do Node
 tools/make-park-data.js  converte o recorte do OpenStreetMap em parque/park-data.js
 tools/make-karaoke-icons.js  gera os PNG do Karaokê a partir de karaoke/icon.svg (Playwright)
@@ -863,3 +864,14 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 - Não criar tabela do karaokê em `public` nem abrir SELECT direto.
 - Não guardar a chave do YouTube fora do aparelho (nem no link, nem no backup).
 - Não encher a biblioteca com músicas de exemplo.
+
+---
+
+# Apps de trabalho (`apps-de-trabalho/`)
+
+Três apps de uso diário: **Estúdio de conteúdo** (fila de posts das páginas com etapas, metas e verificador de roteiro), **Shopee Vídeo** (o que gravar, comissão, intervalo entre vídeos, resultados e metas) e **Calculadora de preço** (sobra por venda no Mercado Livre, na Shopee e na venda direta).
+
+- O código fica em `apps-de-trabalho/src/`. Os HTML da raiz da pasta são gerados por `python3 build.py`; não edite os gerados à mão.
+- Testes: `cd apps-de-trabalho && npm install && npm test` (jsdom). Rode antes de qualquer commit na pasta.
+- Dados no armazenamento local do navegador, com backup e restauração em texto. Dados iniciais só pelos botões de carregar.
+- Regras de cálculo e de conteúdo estão no `README.md` da pasta.
