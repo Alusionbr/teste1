@@ -108,7 +108,7 @@
 
     return {
       stockValue: products.reduce((sum, product) => sum + number(product.currentStock) * number(product.avgCost), 0),
-      lowStockCount: products.filter((product) => number(product.minStock) > 0 && number(product.currentStock) <= number(product.minStock)).length,
+      lowStockCount: products.filter((product) => product.type !== 'servico' && number(product.minStock) > 0 && number(product.currentStock) <= number(product.minStock)).length,
       netRevenue: sales.reduce((sum, sale) => sum + number(sale.netRevenue), 0),
       grossProfit: sales.reduce((sum, sale) => sum + number(sale.grossProfit), 0),
       consignmentsOpen: consignments.reduce((sum, item) => sum + consignmentOpenAmount(item), 0),
