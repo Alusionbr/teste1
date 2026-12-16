@@ -161,6 +161,7 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
         : `${brl(diagram.total)} em saídas visíveis. Faturas, transferências e principal de dívidas têm rótulos próprios.`
       : "Nenhuma saída visível para este período.";
     chart.hidden = !diagram.groups.length;
+    chart.dataset.single = String(diagram.groups.length === 1 && diagram.sources.length === 1);
     from.replaceChildren(...diagram.sources.map((s)=>{const e=node("div");e.append(node("span",s.account.name),node("strong",brl(s.cents)));return e}));
     to.replaceChildren(...diagram.groups.map((g)=>{
       const b=node("button");b.type="button";b.dataset.group=g.key;b.append(node("span",g.label),node("strong",brl(g.cents)));

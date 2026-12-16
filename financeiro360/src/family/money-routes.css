@@ -32,3 +32,7 @@
 .money-routes [hidden]{display:none!important}
 @media(max-width:600px){.money-routes-head{padding:10px;align-items:start}.money-routes-head button{padding-inline:8px;min-height:38px;font-size:.8rem}.money-routes-chart{grid-template-columns:minmax(71px,1fr) minmax(23px,.46fr) minmax(97px,1.28fr)}.money-routes-dest button{display:block;padding:5px;font-size:.76rem}.money-routes-dest button span,.money-routes-dest button strong{display:block}.money-routes-source div{padding:5px;font-size:.75rem}.money-routes-selection button{font-size:.75rem;padding-inline:6px}}
 @media(prefers-reduced-motion:reduce){.money-routes-panel,.money-routes-chart path.trace{animation:none;stroke-dashoffset:0}.money-routes-chart path{transition:none}}
+
+.money-routes-chart[data-single="true"]{min-height:66px}
+.money-routes-selection{justify-content:flex-start;flex-wrap:wrap;column-gap:16px}
+@media(max-width:600px){.money-routes-chart[data-single="true"]{min-height:61px}.money-routes-selection{align-items:flex-start;flex-direction:column}}
