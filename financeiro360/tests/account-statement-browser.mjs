@@ -34,6 +34,21 @@ try {
     await form.locator('[name="opening"]').fill("1470,00");
     await form.locator('button[type="submit"]').click();
     await page.getByRole("heading",{name:"Conta PJ de exemplo"}).waitFor();
+    const addDebt=async (name, value) => {
+      await page.getByRole("button",{name:"Novo empréstimo ou dívida",exact:true}).click();
+      const form=page.locator("#debt-form");
+      await form.locator('[name="name"]').fill(name);
+      await form.locator('[name="creditor"]').fill("Banco de exemplo");
+      if(value !== null) await form.locator('[name="balance"]').fill(value);
+      await form.locator('button[type="submit"]').click();
+      await page.getByText(name,{exact:true}).waitFor();
+    };
+    await addDebt("Dívida antiga migrada", "0,00");
+    await addDebt("Dívida sem valor informado", null);
+    await page.locator('[data-action="nav"][data-page="overview"]:visible').first().click();
+    assert.equal(await dashboard.locator("[data-debt-card] strong").innerText(), "Saldo a conferir");
+    assert.match(await dashboard.locator("[data-debt-card]").innerText(), /1 registro sem valor confirmado/);
+    await dashboard.getByRole("button",{name:"Contas e dívidas",exact:true}).click();
     await page.getByRole("button",{name:"Novo empréstimo ou dívida",exact:true}).click();
     const debt=page.locator("#debt-form");
     await debt.locator('[name="name"]').fill("Dívida de exemplo");
@@ -48,6 +63,8 @@ try {
     assert.equal(await memberAccount.locator("[data-account-movement]").innerText(), "Sem movimento visível");
     assert.equal(await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).count(),0);
     await dashboard.getByText("Dívidas registradas",{exact:true}).waitFor();
+    assert.match(await dashboard.locator("[data-debt-card] strong").innerText(), /820,00/);
+    assert.match(await dashboard.locator("[data-debt-card]").innerText(), /Total parcial/);
     if(out) await dashboard.screenshot({style:".mobile-nav,.feedback-fab,[data-action=feedback]{visibility:hidden!important}",path:`${out}/Perfil-Angelica-${width}.png`});
     await page.getByRole("button",{name:"Ver como administrador",exact:true}).click();
     await dashboard.getByRole("button",{name:"Ver extrato: Conta PJ de exemplo"}).waitFor();
