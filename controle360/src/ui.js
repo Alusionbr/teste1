@@ -107,7 +107,8 @@
 
   function stockCell(product) {
     const current = number(product.currentStock);
-    const minimum = number(product.minStock);
+    /* serviço não tem estoque, então não mostra mínimo nem alerta */
+    const minimum = product.type === 'servico' ? 0 : number(product.minStock);
     const warning = minimum > 0 && current <= minimum ? 'warn' : 'ok';
     return `${qty(current, product.unit)} ${minimum > 0 ? badge(`mín. ${qty(minimum, product.unit)}`, warning) : ''}`;
   }

@@ -1,0 +1,33 @@
+name: Controle360 checks
+on:
+  push:
+    paths:
+      - 'controle360/**'
+      - '.github/workflows/controle360-check.yml'
+  pull_request:
+    paths:
+      - 'controle360/**'
+      - '.github/workflows/controle360-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Conferir sintaxe
+        run: for f in controle360/src/*.js controle360/build-mobile.js; do node --check "$f"; done
+      - name: Testes dos cálculos
+        run: node --test controle360/tests/*.test.js
+      - name: Versão para celular em dia com o código
+        run: |
+          node controle360/build-mobile.js /tmp/controle360-mobile.html
+          cmp /tmp/controle360-mobile.html controle360/controle360-mobile.html || {
+            echo "controle360-mobile.html está desatualizado. Rode: node controle360/build-mobile.js"; exit 1; }
+      - name: Fluxos completos no navegador simulado
+        run: |
+          npm install --no-save --no-package-lock jsdom@26
+          node controle360/tests/fluxos.js
