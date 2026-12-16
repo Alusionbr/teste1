@@ -503,7 +503,7 @@ function entryList(rows: Entry[]) {
     const invoiceMonthLabel = entry.kind === "expense" && entry.payment === "card" && card
       ? entry.first_invoice_month || invoiceMonth(entry.date, card.closing_day) : null;
     const canManage = (admin() || own(entry)) && api.allowed("entries");
-    const entryActions = `${share("entries", entry)}${invoiceMonthLabel && card ? button("entry-invoice", `Ver ${invoiceTitle(card, invoiceMonthLabel).replace("Fatura", "fatura")}`, "text-button", `data-id="${entry.id}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
+    const entryActions = `${share("entries", entry)}${invoiceMonthLabel && card ? button("entry-invoice", `Ver ${invoiceTitle(card, invoiceMonthLabel).replace("Fatura", "fatura")}`, "text-button", `data-id="${entry.id}"`) : ""}${canManage && expenseNeedsBankLink(entry) ? button("link-expense-account", "Vincular conta", "text-button", `data-id="${esc(entry.id)}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
     const state = entry.status === "pending_review" ? "Em revisão" : entry.status === "pending" ? "A pagar" : entry.payment === "card" ? "No cartão" : "Confirmado";
     return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
   }).join("")}</div>`;
@@ -1186,9 +1186,44 @@ function entryForm(preset: Partial<Entry> = {}) {
     }</select>`,
   ))}${conditional("debt-installment", field("debt_installment_number", "Parcela deste empréstimo (opcional)", `<select name="debt_installment_number" data-selected="${e.debt_installment_number || ""}"><option value="">Sem parcela vinculada</option></select>`))}<p class="fine wide">${admin() ? "Seus gastos pessoais ficam visíveis para você. Os gastos da casa são compartilhados com a família." : "Gastos da casa são compartilhados automaticamente. Gastos pessoais ficam só para você até escolher compartilhar."}</p>${formEnd("Salvar lançamento")}</form>`;
 }
+const QUICK_CASH = "gasto-rapido:dinheiro";
+const expenseNeedsBankLink = (e: Entry) =>
+  e.kind === "expense" && e.status === "paid" && e.payment === "cash" &&
+  !e.account_id && e.source_ref !== QUICK_CASH;
+
+function quickBankAccounts(ownerId: string | undefined | null) {
+  return api.data!.accounts.filter((account) => account.owner_id === ownerId && own(account));
+}
+function quickBankOptions(ownerId: string | undefined | null) {
+  return opt("", "Selecione uma conta") + quickBankAccounts(ownerId)
+    .map((a) => opt(a.id, a.name)).join("");
+}
+function linkExpenseAccountForm(entry: Entry | undefined) {
+  if (!entry || !own(entry) || !api.allowed("entries") || !expenseNeedsBankLink(entry))
+    return '<p class="fine">Este lançamento não precisa ser vinculado.</p>';
+  if (!quickBankAccounts(entry.owner_id).length)
+    return '<p class="fine">O titular deste gasto ainda não tem conta disponível. Cadastre a conta em Contas e dívidas antes de vincular.</p>';
+  return `<form id="link-expense-account-form" class="form-grid"><p class="wide"><strong>${esc(entry.description)}</strong> · ${brl(entry.amount_cents)} · ${esc(brDate(entry.date))}</p>${field("account_id", "De qual conta saiu?", `<select name="account_id" required>${quickBankOptions(entry.owner_id)}</select>`, true)}<p class="wide fine">Vincula o lançamento original, sem duplicar. Se a data do gasto já estiver coberta pelo saldo-base, não desconta novamente.</p>${formEnd("Vincular conta")}</form>`;
+}
+function syncQuickExpense() {
+  const form = root.querySelector<HTMLFormElement>("#quick-expense-form");
+  if (!form) return;
+  const method = val(form, "payment");
+  for (const [fieldName, show] of [["account_id", method === "pix" || method === "debit"], ["card_id", method === "card"]] as const) {
+    const field = form.querySelector<HTMLElement>(`[data-quick-field="${fieldName}"]`)!;
+    const select = field.querySelector<HTMLSelectElement>("select")!;
+    field.hidden = !show;
+    select.disabled = !show;
+    select.required = show;
+  }
+  const hint = form.querySelector<HTMLElement>("[data-quick-hint]")!;
+  hint.textContent = method === "card" ? "A compra entra na fatura, sem baixar o saldo agora."
+    : method === "cash" ? "Registra o gasto, sem descontar de uma conta bancária."
+    : quickBankAccounts(api.userId).length ? "O valor sai da conta escolhida, se ainda não estiver incluído no saldo-base."
+    : "Você ainda não tem conta disponível. Cadastre uma em Contas e dívidas.";
+}
 function quickExpenseForm() {
-  const cards = api.data!.cards.filter((card) => own(card) && !card.archived_at);
-  return `<form id="quick-expense-form" class="form-grid quick-expense-form">${field("description", "O que você comprou?", input("description", "text", "", 'maxlength="160" placeholder="Ex.: vacina do filho" required'), true)}${field("amount", "Valor total (R$)", moneyInput("amount", ""))}${field("date", "Data da compra", input("date", "date", today(), "required"))}${field("category", "Categoria", `<select name="category" required>${opt("", "Escolha uma categoria")}${categoryOptions("")}</select>`)}${field("subcategory", "Subcategoria (opcional)", input("subcategory", "text", "", 'list="quick-subcategories" maxlength="80" placeholder="Ex.: Vacinas"') + `<datalist id="quick-subcategories"></datalist><div class="subcategory-chips" data-quick-subcategory-chips></div>`)}${field("area", "Tipo de gasto", `<select name="area">${opt("household", "Da casa · compartilhado", "household")}${opt("personal", "Pessoal · só para mim")}</select>`)}${field("payment", "Como pagou?", `<select name="payment">${opt("cash", "Pix, débito ou dinheiro", "cash")}${opt("card", "Cartão")}</select>`)}${cards.length ? field("card_id", "Qual cartão?", `<select name="card_id">${cardOptions()}</select>`) : ""}<p class="fine wide">Compras no cartão entram na fatura conforme o fechamento cadastrado.</p><div class="button-row wide"><button type="submit" class="primary">Salvar gasto</button>${button("add-entry", "Mais opções", "secondary")}</div></form>`;
+  return `<form id="quick-expense-form" class="form-grid quick-expense-form">${field("description", "O que você comprou?", input("description", "text", "", 'maxlength="160" placeholder="Ex.: vacina do filho" required'), true)}${field("amount", "Valor total (R$)", moneyInput("amount", ""))}${field("date", "Data da compra", input("date", "date", today(), "required"))}${field("category", "Categoria", `<select name="category" required>${opt("", "Escolha uma categoria")}${categoryOptions("")}</select>`)}${field("subcategory", "Subcategoria (opcional)", input("subcategory", "text", "", 'list="quick-subcategories" maxlength="80" placeholder="Ex.: Vacinas"') + `<datalist id="quick-subcategories"></datalist><div class="subcategory-chips" data-quick-subcategory-chips></div>`)}${field("area", "Tipo de gasto", `<select name="area">${opt("household", "Da casa · compartilhado", "household")}${opt("personal", "Pessoal · só para mim")}</select>`)}${field("payment", "Como pagou?", `<select name="payment">${opt("pix", "Pix", "pix") + opt("debit", "Débito") + opt("cash", "Dinheiro vivo") + opt("card", "Cartão de crédito")}</select>`)}<div data-quick-field="account_id">${field("account_id", "De qual conta saiu?", `<select name="account_id" required>${quickBankOptions(api.userId)}</select>`)}</div><div data-quick-field="card_id" hidden>${field("card_id", "Qual cartão?", `<select name="card_id" disabled>${cardOptions()}</select>`)}</div><p class="fine wide" data-quick-hint aria-live="polite"></p><div class="button-row wide"><button type="submit" class="primary">Salvar gasto</button>${button("add-entry", "Mais opções", "secondary")}</div></form>`;
 }
 function modalContent() {
   const d = api.data!;
@@ -1205,6 +1240,8 @@ function modalContent() {
       return reviewModal();
     case "quick-expense":
       return quickExpenseForm();
+    case "link-expense-account":
+      return linkExpenseAccountForm(d.entries.find((e) => e.id === editId));
     case "entry":
       return entryForm(editId ? d.entries.find((e) => e.id === editId) : {});
     case "income":
@@ -1320,6 +1357,7 @@ function render() {
     review: "Conferir compras fora da data",
     entry: "Novo lançamento",
     "quick-expense": "Gasto rápido",
+    "link-expense-account": "Vincular conta ao gasto",
     income: "Registrar receita",
     payable: "Criar conta a pagar",
     transfer: "Transferir entre contas",
@@ -1393,6 +1431,7 @@ function render() {
       .querySelector<HTMLInputElement>('input:not([type="hidden"])')
       ?.focus();
       syncEntryForm();
+      syncQuickExpense();
   }
 }
 async function run(work: () => Promise<unknown>, message = "") {
@@ -1438,6 +1477,7 @@ async function run(work: () => Promise<unknown>, message = "") {
         details.open = openDetails[index] || false;
       });
       syncEntryForm();
+      syncQuickExpense();
     }
   }
 }
@@ -1850,6 +1890,7 @@ root.addEventListener("click", (event) => {
     "add-income": "income",
     "add-payable": "payable",
     "edit-entry": "entry",
+    "link-expense-account": "link-expense-account",
     "add-category-preset": "category-preset",
     "edit-category-preset": "category-preset",
     "add-card": "card",
@@ -2081,6 +2122,7 @@ root.addEventListener("change", (event) => {
     subcategory.disabled = options.length === 0;
   }
   if (changed.closest("#entry-form")) syncEntryForm();
+  if (changed.name === "payment" && changed.closest("#quick-expense-form")) syncQuickExpense();
   if (changed.closest("#batch-form")) syncBatch();
   if (changed.name === "category" && changed.closest("#quick-expense-form")) {
     const form = changed.closest<HTMLFormElement>("#quick-expense-form")!;
@@ -2684,8 +2726,24 @@ root.addEventListener("submit", (event) => {
       modal = "import-preview";
       return;
     }
-    if (f.getAttribute("id") === "quick-expense-form") {
-      const payment: Entry["payment"] = val(f, "payment") === "card" ? "card" : "cash";
+    if (f.getAttribute("id") === "link-expense-account-form") {
+      const entry = api.data!.entries.find((e) => e.id === editId);
+      if (!entry || !own(entry) || !api.allowed("entries") || !expenseNeedsBankLink(entry))
+        throw Error("Este lançamento não está disponível para vincular.");
+      const account = quickBankAccounts(entry.owner_id).find((a) => a.id === val(f, "account_id"));
+      if (!account) throw Error("Escolha uma conta do titular do gasto.");
+      await api.save("entries", { id: entry.id, account_id: account.id });
+      pendingNotice = account.balance_date && entry.date <= account.balance_date
+        ? "Conta vinculada. O gasto já está coberto pela data do saldo-base e não foi descontado de novo."
+        : "Conta vinculada sem duplicar o gasto.";
+    } else if (f.getAttribute("id") === "quick-expense-form") {
+      const method = val(f, "payment");
+      if (!["pix", "debit", "cash", "card"].includes(method))
+        throw Error("Selecione a forma de pagamento.");
+      const payment: Entry["payment"] = method === "card" ? "card" : "cash";
+      const bank = method === "pix" || method === "debit";
+      const account = bank ? quickBankAccounts(api.userId).find((a) => a.id === val(f, "account_id")) : undefined;
+      if (bank && !account) throw Error("Escolha a conta de origem para salvar o Pix ou débito.");
       const cardId = payment === "card" ? val(f, "card_id") : "";
       if (payment === "card" && (!cardId || !api.data!.cards.some((card) => card.id === cardId && own(card) && !card.archived_at)))
         throw Error("Escolha um cartão válido para esta compra.");
@@ -2702,10 +2760,12 @@ root.addEventListener("submit", (event) => {
         description: val(f, "description"), payee: null, amount_cents: cash(f, "amount"),
         date: val(f, "date"), due_date: null, kind: "expense", category: val(f, "category"),
         subcategory: val(f, "subcategory") || null, area: val(f, "area"), shared: val(f, "area") !== "personal", status: "paid",
-        payment, card_id: cardId || null, account_id: null, target_account_id: null, debt_id: null,
+        payment, card_id: cardId || null, account_id: account?.id || null, target_account_id: null, debt_id: null,
         debt_installment_number: null, installments: 1, first_invoice_month: null,
-        invoice_month: null, source_ref: null,
+        invoice_month: null, source_ref: method === "cash" ? QUICK_CASH : null,
       });
+      if (account?.balance_date && val(f, "date") <= account.balance_date)
+        pendingNotice = "Gasto salvo na conta. A data já está coberta pelo saldo-base; o valor não foi descontado de novo.";
       month = val(f, "date").slice(0, 7);
     } else if (f.getAttribute("id") === "category-preset-form") {
       const category = val(f, "category").trim();
