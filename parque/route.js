@@ -136,6 +136,11 @@ const ROUTE = (() => {
     const [c1, r1] = [Math.min(W - 1, janela.c1), Math.min(H - 1, janela.r1)];
     const gs = new Float32Array(N).fill(Infinity);
     const par = new Int32Array(N).fill(-1);
+    // Célula já expandida não volta para a fila. Sem isso, com a heurística
+    // "gulosa" (PESO_H maior que o menor custo do mapa) uma rota sem saída na
+    // janela fazia a busca no mapa inteiro reabrir células milhões de vezes e
+    // travar o celular.
+    const fechado = new Uint8Array(N);
     const gc = g % W, gr = (g / W) | 0;
     const hk = [], hv = [];
     const push = (k, v) => {
@@ -171,6 +176,8 @@ const ROUTE = (() => {
     push(h(s % W, (s / W) | 0), s);
     while (hk.length) {
       const u = pop();
+      if (fechado[u]) continue;
+      fechado[u] = 1;
       if (u === g) {
         const out = [];
         for (let v = g; v !== -1; v = par[v]) out.push(v);
@@ -181,6 +188,7 @@ const ROUTE = (() => {
         const vc = uc + dc, vr = ur + dr;
         if (vc < c0 || vc > c1 || vr < r0 || vr > r1) continue;
         const v = idx(vc, vr);
+        if (fechado[v]) continue;
         const cv = cost[v];
         if (cv === 0) continue;
         if (dc && dr && (cost[idx(uc + dc, ur)] === 0 || cost[idx(uc, ur + dr)] === 0)) continue;   // não corta quina de prédio
