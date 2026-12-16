@@ -1,0 +1,48 @@
+.account-cash-overview { margin-block: 1rem; }
+.account-cash-overview p { margin: .35rem 0; }
+.account-cash-cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%, 13rem),1fr)); gap:.65rem; margin-block:.75rem; }
+.account-cash-card { min-width:0; border:1px solid var(--line,#dce4ed); border-radius:.85rem; padding:.8rem; display:grid; gap:.3rem; }
+.account-cash-card small, .account-statement-row small { display:block; }
+.account-cash-card strong, .account-statement-row strong { overflow-wrap:anywhere; }
+.account-cash-card button { min-height:44px; justify-self:start; padding-inline:.4rem; }
+.account-statement { margin-block:1rem; border-top:1px solid var(--line,#dce4ed); padding-top:.65rem; }
+.account-statement summary { font-weight:700; cursor:pointer; min-height:44px; display:flex; align-items:center; }
+.account-statement-totals { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem; margin:.55rem 0; }
+.account-statement-totals div { border:1px solid var(--line,#dce4ed); border-radius:.65rem; padding:.6rem; min-width:0; }
+.account-statement-totals span { display:block; }
+.account-statement-rows { list-style:none; padding:0; margin:.65rem 0 0; }
+.account-statement-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.5rem; padding:.65rem 0; border-top:1px solid var(--line,#dce4ed); }
+.account-statement-row div { min-width:0; overflow-wrap:anywhere; }
+.account-statement-row .movement-value { text-align:right; }
+.account-statement-row .movement-balance { font-size:.75em; }
+@media(max-width:400px){.account-statement-row .movement-value{max-width:8.5rem}.account-cash-overview .panel-title{flex-wrap:wrap}}
+
+/* Uma leitura de relance: saldo primeiro, fluxo e ação em seguida. */
+.account-cash-overview {
+  --cash-shell:#101f3b; --cash-card:#1c3053; --cash-edge:#405477;
+  --cash-text:#f4f7ff; --cash-muted:#c2d1e8; --cash-accent:#98e6df;
+  color:var(--cash-text); background:linear-gradient(135deg,#132749,var(--cash-shell) 64%);
+  border:1px solid #273b60; border-radius:1.35rem; padding:clamp(1rem,3vw,1.6rem);
+}
+.account-cash-overview .panel-title { align-items:flex-start; gap:.65rem; }
+.account-cash-overview h3 { color:var(--cash-text); font-size:clamp(1.15rem,2vw,1.65rem); letter-spacing:-.035em; }
+.account-cash-overview .eyebrow { color:var(--cash-accent); }
+.account-cash-overview .fine,.account-cash-overview .account-cash-card small { color:var(--cash-muted); }
+.account-cash-overview .account-cash-card { background:var(--cash-card); border-color:var(--cash-edge); border-radius:1rem; padding:.85rem; }
+.account-cash-overview .account-cash-card b { color:var(--cash-text); line-height:1.25; }
+.account-cash-overview .account-cash-card strong { color:var(--cash-text); letter-spacing:-.04em; font-size:clamp(1.4rem,4vw,1.85rem); font-variant-numeric:tabular-nums; }
+.account-cash-overview .account-cash-card small:first-child { color:var(--cash-accent); font-weight:700; font-size:.7rem; }
+.account-cash-overview .account-cash-card:last-child[data-debt-card] { border-color:#8b7665; background:#2d3048; }
+.account-cash-overview .account-cash-card:last-child[data-debt-card] small:first-child { color:#ffd1a5; }
+.account-cash-overview .text-button { color:var(--cash-accent); }
+.account-cash-overview .secondary { color:var(--cash-text); border-color:var(--cash-edge); background:#172744; min-height:44px; }
+.account-cash-overview button:focus-visible,.account-statement summary:focus-visible { outline:2px solid #2ba99e; outline-offset:3px; }
+.account-statement-row .movement-value { font-variant-numeric:tabular-nums; }
+.account-statement-row[data-flow="in"] .movement-value strong { color:var(--positive,#146755); }
+.account-statement-row[data-flow="out"] .movement-value strong { color:var(--negative,#a22d40); }
+.account-statement-totals strong { font-variant-numeric:tabular-nums; }
+@media(max-width:540px){
+  .account-cash-overview .panel-title>.secondary { font-size:.77rem; padding:.4rem .65rem; }
+  .account-cash-overview .account-cash-cards { grid-template-columns:1fr; }
+  .account-cash-overview .account-cash-card { gap:.25rem; }
+}
