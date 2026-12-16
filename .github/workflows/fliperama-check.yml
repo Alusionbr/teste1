@@ -1,0 +1,33 @@
+name: Fliperama checks
+on:
+  push:
+    paths:
+      - 'fliperama/**'
+      - 'neo-blocks/**'
+      - '.github/workflows/fliperama-check.yml'
+  pull_request:
+    paths:
+      - 'fliperama/**'
+      - 'neo-blocks/**'
+      - '.github/workflows/fliperama-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Conferir a sintaxe dos scripts
+        run: |
+          for f in fliperama/*.js fliperama/*/*.js; do node --check "$f"; done
+      - name: Testes das regras dos jogos
+        run: node --test fliperama/testes/*.test.js
+      - name: Abrir as telas e jogar um pouco de cada jogo
+        run: |
+          npm install --prefix "$RUNNER_TEMP/fliperama-teste" jsdom@26
+          NODE_PATH="$RUNNER_TEMP/fliperama-teste/node_modules" node fliperama/testes/telas.js
+      - name: Lista do modo sem internet
+        run: node fliperama/testes/offline.js
