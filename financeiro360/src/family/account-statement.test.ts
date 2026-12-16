@@ -45,3 +45,20 @@ test("dívida não mistura compras de cartão nem pagamentos sem vínculo", () =
   const e = { ...d.entries[0], amount_cents:2000, debt_id:"debt", kind:"debt_payment" as const };
   assert.equal(debtRemaining(debt, [e, {...e,debt_id:null}, {...e,kind:"card_payment"}, {...e,status:"pending"}]), 8000);
 });
+
+
+test("último movimento visível independe do filtro do painel e não conta pendências", () => {
+  const data = demoData();
+  const base = { ...data.entries[0], account_id: data.accounts[0].id, date: "2026-12-06" };
+  data.entries = [
+    { ...base, id: "last" },
+    { ...base, id: "pending", date: "2026-12-10", status: "pending" },
+    { ...base, id: "not-linked", date: "2026-12-12", account_id: null },
+    { ...base, id: "private-elsewhere", date: "2026-12-15", account_id: "other-account" },
+  ];
+  const result = accountStatement(data, data.accounts[0], { id: ADMIN, admin: true }, "2026-11-01", "2026-11-30")!;
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.lastVisibleMovementDate, "2026-12-06");
+  data.entries = [];
+  assert.equal(accountStatement(data, data.accounts[0], { id: ADMIN, admin: true }, "2026-12-01", "2026-12-31")!.lastVisibleMovementDate, null);
+});
