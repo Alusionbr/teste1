@@ -763,6 +763,31 @@ Scripts carregados em ordem no `index.html`, sem módulos. Arquivo novo entra no
 
 ---
 
+# Fliperama Neon (`fliperama/`)
+
+## Finalidade
+
+Cinco jogos de arcade originais (Neo Blocks, Encaixe 8×8, Chuva de Cristais, Serpente Neon e Ricochete) com entrada própria, recordes locais, instalação no celular e modo sem internet. O README de `fliperama/` explica a estrutura, a biblioteca comum e como acrescentar uma máquina.
+
+## Regras
+
+1. **Jogos originais**: nomes, artes e textos próprios. Não usar nome, personagem ou visual de jogo comercial existente, nem marcas registradas nos textos.
+2. **Sem anúncios, compras, login ou rede**: tudo roda no navegador; recordes em `localStorage` (`fliperama:recorde:<jogo>:<modo>`; o Neo Blocks usa `neo_blocks_best_<modo>`).
+3. **Regras separadas da tela**: cada jogo novo tem `nucleo.js` (regras puras, funciona no Node) e `jogo.js` (desenho e controles). Teste as regras em `fliperama/testes/<jogo>.test.js`.
+4. **`sw.js`**: todo arquivo novo entra em `ARQUIVOS` e qualquer mudança nos arquivos listados pede aumentar `VERSAO`. `node fliperama/testes/offline.js` confere a lista.
+5. **Endereço antigo**: `neo-blocks/` na raiz só redireciona para `fliperama/neo-blocks/`; não apagar, há links e atalhos salvos apontando para ele.
+
+## Testes
+
+```bash
+node --test fliperama/testes/*.test.js
+node fliperama/testes/offline.js
+npm install --prefix /tmp/fliperama-teste jsdom@26
+NODE_PATH=/tmp/fliperama-teste/node_modules node fliperama/testes/telas.js
+```
+
+---
+
 # Karaokê em Casa (`karaoke/`)
 
 ## Finalidade
