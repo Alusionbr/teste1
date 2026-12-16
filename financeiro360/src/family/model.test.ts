@@ -13,6 +13,8 @@ import { invoiceMismatches, purchaseCycle, cycleDueDate, invoiceTitle, invoiceDa
   financialOverview,
   monthPicture,
   validateEntry,
+  normalizeCardStatus,
+  negativeBalance,
 } from "./model.ts";
 test("pantry forecast estimates consumption without mutating counted stock", () => {
   const p = demoData().pantry[0];
@@ -298,4 +300,66 @@ test("conferência: acha compra retroativa gravada na fatura errada (Farmácia d
   assert.deepEqual(found.map((item) => [item.entry.id, item.current, item.byDate]), [["farmacia", "2026-11", "2026-09"]]);
   // pela data, a Farmácia vence em 01/10/2026 ("mês 10")
   assert.equal(cycleDueDate(card, found[0].byDate), "2026-10-01");
+});
+
+test("conferência: contas vencidas seguem a mesma regra do Ajudante", () => {
+  const d = demoData();
+  const base = d.entries[0];
+  d.entries = [
+    // conta a pagar sem vencimento: usa a própria data
+    { ...base, id: "sem-vencimento", kind: "expense", payment: "cash", card_id: null,
+      date: "2026-12-01", due_date: null, amount_cents: 1000, status: "pending" },
+    // conta a pagar com vencimento passado
+    { ...base, id: "vencida", kind: "expense", payment: "cash", card_id: null,
+      date: "2026-11-20", due_date: "2026-12-05", amount_cents: 2000, status: "pending" },
+    // conta que ainda vai vencer
+    { ...base, id: "futura", kind: "expense", payment: "cash", card_id: null,
+      date: "2026-12-01", due_date: "2026-12-20", amount_cents: 3000, status: "pending" },
+    // compra no cartão marcada "a pagar" por engano: já está na fatura, não é conta vencida
+    { ...base, id: "cartao", kind: "expense", payment: "card", card_id: d.cards[0].id,
+      date: "2026-11-01", due_date: "2026-11-10", amount_cents: 4000, status: "pending" },
+    // receita prevista não é conta a pagar
+    { ...base, id: "receita", kind: "income", payment: "cash", card_id: null,
+      date: "2026-11-01", due_date: "2026-11-05", amount_cents: 5000, status: "pending" },
+  ];
+  assert.deepEqual(metrics(d, "2026-12", "2026-12-10").overdue.map((e) => e.id).sort(), ["sem-vencimento", "vencida"]);
+});
+
+test("conferência: cartão arquivado ou unido não soma em \"A pagar\"", () => {
+  const d = demoData();
+  const [card] = d.cards;
+  const base = d.entries[0];
+  const archived = { ...card, id: "arquivado", archived_at: "2026-12-01T00:00:00Z", merged_into_id: card.id };
+  d.cards = [card, archived];
+  d.entries = [
+    { ...base, id: "ativo", kind: "expense", payment: "card", card_id: card.id,
+      date: "2026-12-11", due_date: null, amount_cents: 1000, installments: 1, status: "paid", first_invoice_month: null },
+    { ...base, id: "velho", kind: "expense", payment: "card", card_id: archived.id,
+      date: "2026-12-11", due_date: null, amount_cents: 9000, installments: 1, status: "paid", first_invoice_month: null },
+  ];
+  const cycle = purchaseCycle(card, "2026-12-11");
+  const due = cycleDueDate(card, cycle).slice(0, 7);
+  assert.equal(monthPicture(d, due).cardDue, 1000);
+});
+
+test("conferência: compra no cartão nunca fica \"a pagar\" sozinha", () => {
+  assert.equal(normalizeCardStatus({ kind: "expense", payment: "card", status: "pending" }).status, "paid");
+  assert.equal(normalizeCardStatus({ kind: "expense", payment: "card", status: "pending_review" }).status, "pending_review");
+  assert.equal(normalizeCardStatus({ kind: "expense", payment: "cash", status: "pending" }).status, "pending");
+});
+
+test("conferência: avisa quando o saldo conhecido da conta fica negativo", () => {
+  const d = demoData();
+  const account = { ...d.accounts[0], opening_cents: 10000, balance_date: "2026-12-01" };
+  delete (account as Record<string, unknown>).current_balance_cents;
+  d.accounts = [account];
+  const base = d.entries[0];
+  d.entries = [
+    { ...base, id: "pagamento", kind: "card_payment", payment: "cash", account_id: account.id,
+      card_id: d.cards[0].id, invoice_month: "2026-11", date: "2026-12-04", amount_cents: 6000, status: "paid" },
+  ];
+  assert.equal(negativeBalance(d, account.id), null);
+  d.entries.push({ ...d.entries[0], id: "outro", date: "2026-12-07", amount_cents: 7000 });
+  assert.deepEqual(negativeBalance(d, account.id), { account, value: -3000 });
+  assert.equal(negativeBalance(d, null), null);
 });

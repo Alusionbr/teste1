@@ -7,6 +7,7 @@ import {
   type Entry,
   balance,
   validateEntry,
+  normalizeCardStatus,
   entryVisibleTo,
 } from "./model.ts";
 import { demoData, ADMIN, MEMBER } from "./demo.ts";
@@ -330,6 +331,7 @@ export class FamilyAPI {
     if (collection === "entries" && this.me?.role === "member" && payload.area !== "personal")
       payload.shared = true;
     if (collection === "entries") {
+      Object.assign(payload, normalizeCardStatus(payload as unknown as Entry));
       const entry = validateEntry(payload as unknown as Entry);
       if (entry.debt_installment_number != null) {
         const debt = this.data!.debts.find((item) => item.id === entry.debt_id);
