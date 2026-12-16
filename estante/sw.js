@@ -12,7 +12,7 @@
  * core.js e a constante abaixo. É o que faz o navegador buscar a versão nova.
  */
 "use strict";
-const VERSION = "4.3.0";
+const VERSION = "4.4.0";
 const CACHE = `estante-${VERSION}`;
 const SHELL = [
   "./",
@@ -47,6 +47,12 @@ const SHELL = [
   "./offline.js",
   "./bug-report.js",
   "./themes-v2.js",
+  "./tools.css",
+  "./chords.js",
+  "./chords-ui.js",
+  "./metronome.js",
+  "./pedals.js",
+  "./show-info.js",
   "./assets/ui-icons.svg",
   "./manifest.webmanifest",
   "./icon.svg",

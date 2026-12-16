@@ -36,7 +36,7 @@ function currentIsSaved(){return !!state.current&&state.setlist.some(x=>sameSong
 
 function refreshChords(){
   const n=chordShift();
-  $("paper").querySelectorAll(".chord").forEach(el=>{el.textContent=transposeLine(state.lines[+el.dataset.i].text,n)});
+  $("paper").querySelectorAll(".chord").forEach(el=>{const text=transposeLine(state.lines[+el.dataset.i].text,n);if(typeof fillChordLine==="function")fillChordLine(el,text);else el.textContent=text});
 }
 
 function changeKey(delta){

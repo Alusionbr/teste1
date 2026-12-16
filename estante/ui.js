@@ -88,12 +88,13 @@ function askSetlistName(action,title,valor){
   setlistAction=action;
   $("setlistDialogTitle").textContent=title;
   $("setlistName").value=valor||"";
+  if(typeof fillShowFields==="function")fillShowFields(action==="rename"?activeSetlist():null);
   $("setlistDialog").showModal();
   $("setlistName").focus();
 }
 $("setlistSelect").onchange=e=>{switchSetlist(e.target.value);renderList();updateSaveButton()};
 $("setlistNew").onclick=()=>askSetlistName("new","Novo repertório","");
-$("setlistRename").onclick=()=>{const s=activeSetlist();if(s)askSetlistName("rename","Renomear repertório",s.name)};
+$("setlistRename").onclick=()=>{const s=activeSetlist();if(s)askSetlistName("rename","Editar repertório",s.name)};
 $("setlistCopy").onclick=()=>{duplicateSetlist(state.activeSetlistId);renderList();updateSaveButton();notify("Repertório duplicado.",true)};
 $("setlistArchive").onclick=()=>{const s=activeSetlist();if(!s)return;if(!archiveSetlist(s.id)){renderList();return}renderList();updateSaveButton();notify(s.archived?"Repertório arquivado.":"Repertório desarquivado.",true)};
 $("setlistDelete").onclick=()=>{
@@ -108,6 +109,7 @@ $("setlistForm").addEventListener("submit",e=>{
   const nome=$("setlistName").value.trim();
   if(!nome){e.preventDefault();return $("setlistName").focus()}
   if(setlistAction==="rename")renameSetlist(state.activeSetlistId,nome);else createSetlist(nome);
+  if(typeof applyShowFields==="function")applyShowFields(state.activeSetlistId);
   $("setlistDialog").close();renderList();updateSaveButton();e.preventDefault();
 });
 $("libraryAddSelected").onclick=addSelectedLibrary;
@@ -286,7 +288,9 @@ document.addEventListener("keydown",e=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.ta
       case"Escape":if(state.videoPlaying)karaokePlayPause();else exitKaraoke();return;
     }
   }
-  switch(e.key){case" ":e.preventDefault();if(e.shiftKey&&state.lrc.length)toggleSync();else toggleScroll();break;case"ArrowUp":e.preventDefault();changeSpeed(2);break;case"ArrowDown":e.preventDefault();changeSpeed(-2);break;case"ArrowLeft":jumpSong(-1);break;case"ArrowRight":jumpSong(1);break;case"PageDown":e.preventDefault();$("paperViewport").scrollBy({top:$("paperViewport").clientHeight*.5,behavior:"smooth"});break;case"PageUp":e.preventDefault();$("paperViewport").scrollBy({top:-$("paperViewport").clientHeight*.5,behavior:"smooth"});break;case"p":case"P":$("stageBtn").click();break;case"f":case"F":fullscreen();break;case"Escape":if($("sidebar").classList.contains("open"))closeSidebar();else stopAll();break}});
+  // Pedal ensinado em Pedaleira manda antes dos atalhos padrão (pedals.js).
+  if(typeof pedalAction==="function"&&pedalAction(e))return;
+  switch(e.key){case" ":e.preventDefault();if(e.shiftKey&&state.lrc.length)toggleSync();else toggleScroll();break;case"ArrowUp":e.preventDefault();changeSpeed(2);break;case"ArrowDown":e.preventDefault();changeSpeed(-2);break;case"ArrowLeft":jumpSong(-1);break;case"ArrowRight":jumpSong(1);break;case"PageDown":e.preventDefault();$("paperViewport").scrollBy({top:$("paperViewport").clientHeight*.5,behavior:"smooth"});break;case"PageUp":e.preventDefault();$("paperViewport").scrollBy({top:-$("paperViewport").clientHeight*.5,behavior:"smooth"});break;case"p":case"P":$("stageBtn").click();break;case"f":case"F":fullscreen();break;case"m":case"M":if(typeof toggleMetronome==="function")toggleMetronome();break;case"Escape":if($("sidebar").classList.contains("open"))closeSidebar();else stopAll();break}});
 // Encostar na letra pausa — vale para a rolagem e também para a sincronia, que
 // antes seguia correndo enquanto o toque reposicionava a música sem avisar.
 $("paperViewport").addEventListener("pointerdown",()=>{

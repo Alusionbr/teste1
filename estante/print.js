@@ -15,8 +15,11 @@ function printRow(song){
   head.innerHTML=song.kind==="note"?`<strong>${esc(song.title)}</strong><span>marcação do repertório</span>`:`<strong>${esc(song.title)}</strong><span>${esc(song.artist||"sem artista")}</span>`;
 
   const marks=[];
-  if(song.key)marks.push(`tom ${song.key>0?"+":""}${song.key}`);
+  const tom=song.kind!=="note"&&typeof songKeyName==="function"?songKeyName(song):"";
+  if(tom)marks.push(`tom ${tom}${song.key?` (${song.key>0?"+":""}${song.key})`:""}`);
+  else if(song.key)marks.push(`tom ${song.key>0?"+":""}${song.key}`);
   if(song.capo)marks.push(`capo ${song.capo}`);
+  if(song.bpm)marks.push(`${song.bpm} BPM${song.meter?" "+song.meter:""}`);
   if(song.duration)marks.push(fmt(song.duration));
   if(marks.length){const m=document.createElement("span");m.className="printMarks";m.textContent=marks.join(" · ");head.appendChild(m)}
   row.appendChild(head);
@@ -45,7 +48,7 @@ function buildPrintArea(withLyrics){
 
   const header=document.createElement("header");
   const musicas=songs.filter(x=>x.kind!=="note").length;
-  header.innerHTML=`<h1>${esc(set?set.name:"Repertório")}</h1><p>${musicas} música${musicas===1?"":"s"} · ${esc(durationLabel(songs))}</p>`;
+  header.innerHTML=`<h1>${esc(set?set.name:"Repertório")}</h1><p>${musicas} música${musicas===1?"":"s"} · ${esc(durationLabel(songs))}</p>${set&&typeof EstanteShow!=="undefined"&&EstanteShow.showLabel(set)?`<p>${esc(EstanteShow.showLabel(set))}</p>`:""}${set&&set.showNotes?`<p>${esc(set.showNotes)}</p>`:""}`;
   area.appendChild(header);
 
   const list=document.createElement("ol");
