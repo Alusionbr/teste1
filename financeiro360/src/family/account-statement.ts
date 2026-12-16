@@ -33,6 +33,7 @@ export function accountStatement(data: Data, account: Account, viewer: AccountVi
   }).filter(({ entry }) => start <= entry.date && entry.date <= end).reverse();
   return {
     rows,
+    lastVisibleMovementDate: movements.at(-1)?.entry.date ?? null,
     incoming: rows.reduce((n, line) => n + Math.max(0, line.delta), 0),
     outgoing: rows.reduce((n, line) => n + Math.max(0, -line.delta), 0),
     current: balance(data, account),

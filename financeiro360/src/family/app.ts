@@ -963,7 +963,7 @@ function accountsAtLogin(data: Data) {
   const cards = data.accounts.map((account) => {
     const view = accountStatement(data, account, viewer, range.start, range.end);
     if (!view) return "";
-    return `<article class="account-cash-card"><small>${account.owner_id === viewer.id ? "Minha conta" : esc(names(account.owner_id))}</small><b>${esc(account.name)}</b><strong>${view.current === null ? "Saldo não informado" : brl(view.current)}</strong><small>Entrou ${brl(view.incoming)} · Saiu ${brl(view.outgoing)}</small>${button("account-statement", "Ver extrato", "text-button", `data-id="${esc(account.id)}" aria-label="Ver extrato: ${esc(account.name)}"`)}</article>`;
+    return `<article class="account-cash-card"><small>${account.owner_id === viewer.id ? "Minha conta" : esc(names(account.owner_id))}</small><b>${esc(account.name)}</b><strong>${view.current === null ? "Saldo não informado" : brl(view.current)}</strong><small data-account-base>${account.balance_date && account.opening_cents !== null ? `Saldo-base: <time datetime="${esc(account.balance_date)}">${esc(brDate(account.balance_date))}</time>` : "Sem saldo-base confirmado"}</small><small data-account-movement>${view.lastVisibleMovementDate ? `Último movimento visível: <time datetime="${esc(view.lastVisibleMovementDate)}">${esc(brDate(view.lastVisibleMovementDate))}</time>` : "Sem movimento visível"}</small><small>Entrou ${brl(view.incoming)} · Saiu ${brl(view.outgoing)}</small>${button("account-statement", "Ver extrato", "text-button", `data-id="${esc(account.id)}" aria-label="Ver extrato: ${esc(account.name)}"`)}</article>`;
   }).join("");
   const debts = data.debts.filter(own);
   const debt = debts.map((d) => debtRemaining(d, data.entries)).filter((n): n is number => n !== null);

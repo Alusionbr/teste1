@@ -14,6 +14,9 @@ try {
     await page.getByRole("button",{name:"Explorar demonstração"}).click();
     const dashboard=page.getByRole("region",{name:"Saldos e dívidas"});
     await dashboard.getByRole("heading",{name:"Saldos e dívidas"}).waitFor();
+    const adminAccount = dashboard.locator(".account-cash-card").filter({has:page.getByText("Conta pessoal",{exact:true})});
+    assert.match(await adminAccount.locator("[data-account-base]").innerText(), /Saldo-base: \d{2}\/\d{2}\/\d{4}/);
+    assert.match(await adminAccount.locator("[data-account-movement]").innerText(), /Último movimento visível: \d{2}\/\d{2}\/\d{4}/);
     await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).click();
     const stmt=page.locator(".account-statement[open]");
     await stmt.getByText("Renda do mês",{exact:true}).waitFor();
@@ -40,6 +43,9 @@ try {
     await page.getByText("Dívida de exemplo",{exact:true}).waitFor();
     await page.locator('[data-action="nav"][data-page="overview"]:visible').first().click();
     await dashboard.getByRole("button",{name:"Ver extrato: Conta PJ de exemplo"}).waitFor();
+    const memberAccount = dashboard.locator(".account-cash-card").filter({has:page.getByText("Conta PJ de exemplo",{exact:true})});
+    assert.match(await memberAccount.locator("[data-account-base]").innerText(), /Saldo-base:/);
+    assert.equal(await memberAccount.locator("[data-account-movement]").innerText(), "Sem movimento visível");
     assert.equal(await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).count(),0);
     await dashboard.getByText("Dívidas registradas",{exact:true}).waitFor();
     if(out) await dashboard.screenshot({style:".mobile-nav,.feedback-fab,[data-action=feedback]{visibility:hidden!important}",path:`${out}/Perfil-Angelica-${width}.png`});
