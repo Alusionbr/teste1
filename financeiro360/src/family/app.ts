@@ -3,6 +3,8 @@ import "./design-family-blue.css";
 import "./assistant.css";
 import "./cards.css";
 import "./feedback.css";
+import "./account-statement.css";
+import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
 import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
 import { feedbackKinds, feedbackStatus, flushFeedbackQueue, listFeedback, sendFeedback, updateFeedback, type Feedback, type FeedbackKind, type FeedbackStatus } from "./feedback.ts";
 import { FamilyAPI } from "./api.ts";
@@ -92,6 +94,7 @@ let invoiceImportCardId = "";
 let invoiceImportMonth = month;
 // Mensagem de sucesso calculada durante o salvamento (ex.: em qual fatura a compra entrou).
 let pendingNotice = "";
+let selectedStatement = "";
 // Simulação do Ajudante ("entrou dinheiro"): só na tela, nada é gravado.
 let simAmount = "",
   simAccount = "";
@@ -460,7 +463,7 @@ function summary() {
     : financialTotals(data.entries, previousMonth);
   const previousSpending = previousTotals.spending;
   const trend = previousSpending ? Math.round((periodTotals.spending - previousSpending) / previousSpending * 100) : null;
-  const accountBalances = data.accounts.map((account) => balance(data, account)).filter((value): value is number => value !== null);
+  const accountBalances = data.accounts.filter((account) => canViewAccountStatement(account, statementViewer())).map((account) => balance(data, account)).filter((value): value is number => value !== null);
   const knownBalance = accountBalances.reduce((sum, value) => sum + value, 0);
   const pendingReviews = data.entries.filter((entry) => entry.status === "pending_review").length;
   const urgentReminders = data.reminders.filter((item) => item.kind !== "post_it" && item.due_on && !item.completed && daysFromToday(item.due_on) <= 7)
@@ -478,6 +481,7 @@ function summary() {
   return `<section class="overview-heading"><div><span class="eyebrow">VISÃO DA FAMÍLIA</span><h2>Acompanhe seu dinheiro.</h2><p>${overviewPeriod === "weekly" ? `Gastos de ${esc(rangeLabel("weekly"))}` : `Valores de ${esc(monthName)}`}. Só aparecem os registros permitidos para sua conta.</p></div>${button("nav", "Ver análises", "secondary", 'data-page="analysis"')}</section>
   ${periodControls(overviewPeriod)}
   ${adminFinancialNotes()}
+  ${accountsAtLogin(data)}
   <section class="overview-hero"><div><span class="eyebrow">${overviewPeriod === "weekly" ? "GASTOS DESTA SEMANA" : "GASTOS LANÇADOS NO MÊS"}</span><strong>${brl(periodTotals.spending)}</strong><p>Compras pelo valor total, inclusive no cartão. Pagamentos são mostrados separadamente.</p><span class="overview-trend">${trend === null ? "Sem dados para comparar com o período anterior" : `${trend > 0 ? "↑" : trend < 0 ? "↓" : "="} ${Math.abs(trend)}% ${trendLabel}`}</span></div><div class="overview-hero-art" aria-hidden="true"><span></span><span></span><span></span><span></span></div></section>
   <div class="cash-summary" aria-label="Dinheiro recebido e pago no período"><article class="cash-tile cash-received"><span>${icon("accounts")} Entrou nas contas</span><strong>${brl(periodTotals.received)}</strong><small>Receitas confirmadas</small></article><article class="cash-tile cash-paid"><span>${icon("entries")} Saiu das contas</span><strong>${brl(periodTotals.paid)}</strong><small>Pagamentos confirmados, inclusive faturas</small></article></div>
   <section class="quick-create"><div><span class="eyebrow">REGISTRE EM SEGUNDOS</span><h3>O que aconteceu agora?</h3></div><div class="quick-create-actions">${api.allowed("entries") ? (api.preferences.quick_actions.includes("expense") ? button("quick-expense", `${icon("plus")} Gasto rápido`, "primary") : "") + button("add-entry", "Mais detalhes", "secondary") + button("add-income", `${icon("accounts")} Receita`, "secondary") + button("add-payable", `${icon("calendar")} Conta a pagar`, "secondary") + button("transfer", `${icon("arrow")} Transferência`, "secondary") : ""}</div></section>${quickPanel()}
@@ -952,19 +956,41 @@ function loanSchedule(debt: Debt, entries: Entry[]) {
   });
   return `<details><summary>Ver calendário de parcelas</summary>${rows.join("")}${unlinked ? `<p class="fine">${brl(unlinked)} em pagamentos sem parcela vinculada. Edite o lançamento para associar.</p>` : ""}</details>`;
 }
+const statementViewer = () => ({ id: api.userId || "", admin: admin() });
+function accountsAtLogin(data: Data) {
+  const viewer = statementViewer();
+  const range = selectedRange(overviewPeriod);
+  const cards = data.accounts.map((account) => {
+    const view = accountStatement(data, account, viewer, range.start, range.end);
+    if (!view) return "";
+    return `<article class="account-cash-card"><small>${account.owner_id === viewer.id ? "Minha conta" : esc(names(account.owner_id))}</small><b>${esc(account.name)}</b><strong>${view.current === null ? "Saldo não informado" : brl(view.current)}</strong><small>Entrou ${brl(view.incoming)} · Saiu ${brl(view.outgoing)}</small>${button("account-statement", "Ver extrato", "text-button", `data-id="${esc(account.id)}" aria-label="Ver extrato: ${esc(account.name)}"`)}</article>`;
+  }).join("");
+  const debts = data.debts.filter(own);
+  const debt = debts.map((d) => debtRemaining(d, data.entries)).filter((n): n is number => n !== null);
+  return `<section class="panel account-cash-overview" aria-label="Saldos e dívidas"><div class="panel-title"><div><span class="eyebrow">NA ENTRADA</span><h3>Saldos e dívidas</h3></div>${button("nav","Contas e dívidas","secondary",'data-page="accounts"')}</div><p class="fine">Saldos calculados pelo app; não são consulta ao banco. Entradas e saídas do período selecionado.</p><div class="account-cash-cards">${cards || '<p class="fine">Nenhuma conta disponível.</p>'}${debts.length ? `<article class="account-cash-card" data-debt-card><small>Separado do saldo das contas</small><b>Dívidas registradas</b><strong>${debt.length ? brl(debt.reduce((sum, n) => sum + n, 0)) : "Saldo não informado"}</strong><small>${debt.length} de ${debts.length} com saldo informado</small>${button("nav","Ver dívidas","text-button",'data-page="accounts"')}</article>` : ""}</div></section>`;
+}
+function statementFor(account: Data["accounts"][number], data: Data) {
+  const range = selectedRange("monthly");
+  const statement = accountStatement(data, account, statementViewer(), range.start, range.end);
+  if (!statement) return "";
+  const titles: Record<Entry["kind"], string> = { income: "Receita", expense: "Despesa", transfer: "Transferência", card_payment: "Pagamento de fatura", debt_payment: "Pagamento de dívida" };
+  return `<details class="account-statement" id="acc-statement-${esc(account.id)}" ${selectedStatement === account.id ? "open" : ""}><summary>Extrato da conta · ${esc(rangeLabel("monthly"))}</summary><div class="account-statement-totals"><div><span>Entradas</span><strong>${brl(statement.incoming)}</strong></div><div><span>Saídas</span><strong>${brl(statement.outgoing)}</strong></div></div><p class="fine">Movimentos confirmados vinculados à conta. Compras no cartão, lançamentos sem conta e valores pendentes não entram.</p>${statement.rows.length ? `<ul class="account-statement-rows">${statement.rows.map(({ entry, delta, inBase, after }) => `<li class="account-statement-row" data-flow="${delta > 0 ? "in" : "out"}"><div><b>${esc(entry.description || titles[entry.kind])}</b><small>${esc(dateShort(entry.date))} · ${esc(titles[entry.kind])}${inBase ? " · já incluído no saldo-base" : ""}</small></div><div class="movement-value"><strong class="private-amount">${delta > 0 ? "+" : "−"}${formatBrl(Math.abs(delta))}</strong>${after !== null ? `<small class="movement-balance">Após: ${brl(after)}</small>` : ""}</div></li>`).join("")}</ul>` : '<p class="fine">Sem movimentos confirmados nesse mês.</p>'}</details>`;
+}
 function accounts() {
   const d = api.data!;
-  return `<section class="page-intro"><div><h2>Cada conta, cada compromisso.</h2><p>Saldos conhecidos, transferências e pagamentos de principal.</p></div><div class="button-row">${api.allowed("cards") ? button("add-account", "Nova conta") : ""}${api.allowed("entries") ? button("transfer", "Transferir entre contas", "secondary") + button("add-debt", "Novo empréstimo ou dívida", "secondary") : ""}</div></section><div class="card-grid">${d.accounts
+  return `<section class="page-intro"><div><h2>Cada conta, cada compromisso.</h2><p>Abra o extrato da conta e use o mês de referência para navegar no histórico.</p></div><div class="button-row">${api.allowed("cards") ? button("add-account", "Nova conta") : ""}${api.allowed("entries") ? button("transfer", "Transferir entre contas", "secondary") + button("add-debt", "Novo empréstimo ou dívida", "secondary") : ""}</div></section><div class="card-grid">${d.accounts
+    .filter((a) => a.area !== "personal" || canViewAccountStatement(a, statementViewer()))
     .map((a) => {
       const canSeeBalance = own(a) || admin() || (a.shared && a.share_balance);
       const b = canSeeBalance ? balance(d, a) : null;
       const checks = d.account_balance_checks.filter((item) => item.account_id === a.id).sort((x, y) => y.created_at.localeCompare(x.created_at));
-      return `<section class="panel"><span class="eyebrow">${esc(a.area === "business" ? "EMPRESA" : a.area === "household" ? "LAR" : "PESSOAL")}</span><h3>${esc(a.name)}</h3><strong class="large-number">${!canSeeBalance ? "Saldo privado" : b === null ? "Saldo desconhecido" : brl(b)}</strong><p class="fine">${!canSeeBalance ? "O titular não compartilhou o saldo desta conta." : a.balance_date ? `Base em ${a.balance_date}. Pagamentos, receitas e transferências posteriores já entram no saldo.` : "Informe saldo e data-base para calcular movimentos."}</p><div class="button-row">${share("accounts", a)}${admin() && a.shared ? button("share-balance", a.share_balance ? "Ocultar saldo da família" : "Compartilhar saldo com a família", "text-button", `data-id="${a.id}"`) : ""}${own(a) && api.allowed("entries") ? button("transfer", "Transferir", "secondary", `data-id="${a.id}"`) : ""}${own(a) && api.allowed("cards") ? button("edit-account", "Conferir saldo / editar", "text-button", `data-id="${a.id}"`) + deleteButton("accounts", a.id) : ""}</div>${checks.length && own(a) ? `<details><summary>Histórico de saldos conferidos</summary>${checks.map((item) => `<p class="detail-line">${item.balance_date || "Sem data"} · ${item.balance_cents === null ? "Saldo removido" : brl(item.balance_cents)} <small>registrado em ${item.created_at.slice(0, 10).split("-").reverse().join("/")}</small></p>`).join("")}</details>` : ""}</section>`;
+      return `<section class="panel"><span class="eyebrow">${esc(a.area === "business" ? "EMPRESA" : a.area === "household" ? "LAR" : "PESSOAL")}</span><h3>${esc(a.name)}</h3><strong class="large-number">${!canSeeBalance ? "Saldo privado" : b === null ? "Saldo desconhecido" : brl(b)}</strong><p class="fine">${!canSeeBalance ? "O titular não compartilhou o saldo desta conta." : a.balance_date ? `Base em ${a.balance_date}. Pagamentos, receitas e transferências posteriores já entram no saldo.` : "Informe saldo e data-base para calcular movimentos."}</p><div class="button-row">${share("accounts", a)}${admin() && a.shared ? button("share-balance", a.share_balance ? "Ocultar saldo da família" : "Compartilhar saldo com a família", "text-button", `data-id="${a.id}"`) : ""}${own(a) && api.allowed("entries") ? button("transfer", "Transferir", "secondary", `data-id="${a.id}"`) : ""}${own(a) && api.allowed("cards") ? button("edit-account", "Conferir saldo / editar", "text-button", `data-id="${a.id}"`) + deleteButton("accounts", a.id) : ""}</div>${statementFor(a, d)}${checks.length && own(a) ? `<details><summary>Histórico de saldos conferidos</summary>${checks.map((item) => `<p class="detail-line">${item.balance_date || "Sem data"} · ${item.balance_cents === null ? "Saldo removido" : brl(item.balance_cents)} <small>registrado em ${item.created_at.slice(0, 10).split("-").reverse().join("/")}</small></p>`).join("")}</details>` : ""}</section>`;
     })
     .join(
       "",
     )}</div><section class="panel section-gap"><div class="panel-title"><h3>Dívidas e compromissos</h3><span class="badge">Principal separado dos juros</span></div>${
     d.debts
+      .filter(own)
       .map((debt) => {
         const paid = d.entries
           .filter(
@@ -1654,6 +1680,17 @@ root.addEventListener("click", (event) => {
   if (a === "focus-card") {
     cardIdFilter = id;
     render();
+    return;
+  }
+  if (a === "account-statement") {
+    const account = api.data?.accounts.find((a) => a.id === id);
+    if (!account || !canViewAccountStatement(account, statementViewer())) return;
+    selectedStatement = account.id;
+    page = "accounts";
+    render();
+    const detail = document.getElementById("acc-statement-" + account.id);
+    detail?.scrollIntoView({ block: "start" });
+    detail?.querySelector("summary")?.focus({ preventScroll: true });
     return;
   }
   if (a === "shift-month") {

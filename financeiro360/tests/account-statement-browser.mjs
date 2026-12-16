@@ -1,0 +1,55 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+const out = process.env.FIN_TEST_ARTIFACTS;
+if(out) mkdirSync(out,{recursive:true});
+const browser = await chromium.launch({...(process.env.FIN_CHROMIUM ? { executablePath:process.env.FIN_CHROMIUM } : {}),args:["--no-sandbox","--disable-dev-shm-usage"]});
+const url = process.env.FIN_TEST_URL || "http://127.0.0.1:5174";
+try {
+  for(const width of [390, 1440]){
+    const page = await browser.newPage({viewport:{width,height:900}});
+    const errors=[];
+    page.on("pageerror", e=>errors.push(e.message));
+    await page.goto(url);
+    await page.getByRole("button",{name:"Explorar demonstração"}).click();
+    const dashboard=page.getByRole("region",{name:"Saldos e dívidas"});
+    await dashboard.getByRole("heading",{name:"Saldos e dívidas"}).waitFor();
+    await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).click();
+    const stmt=page.locator(".account-statement[open]");
+    await stmt.getByText("Renda do mês",{exact:true}).waitFor();
+    assert.match(await stmt.innerText(),/Entradas[\s\S]*Saídas[\s\S]*Aluguel da casa/);
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth + 1),true);
+    if (out) await stmt.screenshot({style:".mobile-nav,.feedback-fab,[data-action=feedback]{visibility:hidden!important}",path:`${out}/Extrato-${width}.png`});
+    await page.getByRole("button",{name:"Ver como esposa",exact:true}).click();
+    await page.getByRole("button",{name:"Ver como administrador",exact:true}).waitFor();
+    assert.equal(await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).count(),0);
+    await dashboard.getByRole("button",{name:"Contas e dívidas",exact:true}).click();
+    await page.getByRole("button",{name:"Nova conta",exact:true}).click();
+    const form=page.locator("#account-form");
+    await form.locator('[name="name"]').fill("Conta PJ de exemplo");
+    await form.locator('[name="area"]').selectOption("business");
+    await form.locator('[name="opening"]').fill("1470,00");
+    await form.locator('button[type="submit"]').click();
+    await page.getByRole("heading",{name:"Conta PJ de exemplo"}).waitFor();
+    await page.getByRole("button",{name:"Novo empréstimo ou dívida",exact:true}).click();
+    const debt=page.locator("#debt-form");
+    await debt.locator('[name="name"]').fill("Dívida de exemplo");
+    await debt.locator('[name="creditor"]').fill("Banco de exemplo");
+    await debt.locator('[name="balance"]').fill("820,00");
+    await debt.locator('button[type="submit"]').click();
+    await page.getByText("Dívida de exemplo",{exact:true}).waitFor();
+    await page.locator('[data-action="nav"][data-page="overview"]:visible').first().click();
+    await dashboard.getByRole("button",{name:"Ver extrato: Conta PJ de exemplo"}).waitFor();
+    assert.equal(await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).count(),0);
+    await dashboard.getByText("Dívidas registradas",{exact:true}).waitFor();
+    if(out) await dashboard.screenshot({style:".mobile-nav,.feedback-fab,[data-action=feedback]{visibility:hidden!important}",path:`${out}/Perfil-Angelica-${width}.png`});
+    await page.getByRole("button",{name:"Ver como administrador",exact:true}).click();
+    await dashboard.getByRole("button",{name:"Ver extrato: Conta PJ de exemplo"}).waitFor();
+    await dashboard.getByRole("button",{name:"Ver extrato: Conta pessoal"}).waitFor();
+    await dashboard.getByText("Dívidas registradas",{exact:true}).waitFor();
+    if(out) await dashboard.screenshot({style:".mobile-nav,.feedback-fab,[data-action=feedback]{visibility:hidden!important}",path:`${out}/Painel-${width}.png`});
+    assert.deepEqual(errors,[]);
+    await page.close();
+    console.log(`OK: ${width}px, extrato navega e perfil familiar não vê conta pessoal do administrador.`);
+  }
+} finally { await browser.close(); }
