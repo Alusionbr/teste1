@@ -2973,7 +2973,10 @@ root.addEventListener("submit", (event) => {
             : "cash";
       const existing = id ? api.data!.entries.find((e) => e.id === id) : null;
       if (!id && kind !== "card_payment") {
-        const twin = similarEntries(api.data!.entries, { id: "", kind, payment, amount_cents: parseMoney(val(f, "amount")) ?? 0,
+        // mesmo cálculo do salvamento: quando o valor digitado é o de cada parcela, o total é valor × parcelas
+        const typed = parseMoney(val(f, "amount")) ?? 0;
+        const checkTotal = payment === "card" && val(f, "installment_basis") === "each" ? typed * (Number(val(f, "installments")) || 1) : typed;
+        const twin = similarEntries(api.data!.entries, { id: "", kind, payment, amount_cents: checkTotal,
           date: val(f, "date"), card_id: payment === "card" ? val(f, "card_id") || null : null })[0];
         if (twin && !confirm(`Já existe “${twin.description}” de ${formatBrl(twin.amount_cents)} em ${brDate(twin.date)}${twin.card_id ? " neste cartão" : ""}.\n\nSe você queria corrigir esse lançamento, toque em Cancelar e use “Editar” nele.\nSalvar outro mesmo assim?`))
           throw Error("Nada foi salvo. Para corrigir um lançamento existente, use “Editar” nele.");
