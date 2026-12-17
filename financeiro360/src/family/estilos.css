@@ -275,3 +275,12 @@
   :root[data-estilo-ativo] .month-nav { gap: 0; }
   :root[data-estilo-ativo] .topbar-actions { gap: 4px; }
 }
+
+/* mapa de rotas: brilho, dica e pré-visualização ao passar o mouse */
+:root[data-estilo-ativo] .money-routes-chart path.hit { stroke: transparent; opacity: 0; }
+:root[data-estilo-ativo] .money-routes-chart path.peek:not(.selected) { opacity: .5; stroke: var(--e-accent); }
+:root[data-estilo-ativo] .money-routes-chart path.flow { stroke: #fff; opacity: .6; }
+:root[data-estilo-ativo] .money-routes-tip { background: var(--e-ink); color: var(--e-paper); font-family: var(--e-font); }
+:root[data-estilo="feira"] .money-routes-tip { background: var(--e-ink); border: 2px solid var(--e-ink); box-shadow: 0 3px 0 var(--e-accent); }
+:root[data-estilo="noturno"] .money-routes-chart path.flow { display: none; }
+:root[data-estilo="noturno"] .money-routes-tip { background: var(--e-accent); color: var(--e-on-accent); }
