@@ -102,6 +102,7 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
   const home = getButton("home"), account = getButton("account"), chart = find("[data-r-chart]");
   const from = find("[data-r-from]"), to = find("[data-r-to]"), svg = find<SVGSVGElement>("svg");
   const selection = find("[data-r-selection]"), label = find("[data-r-label]");
+  const tip = node("div"); tip.className = "money-routes-tip"; tip.hidden = true; tip.setAttribute("aria-hidden", "true"); chart.append(tip);
   const details = find("#money-routes-details"), showDetails = getButton("details-button");
   if (hideAmounts) {
     summary.textContent = "Valores ocultos nas suas preferências.";
@@ -117,9 +118,30 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
   summary.textContent = household.total ? `${brl(household.total)} em gastos da casa no período.` : "Veja os gastos da casa e as saídas das suas contas.";
   let diagram = household;
   let frame = 0;
-  function highlight() {
-    svg.querySelectorAll("path").forEach((p) => p.classList.toggle("selected", p.dataset.group === state.group));
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const ribbons = () => svg.querySelectorAll<SVGPathElement>("path.ribbon");
+  function highlight(glow = false) {
+    ribbons().forEach((p) => p.classList.remove("peek"));
+    ribbons().forEach((p) => p.classList.toggle("selected", p.dataset.group === state.group));
     to.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.group === state.group)));
+    svg.querySelectorAll("path.flow").forEach((p) => p.remove());
+    // Um brilho curto percorre a rota escolhida uma única vez (desligado com movimento reduzido).
+    if (glow && !reduced()) {
+      ribbons().forEach((p) => {
+        if (p.dataset.group !== state.group) return;
+        const f = p.cloneNode() as SVGPathElement;
+        f.setAttribute("class", "flow"); f.removeAttribute("style");
+        f.addEventListener("animationend", () => f.remove());
+        svg.append(f);
+      });
+    }
+  }
+  function choose_group(key: string) { state.group = key; highlight(true); updateDetails(true); }
+  function showTip(text: string, event: PointerEvent) {
+    tip.textContent = text; tip.hidden = false;
+    const box = chart.getBoundingClientRect();
+    tip.style.left = `${Math.min(Math.max(event.clientX - box.left, 8), Math.max(8, box.width - 8))}px`;
+    tip.style.top = `${event.clientY - box.top}px`;
   }
   function draw(animate: boolean) {
     if (!state.open || chart.hidden) return;
@@ -138,11 +160,24 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
         const x1 = a.right-c.left, x2=b.left-c.left, y1=a.top-c.top+a.height*(j+1)/(mapped.length+1), y2=b.top-c.top+b.height/2;
         const d = (x2-x1)*.47;
         const p = document.createElementNS(svgNS,"path");
-        p.dataset.group = g.key; p.setAttribute("fill","none"); p.setAttribute("stroke",palette[targetIdx%palette.length]);
-        p.setAttribute("d",`M${x1},${y1} C${x1+d},${y1} ${x2-d},${y2} ${x2},${y2}`);
-        p.setAttribute("stroke-width",String(1.4+34*source.groups.get(g.key)!/diagram.total)); p.setAttribute("pathLength","1");
+        const curve = `M${x1},${y1} C${x1+d},${y1} ${x2-d},${y2} ${x2},${y2}`;
+        const width = 1.4+34*source.groups.get(g.key)!/diagram.total;
+        p.dataset.group = g.key; p.classList.add("ribbon"); p.setAttribute("fill","none"); p.setAttribute("stroke",palette[targetIdx%palette.length]);
+        p.setAttribute("d",curve); p.setAttribute("stroke-width",String(width)); p.setAttribute("pathLength","1");
         if (animate) { p.classList.add("trace"); p.style.setProperty("--route-delay",`${Math.min(n++*27,160)}ms`); }
         svg.append(p);
+        // Área de clique mais larga, invisível: passar o mouse mostra "origem → destino" e clicar escolhe a rota.
+        const hit = document.createElementNS(svgNS,"path");
+        hit.setAttribute("class","hit"); hit.setAttribute("fill","none"); hit.setAttribute("d",curve);
+        hit.setAttribute("stroke-width",String(Math.max(width+8,18))); hit.setAttribute("stroke-linecap","round");
+        hit.style.stroke = "transparent"; hit.style.opacity = "0";
+        const text = `${source.origin.name} → ${g.label} · ${brl(source.groups.get(g.key)!)}`;
+        const mine = () => Array.from(svg.querySelectorAll<SVGPathElement>("path.ribbon")).filter((r) => r.dataset.group === g.key);
+        hit.addEventListener("pointerenter", (e) => { mine().forEach((r) => !r.classList.contains("selected") && r.classList.add("peek")); showTip(text, e as PointerEvent); });
+        hit.addEventListener("pointermove", (e) => showTip(text, e as PointerEvent));
+        hit.addEventListener("pointerleave", () => { tip.hidden = true; ribbons().forEach((r) => r.classList.remove("peek")); });
+        hit.addEventListener("click", () => { tip.hidden = true; choose_group(g.key); });
+        svg.append(hit);
       });
     });
     highlight();
@@ -186,7 +221,9 @@ export function mountMoneyRoutes(slot: HTMLElement, data: Data, viewer: RouteVie
     from.replaceChildren(...diagram.sources.map((s)=>{const e=node("div");e.append(node("span",s.origin.name),node("strong",brl(s.cents)));return e}));
     to.replaceChildren(...diagram.groups.map((g)=>{
       const b=node("button");b.type="button";b.dataset.group=g.key;b.append(node("span",g.label),node("strong",brl(g.cents)));
-      b.onclick=()=>{state.group=g.key;highlight();updateDetails(true);};
+      b.onclick=()=>choose_group(g.key);
+      b.onpointerenter=()=>ribbons().forEach((r)=>r.dataset.group===g.key&&!r.classList.contains("selected")&&r.classList.add("peek"));
+      b.onpointerleave=()=>ribbons().forEach((r)=>r.classList.remove("peek"));
       return b;
     }));
     updateDetails();

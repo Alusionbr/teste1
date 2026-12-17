@@ -15,7 +15,8 @@
     "test:faturas": "node tests/faturas-ajudante-smoke.mjs",
     "test:gasto-rapido": "node tests/quick-expense-browser.mjs",
     "test:mapa": "node tests/money-routes-browser.mjs",
-    "test:estilos": "node tests/estilos-browser.mjs"
+    "test:estilos": "node tests/estilos-browser.mjs",
+    "test:mapa-animacoes": "node tests/mapa-animacoes-browser.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.8",

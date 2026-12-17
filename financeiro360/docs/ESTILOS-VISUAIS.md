@@ -55,6 +55,20 @@ Ordem de leitura: da pessoa, depois a geral, depois o padrão (Calmo). Se o arma
 - **Criar um estilo novo:** adicione o id em `estilos`, preencha `estiloInfo`, crie o bloco `:root[data-estilo="novo"]` com todas as variáveis `--e-*` e, se quiser, um trecho "sabor" no fim do arquivo. Depois rode os testes.
 - **Mapa de rotas:** nos estilos novos as fitas ficam neutras e só a rota escolhida usa a cor de destaque (regras no fim de `estilos.css`, depois de "mapa de rotas").
 
+## Animações do mapa de rotas
+
+Em `money-routes.ts` e `money-routes.css`:
+- as fitas têm pontas arredondadas e se desenham da esquerda para a direita ao abrir;
+- ao escolher uma rota (clicando no destino **ou na própria fita**), um brilho percorre a fita uma única vez (`path.flow`, removido no fim da animação);
+- passar o mouse numa fita mostra a dica "origem → destino · valor" e passar sobre um destino pré-visualiza as fitas dele (`path.peek`);
+- cada fita tem uma área de clique invisível mais larga (`path.hit`); a dica não substitui o teclado, que continua usando os botões de destino;
+- tudo é desligado com a preferência "reduzir movimento" do aparelho; no estilo Noturno o brilho não aparece.
+Teste: `npm run test:mapa-animacoes`.
+
+## Ainda não implementado (previsto no Design System)
+
+O "detalhe no próprio lugar" de cada direção (folha que se desdobra no Caderno, folha com mola na Feira, painel lateral no Calmo, painel trocando a lista no Noturno), com gráfico simples e ações como "Já paguei", e os efeitos de marca (traço duplo ao pagar, carimbo PAGO, aviso com Desfazer, brilho âmbar). Isso mexe em várias telas e em ações que gravam dados; deve ser feito por tela, começando por Saldos e dívidas, e com autorização do dono do projeto.
+
 ## Como desligar tudo
 
 Para voltar ao visual de antes para todo mundo: remova a linha `import "./estilos.css";` de `app.ts`. O app continua funcionando, só sem os estilos novos. Para uma pessoa só: Perfil → Aparência → "Voltar ao visual anterior".
@@ -67,6 +81,7 @@ npm test
 npm run build -- --base /teste1/financeiro360/
 npm run dev -- --port 5174          # em outro terminal
 FIN_CHROMIUM=/caminho/do/chrome npm run test:estilos
+FIN_CHROMIUM=/caminho/do/chrome npm run test:mapa-animacoes
 ```
 
 Para gerar capturas de tela de cada estilo (desktop e celular): `FIN_CAPTURAS=/pasta npm run test:estilos`. O teste usa só os dados fictícios do modo demonstração. Nunca teste com dados reais.
