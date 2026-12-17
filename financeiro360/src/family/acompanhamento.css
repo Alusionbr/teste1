@@ -1,0 +1,84 @@
+/* Acompanhamento: cartões (compras, parcelas, próximas faturas) e Início (mês anterior, dívidas do próximo mês). */
+.cards-track, .overview-track {
+  --t-ink: var(--e-ink, var(--f360-ink, var(--ink)));
+  --t-muted: var(--e-muted, var(--f360-subtle, var(--muted)));
+  --t-line: var(--e-line, var(--f360-border, var(--line)));
+  --t-accent: var(--e-accent, #135fe7);
+  --t-soft: var(--e-soft, color-mix(in srgb, var(--t-accent) 10%, transparent));
+  --t-pos: var(--e-pos, #0e6655);
+  --t-neg: var(--e-neg, #b4362e);
+}
+.cards-track { margin-bottom: 16px; display: grid; gap: 18px; }
+.track-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.track-block h4 { margin: 0 0 2px; font-size: 15px; color: var(--t-ink); }
+.track-block .fine { margin: 0 0 10px; }
+.track-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.track-row { display: grid; grid-template-columns: 52px minmax(40px, 1fr) minmax(104px, auto); gap: 10px; align-items: center; padding: 4px 6px; border-radius: 10px; }
+.track-row.is-now { background: var(--t-soft); }
+.track-label { font-size: 13px; font-weight: 700; color: var(--t-ink); text-align: left; }
+.track-link { background: none; border: 0; padding: 4px 0; min-height: 32px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--t-line); font-family: inherit; }
+.track-link:hover { text-decoration-color: var(--t-accent); }
+.track-bar { display: flex; height: 12px; border-radius: 99px; background: color-mix(in srgb, var(--t-line) 55%, transparent); overflow: hidden; }
+.track-bar b { display: block; height: 100%; }
+.track-bar .vista, .track-legend .vista { background: var(--t-accent); }
+.track-bar .parcelado, .track-legend .parcelado { background: color-mix(in srgb, var(--t-accent) 45%, var(--t-neg)); }
+.track-value { display: grid; justify-items: end; text-align: right; min-width: 0; }
+.track-value strong { font-size: 14px; color: var(--t-ink); font-variant-numeric: tabular-nums; }
+.track-value small, .track-install small, .track-numbers span { color: var(--t-muted); font-size: 12px; }
+.track-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 12px; color: var(--t-muted); }
+.track-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.track-installments { border-top: 1px solid var(--t-line); padding-top: 16px; }
+.track-head { display: flex; justify-content: space-between; gap: 16px; align-items: end; flex-wrap: wrap; }
+.track-total { display: grid; gap: 4px; }
+.track-total span { font-size: 11px; font-weight: 800; letter-spacing: .08em; color: var(--t-muted); }
+.track-total strong { font-size: clamp(20px, 3vw, 26px); color: var(--t-ink); }
+.track-installs { display: grid; gap: 10px; margin-top: 12px; }
+.track-install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; grid-template-areas: "main nums act" "bar bar bar"; gap: 6px 16px; align-items: center; padding: 12px 14px; border: 1px solid var(--t-line); border-radius: 14px; }
+.track-install-main { grid-area: main; display: grid; gap: 2px; min-width: 0; }
+.track-install-main strong, .track-install-nums > strong { color: var(--t-ink); overflow-wrap: anywhere; }
+.track-install-nums { grid-area: nums; display: grid; gap: 2px; min-width: 0; }
+.track-install .text-button { grid-area: act; }
+.track-progress { grid-area: bar; display: block; height: 8px; border-radius: 99px; background: color-mix(in srgb, var(--t-line) 55%, transparent); overflow: hidden; }
+.track-progress b { display: block; height: 100%; background: var(--t-accent); border-radius: 99px; }
+
+.overview-track { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0; }
+.overview-track .panel { display: grid; gap: 10px; align-content: start; }
+.overview-track .panel-title { margin-bottom: 0; }
+.track-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; }
+.track-numbers > div { display: grid; gap: 2px; min-width: 0; }
+.track-numbers strong { font-size: clamp(17px, 2.2vw, 22px); color: var(--t-ink); overflow-wrap: anywhere; }
+.track-numbers strong.pos { color: var(--t-pos); }
+.track-numbers strong.neg { color: var(--t-neg); }
+.track-cats h4 { margin: 4px 0 2px; font-size: 14px; color: var(--t-ink); }
+.overview-track .detail-line { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--t-line); font-size: 14px; }
+.overview-track .detail-line:last-of-type { border-bottom: 0; }
+
+@media (max-width: 900px) {
+  .track-grid, .overview-track { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .track-row { grid-template-columns: 46px minmax(30px, 1fr) minmax(92px, auto); gap: 8px; }
+  .track-install { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "main act" "nums nums" "bar bar"; }
+}
+
+/* os estilos antigos encolhem "strong" dentro de painéis: garante o tamanho dos números de destaque */
+.cards-track .track-total strong, .overview-track .track-total strong { font-size: clamp(20px, 3vw, 26px); line-height: 1.1; }
+.overview-track .track-numbers strong { font-size: clamp(17px, 2.2vw, 22px); }
+.overview-track { align-items: start; }
+.track-install .text-button { justify-self: end; align-self: center; margin: 0; }
+.track-install { row-gap: 10px; }
+.overview-track .detail-line { flex-wrap: nowrap; align-items: baseline; gap: 12px; }
+.overview-track .detail-line > span { flex: 1; min-width: 0; }
+.overview-track .detail-line > strong { flex: none; white-space: nowrap; }
+.cards-track .private-amount, .overview-track .private-amount { font-size: inherit; }
+
+.track-commit-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.track-commit { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.track-commit h4 { margin: 0 0 4px; font-size: 14px; color: var(--t-ink); }
+.track-commit .track-total { margin-top: 8px; }
+.overview-track .detail-line small { display: block; flex-basis: auto; color: var(--t-muted); font-size: 12px; }
+.track-cat { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.overview-track .track-row { grid-template-columns: minmax(70px, 0.9fr) minmax(40px, 1.2fr) minmax(90px, auto); }
+.overview-track + .overview-track { margin-top: 0; }
+@media (max-width: 560px) { .track-commit-grid { grid-template-columns: minmax(0, 1fr); } }
+.overview-track .panel-title .text-button { white-space: nowrap; }
