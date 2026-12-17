@@ -5,6 +5,7 @@ import "./cards.css";
 import "./feedback.css";
 import "./account-statement.css";
 import "./money-routes.css";
+import "./estilos.css";
 import { mountMoneyRoutes, newRouteState, type MoneyRouteState } from "./money-routes.ts";
 import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
 import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
@@ -43,6 +44,10 @@ import {
   type Reminder,
 } from "./model.ts";
 import { dashboardWidgets, quickActions, defaultPreferences, type DashboardWidget, type QuickAction } from "./preferences.ts";
+import {
+  aplicarAparencia, comCor, corEscolhida, coresSugeridas, estiloInfo, estilos, lerAparencia, normalizarCor, normalizarEstilo,
+  proximoEstilo, salvarAparencia, temaEfetivo, type Aparencia,
+} from "./estilos.ts";
 import {
   financialSeries,
   financialTotals,
@@ -138,6 +143,7 @@ const icon = (name: string) => {
     debt: "M5 3h14v18l-3-2-4 2-4-2-3 2z M8 8h8 M8 12h6",
     analysis: "M4 20V11 M10 20V5 M16 20v-8 M22 20v-13 M2 20h20",
     categories: "M4 5h16 M4 12h11 M4 19h16 M18 10l3 3-3 3",
+    palette: "M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.6-.3-1-.6-1.4-.4-.4-.4-1.3.5-1.3H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01",
     assistant: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ? `<path d="${paths[name]}"/>` : '<circle cx="12" cy="12" r="9"/>'}</svg>`;
@@ -1128,7 +1134,7 @@ const widgetNames: Record<DashboardWidget, string> = { categories: "Gastos por c
 const actionNames: Record<QuickAction, string> = { expense: "Registrar gasto", cards: "Ver cartões", shopping: "Lista de compras", pantry: "Despensa" };
 function appearanceSettings() {
   const pref = api.preferences;
-  return `<section class="panel appearance-settings"><h3>Aparência e atalhos</h3><p>Estas escolhas pertencem somente à sua conta.</p><form id="preferences-form" class="form-grid">${field("theme", "Tema", `<select name="theme">${opt("system", "Acompanhar aparelho", pref.theme) + opt("light", "Claro", pref.theme) + opt("dark", "Escuro", pref.theme)}</select>`)}${field("palette", "Cor", `<select name="palette">${opt("forest", "Verde", pref.palette) + opt("ocean", "Azul", pref.palette) + opt("plum", "Ameixa", pref.palette)}</select>`)}${field("text_size", "Tamanho do texto", `<select name="text_size">${opt("standard", "Padrão", pref.text_size) + opt("large", "Maior", pref.text_size)}</select>`)}<div class="preference-checks wide"><label><input type="checkbox" name="comfortable" ${pref.comfortable ? "checked" : ""}> Mais espaço entre elementos</label><label><input type="checkbox" name="simple_mode" ${pref.simple_mode ? "checked" : ""}> Modo simples</label><label><input type="checkbox" name="hide_values" ${pref.hide_values ? "checked" : ""}> Ocultar valores na tela</label></div><fieldset class="wide preference-list"><legend>Blocos do painel</legend><p>Marque o que deseja ver. Use as setas para mudar a ordem.</p>${pref.dashboard_order.concat(dashboardWidgets.filter((item) => !pref.dashboard_order.includes(item))).map((id) => `<div class="preference-row"><label><input type="checkbox" name="widget" value="${id}" ${pref.dashboard_order.includes(id) ? "checked" : ""}> ${widgetNames[id]}</label><span>${button("widget-up", "↑", "secondary", `data-id="${id}" aria-label="Subir ${widgetNames[id]}"`)}${button("widget-down", "↓", "secondary", `data-id="${id}" aria-label="Descer ${widgetNames[id]}"`)}</span></div>`).join("")}</fieldset><fieldset class="wide preference-list"><legend>Atalhos do início</legend>${quickActions.map((id) => `<label><input type="checkbox" name="quick_action" value="${id}" ${pref.quick_actions.includes(id) ? "checked" : ""}> ${actionNames[id]}</label>`).join("")}</fieldset><div class="button-row wide"><button type="submit" class="primary">Salvar aparência</button>${button("reset-preferences", "Restaurar padrão", "secondary")}</div></form></section>`;
+  return estiloSettings() + `<section class="panel appearance-settings"><h3>Aparência e atalhos</h3><p>Estas escolhas pertencem somente à sua conta.</p><form id="preferences-form" class="form-grid">${field("theme", "Tema", `<select name="theme">${opt("system", "Acompanhar aparelho", pref.theme) + opt("light", "Claro", pref.theme) + opt("dark", "Escuro", pref.theme)}</select>`)}${field("palette", "Cor", `<select name="palette">${opt("forest", "Verde", pref.palette) + opt("ocean", "Azul", pref.palette) + opt("plum", "Ameixa", pref.palette)}</select>`)}${field("text_size", "Tamanho do texto", `<select name="text_size">${opt("standard", "Padrão", pref.text_size) + opt("large", "Maior", pref.text_size)}</select>`)}<div class="preference-checks wide"><label><input type="checkbox" name="comfortable" ${pref.comfortable ? "checked" : ""}> Mais espaço entre elementos</label><label><input type="checkbox" name="simple_mode" ${pref.simple_mode ? "checked" : ""}> Modo simples</label><label><input type="checkbox" name="hide_values" ${pref.hide_values ? "checked" : ""}> Ocultar valores na tela</label></div><fieldset class="wide preference-list"><legend>Blocos do painel</legend><p>Marque o que deseja ver. Use as setas para mudar a ordem.</p>${pref.dashboard_order.concat(dashboardWidgets.filter((item) => !pref.dashboard_order.includes(item))).map((id) => `<div class="preference-row"><label><input type="checkbox" name="widget" value="${id}" ${pref.dashboard_order.includes(id) ? "checked" : ""}> ${widgetNames[id]}</label><span>${button("widget-up", "↑", "secondary", `data-id="${id}" aria-label="Subir ${widgetNames[id]}"`)}${button("widget-down", "↓", "secondary", `data-id="${id}" aria-label="Descer ${widgetNames[id]}"`)}</span></div>`).join("")}</fieldset><fieldset class="wide preference-list"><legend>Atalhos do início</legend>${quickActions.map((id) => `<label><input type="checkbox" name="quick_action" value="${id}" ${pref.quick_actions.includes(id) ? "checked" : ""}> ${actionNames[id]}</label>`).join("")}</fieldset><div class="button-row wide"><button type="submit" class="primary">Salvar aparência</button>${button("reset-preferences", "Restaurar padrão", "secondary")}</div></form></section>`;
 }
 function settings() {
   return `<section class="page-intro"><div><h2>Do seu jeito.</h2><p>Segurança, planejamento e dados bem cuidados.</p></div></section>${appearanceSettings()}<div class="card-grid">${admin() ? `<section class="panel"><h3>Planejamento da casa</h3><form id="budget-form" class="form-grid">${field("name", "Nome da casa", input("name", "text", api.data!.home.name, 'maxlength="80" required'), true)}${field("budget", "Orçamento mensal do lar (R$)", moneyInput("budget", (api.data!.home.budget_cents / 100).toFixed(2).replace(".", ",")), true)}<button type="submit" class="primary wide">Salvar planejamento</button></form></section>` : ""}<section class="panel"><h3>Trocar minha senha</h3>${api.me.password_change_required ? '<p class="notice">Sua conta usa uma senha inicial. Defina sua senha pessoal aqui.</p>' : ""}<form id="password-form" class="form-grid">${field("current", "Senha atual", input("current", "password", "", 'autocomplete="current-password" required'), true)}${field("password", "Nova senha", input("password", "password", "", 'autocomplete="new-password" minlength="8" required'), true)}${field("confirm", "Repita a nova senha", input("confirm", "password", "", 'autocomplete="new-password" minlength="8" required'), true)}<button type="submit" class="primary wide">Atualizar senha</button></form></section><section class="panel"><h3>Seus dados</h3><p>O backup inclui apenas os registros que sua conta pode acessar. O arquivo contém informações financeiras.</p>${button("export", "Exportar backup JSON", "secondary full")}${admin() ? button("import", "Importar relatório ou backup", "secondary full section-gap") : ""}<p class="fine">A importação mostra uma prévia e adiciona registros em revisão. Nenhum histórico é substituído automaticamente.</p></section><section class="panel"><h3>Como os números funcionam</h3><p>Gastos entram pelo valor total na data da compra. Parcelas aparecem nas faturas seguintes. Pagamentos de faturas, transferências e principal de dívidas não criam nova despesa.</p><p>Saldo inicial desconhecido permanece desconhecido. Registros em revisão ficam fora dos cálculos.</p></section></div>`;
@@ -1340,6 +1346,39 @@ function modalContent() {
       return "";
   }
 }
+// ---------- estilo visual (escolha de cada pessoa, guardada no aparelho) ----------
+const armazem = () => { try { return window.localStorage; } catch { return undefined; } };
+let aparencia: Aparencia = lerAparencia(armazem());
+let usuarioDoEstilo: string | undefined;
+function mudarAparencia(proxima: Aparencia, focoSeletor?: string) {
+  aparencia = proxima;
+  salvarAparencia(armazem(), api.data ? api.me?.user_id : undefined, aparencia);
+  render();
+  if (focoSeletor) root.querySelector<HTMLElement>(focoSeletor)?.focus();
+}
+function seletorEstilo() {
+  const atual = aparencia.estilo === "original" ? "visual anterior" : estiloInfo[aparencia.estilo].nome;
+  const pontos = estilos.map((id) => {
+    const cor = aparencia.cores[id] || estiloInfo[id].cor;
+    return `<button type="button" class="estilo-dot" data-action="set-style" data-id="${id}" style="--dot:${cor}" aria-pressed="${aparencia.estilo === id}" aria-label="Estilo ${estiloInfo[id].nome}" title="${estiloInfo[id].nome}"></button>`;
+  }).join("");
+  return `<div class="estilo-switch" role="group" aria-label="Estilo do app">${pontos}</div><button type="button" class="secondary estilo-cycle" data-action="cycle-style" aria-label="Trocar estilo (atual: ${atual})" title="Trocar estilo">${icon("palette")}<span class="estilo-cycle-text">Estilo</span></button>`;
+}
+function estiloSettings() {
+  const novo = aparencia.estilo !== "original";
+  const cartoes = estilos.map((id) => {
+    const i = estiloInfo[id], on = aparencia.estilo === id, cor = aparencia.cores[id] || i.cor;
+    return `<button type="button" class="estilo-card" data-action="set-style" data-id="${id}" aria-pressed="${on}"><span class="estilo-mini" style="--m-canvas:${i.fundo};--m-paper:${i.papel};--m-accent:${cor}" aria-hidden="true"><i></i><b></b></span><span>${i.nome}</span><small>${i.descricao}</small>${on ? '<span class="estilo-em-uso">Em uso</span>' : ""}</button>`;
+  }).join("");
+  const escolhida = corEscolhida(aparencia);
+  const base = aparencia.estilo === "original" ? "#4338ca" : escolhida || estiloInfo[aparencia.estilo].cor;
+  const cores = coresSugeridas.map((c) => `<button type="button" class="cor-chip" data-action="set-accent" data-hex="${c.hex}" style="--c:${c.hex}" aria-pressed="${escolhida === c.hex}" aria-label="Cor ${c.nome}" title="${c.nome}"></button>`).join("");
+  const corBloco = novo ? `<div class="estilo-cor"><strong>Cor de destaque</strong><p class="fine">Escolha uma cor pronta ou crie a sua. Cada estilo guarda a sua cor, e o app ajusta o tom para o texto continuar legível.</p><div class="cor-lista" role="group" aria-label="Cor de destaque">${cores}<label class="cor-livre">Outra cor <input type="color" id="estilo-cor-livre" value="${base}" aria-label="Escolher outra cor de destaque"></label>${escolhida ? button("reset-accent", "Usar a cor do estilo", "text-button") : ""}</div></div>` : "";
+  const rodape = novo
+    ? `${button("set-style", "Voltar ao visual anterior", "text-button estilo-original", 'data-id="original"')}<p class="fine">Com um dos estilos, as opções Tema e Cor logo abaixo ficam em espera: elas valem só no visual anterior.</p>`
+    : button("set-style", "Usar um dos novos estilos", "text-button estilo-original", 'data-id="calmo"');
+  return `<section class="panel estilo-settings"><h3>Estilo do app</h3><p>Toque em um estilo para trocar na hora. A escolha vale só para você, neste aparelho.</p><div class="estilo-cards" role="group" aria-label="Estilos do app">${cartoes}</div>${corBloco}${rodape}</section>`;
+}
 let routeState: MoneyRouteState | undefined;
 let unmountRoutes: (() => void) | undefined;
 function render() {
@@ -1348,7 +1387,10 @@ function render() {
   if (!api.data) routeState = undefined;
   const pref = api.data ? api.preferences : defaultPreferences();
   const surface = document.documentElement;
-  surface.dataset.theme = pref.theme;
+  const usuario = api.data ? api.me?.user_id : undefined;
+  if (usuario !== usuarioDoEstilo) { usuarioDoEstilo = usuario; aparencia = lerAparencia(armazem(), usuario); }
+  aplicarAparencia(surface, aparencia);
+  surface.dataset.theme = temaEfetivo(aparencia, pref.theme);
   surface.dataset.palette = pref.palette;
   surface.dataset.textSize = pref.text_size;
   surface.dataset.comfortable = String(pref.comfortable);
@@ -1410,7 +1452,7 @@ function render() {
     family,
     settings,
   };
-  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" data-action="nav" data-page="overview"><span class="brand-mark">${icon("goals")}</span>Financeiro<span>360</span></a><span class="nav-label">NOSSA CASA</span><nav>${sidebarNav()}</nav><div class="sidebar-footer"><div class="avatar small">${esc(api.me.display_name.slice(0, 1))}</div><div><strong>${esc(api.me.display_name)}</strong><small>${admin() ? "Administrador" : "Membro da família"}</small></div><button type="button" data-action="logout" aria-label="Sair da conta">${icon("logout")}</button></div></aside><div class="main-shell"><header class="topbar"><div><span class="eyebrow">${esc(api.data.home.name.toLocaleUpperCase())}</span><h1>${esc(nav.find((x) => x[0] === page)?.[1])}</h1></div><div class="topbar-actions"><select class="mobile-more" name="navigate" aria-label="Abrir uma seção">${nav.map(([id, label]) => opt(id, label, page)).join("")}</select><div class="month-picker month-nav" role="group" aria-label="Mês de referência">${button("shift-month", "‹", "month-arrow", 'data-dir="-1" aria-label="Mês anterior"')}<select name="month" aria-label="Escolher mês">${cycleChoices(month, 12, 12).map((m) => opt(m, monthName(m).replace(/^(.)(..)[^/]*\//, (_, a: string, b: string) => a.toUpperCase() + b + " "), month)).join("")}</select>${button("shift-month", "›", "month-arrow", 'data-dir="1" aria-label="Próximo mês"')}</div>${button("toggle-values", pref.hide_values ? "Mostrar valores" : "Ocultar valores", "secondary desktop")}${button("reload", icon("check") + " Atualizar", "secondary desktop")}${api.allowed("entries") ? button("add-entry", icon("plus") + " Lançar", "primary") : ""}</div></header>${api.demo ? `<div class="demo-banner"><strong>Demonstração · dados fictícios e temporários</strong>${button("switch-demo", admin() ? "Ver como esposa" : "Ver como administrador", "text-button")}${button("logout", "Sair da demonstração", "text-button")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}</div>` : ""}${api.me.password_change_required ? `<div class="password-banner">Defina sua senha pessoal em Configurações. ${button("nav", "Trocar senha", "text-button", 'data-page="settings"')}</div>` : ""}<main class="content">${views[page]()}</main><nav class="mobile-nav">${nav
+  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" data-action="nav" data-page="overview"><span class="brand-mark">${icon("goals")}</span>Financeiro<span>360</span></a><span class="nav-label">NOSSA CASA</span><nav>${sidebarNav()}</nav><div class="sidebar-footer"><div class="avatar small">${esc(api.me.display_name.slice(0, 1))}</div><div><strong>${esc(api.me.display_name)}</strong><small>${admin() ? "Administrador" : "Membro da família"}</small></div><button type="button" data-action="logout" aria-label="Sair da conta">${icon("logout")}</button></div></aside><div class="main-shell"><header class="topbar"><div><span class="eyebrow">${esc(api.data.home.name.toLocaleUpperCase())}</span><h1>${esc(nav.find((x) => x[0] === page)?.[1])}</h1></div><div class="topbar-actions">${seletorEstilo()}<select class="mobile-more" name="navigate" aria-label="Abrir uma seção">${nav.map(([id, label]) => opt(id, label, page)).join("")}</select><div class="month-picker month-nav" role="group" aria-label="Mês de referência">${button("shift-month", "‹", "month-arrow", 'data-dir="-1" aria-label="Mês anterior"')}<select name="month" aria-label="Escolher mês">${cycleChoices(month, 12, 12).map((m) => opt(m, monthName(m).replace(/^(.)(..)[^/]*\//, (_, a: string, b: string) => a.toUpperCase() + b + " "), month)).join("")}</select>${button("shift-month", "›", "month-arrow", 'data-dir="1" aria-label="Próximo mês"')}</div>${button("toggle-values", pref.hide_values ? "Mostrar valores" : "Ocultar valores", "secondary desktop")}${button("reload", icon("check") + " Atualizar", "secondary desktop")}${api.allowed("entries") ? button("add-entry", icon("plus") + " Lançar", "primary") : ""}</div></header>${api.demo ? `<div class="demo-banner"><strong>Demonstração · dados fictícios e temporários</strong>${button("switch-demo", admin() ? "Ver como esposa" : "Ver como administrador", "text-button")}${button("logout", "Sair da demonstração", "text-button")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}</div>` : ""}${api.me.password_change_required ? `<div class="password-banner">Defina sua senha pessoal em Configurações. ${button("nav", "Trocar senha", "text-button", 'data-page="settings"')}</div>` : ""}<main class="content">${views[page]()}</main><nav class="mobile-nav">${nav
     .filter(([id]) =>
       ["overview", "entries", "analysis", "shopping", "settings"].includes(id),
     )
@@ -1862,6 +1904,15 @@ root.addEventListener("click", (event) => {
     void run(() => api.load(), "Dados atualizados.");
     return;
   }
+  if (a === "set-style" || a === "cycle-style") {
+    const proximo = a === "cycle-style" ? proximoEstilo(aparencia.estilo) : normalizarEstilo(id);
+    mudarAparencia({ ...aparencia, estilo: proximo }, `[data-action="${a}"]${a === "set-style" ? `[data-id="${proximo}"]` : ""}`);
+    return;
+  }
+  if (a === "set-accent" || a === "reset-accent") {
+    mudarAparencia(comCor(aparencia, a === "set-accent" ? normalizarCor(b.dataset.hex) : null));
+    return;
+  }
   if (a === "toggle-values") {
     void run(() => api.savePreferences({ hide_values: !api.preferences.hide_values }), "Aparência salva.");
     return;
@@ -2126,6 +2177,10 @@ root.addEventListener("click", (event) => {
 });
 root.addEventListener("change", (event) => {
   const changed = event.target as HTMLInputElement;
+  if (changed.id === "estilo-cor-livre") {
+    mudarAparencia(comCor(aparencia, normalizarCor(changed.value)), "#estilo-cor-livre");
+    return;
+  }
   if (changed.name === "document_filter") filterDocuments();
   if (changed.name === "document_category" && changed.closest("#document-form")) {
     const form = changed.closest<HTMLFormElement>("#document-form")!;

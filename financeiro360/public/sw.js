@@ -1,6 +1,6 @@
 // Cache only the public application shell. Auth, financial responses and
 // documents are never cached.
-const CACHE = "fin-family-shell-v2";
+const CACHE = "fin-family-shell-v3";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(self.skipWaiting());
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (event) => {
 
   const isShell =
     event.request.mode === "navigate" ||
-    /\/assets\/[^/]+\.(js|css)$/.test(url.pathname) ||
+    /\/assets\/[^/]+\.(js|css|woff2)$/.test(url.pathname) ||
     /\/(icon\.svg|manifest\.webmanifest)$/.test(url.pathname);
   if (!isShell) return;
 
