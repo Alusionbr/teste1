@@ -65,9 +65,28 @@ Em `money-routes.ts` e `money-routes.css`:
 - tudo é desligado com a preferência "reduzir movimento" do aparelho; no estilo Noturno o brilho não aparece.
 Teste: `npm run test:mapa-animacoes`.
 
-## Ainda não implementado (previsto no Design System)
+## Detalhe no próprio lugar: Saldos e dívidas (feito)
 
-O "detalhe no próprio lugar" de cada direção (folha que se desdobra no Caderno, folha com mola na Feira, painel lateral no Calmo, painel trocando a lista no Noturno), com gráfico simples e ações como "Já paguei", e os efeitos de marca (traço duplo ao pagar, carimbo PAGO, aviso com Desfazer, brilho âmbar). Isso mexe em várias telas e em ações que gravam dados; deve ser feito por tela, começando por Saldos e dívidas, e com autorização do dono do projeto.
+Ao tocar em uma conta em "Saldos e dívidas" (ou no botão "Detalhes"), o detalhe abre ali mesmo, sem trocar de página. Cada estilo abre de um jeito:
+
+- **Caderno** e visual original: a folha se desdobra por baixo dos cartões.
+- **Calmo**: painel lateral que entra pela direita (em telas até 700px vira folha que sobe de baixo).
+- **Feira**: folha de baixo com mola, contorno grosso e fundo escurecido.
+- **Noturno**: o painel troca a lista de contas, com brilho âmbar (em telas até 700px vira folha de baixo).
+
+Conteúdo: saldo calculado, gráfico simples da evolução do saldo no período (ou aviso quando só há um dia de movimento), barra "entrou / saiu", os 5 últimos movimentos e o botão "Ver extrato completo". É só leitura: usa os mesmos dados e contas do extrato, não grava nada.
+
+Arquivos:
+
+- `src/family/detalhe-saldo.ts` (+ `.test.ts`): funções puras `serieSaldo`, `caminhoLinha` e `parteEntradas`.
+- `src/family/detalhe-saldo.css`: base do painel e animações (todas desligadas com "reduzir movimento").
+- `src/family/estilos.css`: bloco "detalhe da conta: cada estilo abre de um jeito".
+- `src/family/app.ts`: função `accountDetailPanel`, estado `accountDetail*`, ações `account-detail` / `close-account-detail` e tecla Esc para fechar; o foco vai para o painel ao abrir e volta ao cartão ao fechar.
+- `tests/detalhe-saldo-browser.mjs` (`npm run test:detalhe-saldo`): testa os 5 estilos em 1440px, 390px e com movimento reduzido.
+
+## Ainda não implementado
+
+O mesmo detalhe no próprio lugar para cartões e faturas (com ações como "Já paguei") e os efeitos de marca (traço duplo ao pagar no Caderno, carimbo PAGO na Feira, aviso com "Desfazer" no Calmo, brilho âmbar no Noturno). As ações de pagamento gravam dados, então precisam de autorização do dono do projeto e devem ser feitas tela por tela.
 
 ## Como desligar tudo
 

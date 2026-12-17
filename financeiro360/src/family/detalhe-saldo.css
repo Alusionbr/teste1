@@ -1,0 +1,56 @@
+/* Detalhe de uma conta aberto no próprio lugar (Saldos e dívidas, no Início).
+   Base: folha que se desdobra logo acima dos saldos. Cada estilo muda a forma de abrir em estilos.css. */
+.account-cash-card[data-action="account-detail"] { cursor: pointer; }
+.account-cash-card.is-open { box-shadow: 0 0 0 2px var(--cash-accent, var(--green, #076a60)); }
+.account-cash-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+
+.account-detail { margin: 12px 0 14px; color: var(--e-ink, #16201e); }
+.account-detail:focus { outline: none; }
+.account-detail:focus-visible .account-detail-sheet { outline: 3px solid var(--e-accent-ink, #076a60); outline-offset: 3px; }
+.account-detail-scrim { display: none; }
+.account-detail-sheet { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--e-line, #d7e8e4); border-radius: 18px; background: var(--e-paper, #fff); color: var(--e-ink, #16201e); transform-origin: top center; }
+.account-detail-sheet > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.account-detail-sheet h4 { margin: 2px 0 0; font-size: 1.2rem; letter-spacing: -.02em; }
+.account-detail-sheet h5 { margin: 4px 0 0; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; color: var(--e-muted, #586563); }
+.account-detail-sheet .eyebrow { color: var(--e-muted, #586563); }
+.account-detail-total { display: grid; gap: 2px; }
+.account-detail-total > span { font-size: .82rem; color: var(--e-muted, #586563); }
+.account-detail-total strong { font-size: 1.9rem; line-height: 1.1; letter-spacing: -.03em; width: fit-content; }
+.account-detail-chart { height: 112px; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--e-accent, #076a60) 6%, var(--e-paper, #fff)); }
+.account-detail-chart svg { display: block; width: 100%; height: 100%; }
+.account-detail-chart .line { fill: none; stroke: var(--e-accent, #076a60); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.account-detail-chart .area { fill: color-mix(in srgb, var(--e-accent, #076a60) 14%, transparent); stroke: none; }
+.account-detail-chart circle { fill: var(--e-accent, #076a60); stroke: var(--e-paper, #fff); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.account-detail-empty { margin: 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, var(--e-accent, #076a60) 6%, var(--e-paper, #fff)); }
+.account-detail-split .bar { height: 10px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--e-neg, #b4362e) 28%, var(--e-paper, #fff)); }
+.account-detail-split .bar i { display: block; height: 100%; border-radius: 999px; background: var(--e-pos, #0e6655); }
+.account-detail-split p { display: flex; justify-content: space-between; gap: 10px; margin: 6px 0 0; font-size: .85rem; color: var(--e-muted, #586563); }
+.account-detail-split strong { color: var(--e-ink, #16201e); }
+.account-detail-rows { list-style: none; margin: 0; padding: 0; display: grid; }
+.account-detail-rows li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 2px; border-top: 1px solid var(--e-line, #d7e8e4); }
+.account-detail-rows li:first-child { border-top: 0; }
+.account-detail-rows b, .account-detail-rows small { display: block; }
+.account-detail-rows small { color: var(--e-muted, #586563); }
+.account-detail-rows strong { white-space: nowrap; }
+.account-detail-rows .positive, .account-detail-split .positive { color: var(--e-pos, #0e6655); }
+.account-detail-rows .negative { color: var(--e-neg, #b4362e); }
+.account-detail-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.account-detail-actions .primary, .account-detail-sheet > header .secondary { min-height: 44px; }
+
+/* abertura básica: a folha se desdobra de cima para baixo */
+.account-detail[data-enter="1"] .account-detail-sheet { animation: ad-unfold .5s cubic-bezier(.2, .7, .2, 1); }
+.account-detail[data-enter="1"] .account-detail-chart .line { stroke-dasharray: 1; }
+.account-detail[data-enter="1"] .account-detail-chart svg { animation: ad-reveal .85s ease-out .1s backwards; }
+@keyframes ad-unfold { from { opacity: 0; transform: perspective(900px) rotateX(-16deg) scaleY(.55); } to { opacity: 1; transform: none; } }
+@keyframes ad-reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes ad-drawer { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes ad-sheet-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes ad-spring { 0% { transform: translateY(100%); } 100% { transform: none; } }
+@keyframes ad-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ad-glow { 0% { filter: drop-shadow(0 0 0 transparent); } 40% { filter: drop-shadow(0 0 10px var(--e-accent)); } 100% { filter: drop-shadow(0 0 4px color-mix(in srgb, var(--e-accent) 60%, transparent)); } }
+@media (prefers-reduced-motion: reduce) {
+  .account-detail[data-enter="1"] .account-detail-sheet, .account-detail[data-enter="1"] .account-detail-chart svg, .account-detail[data-enter="1"] .account-detail-scrim { animation: none !important; }
+}
+/* garante o tamanho do total mesmo com regras gerais de "strong" do cartão de saldos */
+.account-cash-overview .account-detail .account-detail-total strong { font-size: 1.9rem; line-height: 1.1; }
+.account-cash-overview .account-detail .account-detail-total > span { font-size: .82rem; }

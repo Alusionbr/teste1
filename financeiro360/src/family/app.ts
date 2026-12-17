@@ -5,6 +5,7 @@ import "./cards.css";
 import "./feedback.css";
 import "./account-statement.css";
 import "./money-routes.css";
+import "./detalhe-saldo.css";
 import "./estilos.css";
 import { mountMoneyRoutes, newRouteState, type MoneyRouteState } from "./money-routes.ts";
 import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
@@ -48,6 +49,7 @@ import {
   aplicarAparencia, comCor, corEscolhida, coresSugeridas, estiloInfo, estilos, lerAparencia, normalizarCor, normalizarEstilo,
   proximoEstilo, salvarAparencia, temaEfetivo, type Aparencia,
 } from "./estilos.ts";
+import { caminhoLinha, parteEntradas, serieSaldo } from "./detalhe-saldo.ts";
 import {
   financialSeries,
   financialTotals,
@@ -972,14 +974,28 @@ function accountsAtLogin(data: Data) {
   const cards = data.accounts.map((account) => {
     const view = accountStatement(data, account, viewer, range.start, range.end);
     if (!view) return "";
-    return `<article class="account-cash-card"><small>${account.owner_id === viewer.id ? "Minha conta" : esc(names(account.owner_id))}</small><b>${esc(account.name)}</b><strong>${view.current === null ? "Saldo não informado" : brl(view.current)}</strong><small data-account-base>${account.balance_date && account.opening_cents !== null ? `Saldo-base: <time datetime="${esc(account.balance_date)}">${esc(brDate(account.balance_date))}</time>` : "Sem saldo-base confirmado"}</small><small data-account-movement>${view.lastVisibleMovementDate ? `Último movimento visível: <time datetime="${esc(view.lastVisibleMovementDate)}">${esc(brDate(view.lastVisibleMovementDate))}</time>` : "Sem movimento visível"}</small><small>Entrou ${brl(view.incoming)} · Saiu ${brl(view.outgoing)}</small>${button("account-statement", "Ver extrato", "text-button", `data-id="${esc(account.id)}" aria-label="Ver extrato: ${esc(account.name)}"`)}</article>`;
+    return `<article class="account-cash-card${accountDetail === account.id ? " is-open" : ""}" data-action="account-detail" data-id="${esc(account.id)}"><small>${account.owner_id === viewer.id ? "Minha conta" : esc(names(account.owner_id))}</small><b>${esc(account.name)}</b><strong>${view.current === null ? "Saldo não informado" : brl(view.current)}</strong><small data-account-base>${account.balance_date && account.opening_cents !== null ? `Saldo-base: <time datetime="${esc(account.balance_date)}">${esc(brDate(account.balance_date))}</time>` : "Sem saldo-base confirmado"}</small><small data-account-movement>${view.lastVisibleMovementDate ? `Último movimento visível: <time datetime="${esc(view.lastVisibleMovementDate)}">${esc(brDate(view.lastVisibleMovementDate))}</time>` : "Sem movimento visível"}</small><small>Entrou ${brl(view.incoming)} · Saiu ${brl(view.outgoing)}</small><span class="account-cash-actions">${button("account-detail", accountDetail === account.id ? "Ocultar detalhes" : "Detalhes", "text-button", `data-id="${esc(account.id)}" aria-expanded="${accountDetail === account.id}" aria-controls="account-detail" aria-label="${accountDetail === account.id ? "Ocultar" : "Ver"} detalhes: ${esc(account.name)}"`)}${button("account-statement", "Ver extrato", "text-button", `data-id="${esc(account.id)}" aria-label="Ver extrato: ${esc(account.name)}"`)}</span></article>`;
   }).join("");
   const debts = data.debts.filter(own);
   const debt = debts.map((d) => debtRemaining(d, data.entries)).filter((n): n is number => n !== null);
   const unknownDebts = debts.length - debt.length;
   const knownDebtTotal = debt.reduce((sum, n) => sum + n, 0);
   const debtSummary = knownDebtTotal > 0 ? brl(knownDebtTotal) : unknownDebts ? "Saldo a conferir" : brl(0);
-  return `<section class="panel account-cash-overview" aria-label="Saldos e dívidas"><div class="panel-title"><div><span class="eyebrow">NA ENTRADA</span><h3>Saldos e dívidas</h3></div>${button("nav","Contas e dívidas","secondary",'data-page="accounts"')}</div><p class="fine">Saldos calculados pelo app; não são consulta ao banco. Entradas e saídas do período selecionado.</p><div class="account-cash-cards">${cards || '<p class="fine">Nenhuma conta disponível.</p>'}${debts.length ? `<article class="account-cash-card" data-debt-card><small>Separado do saldo das contas</small><b>Dívidas registradas</b><strong>${debtSummary}</strong><small>${unknownDebts ? `${knownDebtTotal > 0 ? "Total parcial. " : ""}${unknownDebts} ${unknownDebts === 1 ? "registro sem valor confirmado" : "registros sem valor confirmado"}.` : "Sem valores pendentes de conferência."}</small><small>Cheque especial fica na conta. Faturas ficam em Cartões.</small>${button("nav","Ver dívidas","text-button",'data-page="accounts"')}</article>` : ""}</div></section>`;
+  return `<section class="panel account-cash-overview" aria-label="Saldos e dívidas"${accountDetail ? " data-detail-open" : ""}><div class="panel-title"><div><span class="eyebrow">NA ENTRADA</span><h3>Saldos e dívidas</h3></div>${button("nav","Contas e dívidas","secondary",'data-page="accounts"')}</div><p class="fine">Saldos calculados pelo app; não são consulta ao banco. Entradas e saídas do período selecionado.</p>${accountDetailPanel(data, viewer, range)}<div class="account-cash-cards">${cards || '<p class="fine">Nenhuma conta disponível.</p>'}${debts.length ? `<article class="account-cash-card" data-debt-card><small>Separado do saldo das contas</small><b>Dívidas registradas</b><strong>${debtSummary}</strong><small>${unknownDebts ? `${knownDebtTotal > 0 ? "Total parcial. " : ""}${unknownDebts} ${unknownDebts === 1 ? "registro sem valor confirmado" : "registros sem valor confirmado"}.` : "Sem valores pendentes de conferência."}</small><small>Cheque especial fica na conta. Faturas ficam em Cartões.</small>${button("nav","Ver dívidas","text-button",'data-page="accounts"')}</article>` : ""}</div></section>`;
+}
+function accountDetailPanel(data: Data, viewer: { id: string; admin: boolean }, range: { start: string; end: string }) {
+  const account = data.accounts.find((item) => item.id === accountDetail);
+  if (!account) return "";
+  const view = accountStatement(data, account, viewer, range.start, range.end);
+  if (!view) return "";
+  const titles: Record<Entry["kind"], string> = { income: "Receita", expense: "Despesa", transfer: "Transferência", card_payment: "Pagamento de fatura", debt_payment: "Pagamento de dívida" };
+  const linha = caminhoLinha(serieSaldo(view.rows), 320, 112);
+  const grafico = linha
+    ? `<div class="account-detail-chart private-amount" role="img" aria-label="Linha do saldo ao longo do período"><svg viewBox="0 0 320 112" preserveAspectRatio="none" aria-hidden="true"><path class="area" d="${linha.area}"/><path class="line" d="${linha.d}"/><circle cx="${linha.x.at(-1)!.toFixed(1)}" cy="${linha.y.at(-1)!.toFixed(1)}" r="4.5"/></svg></div>`
+    : `<p class="fine account-detail-empty">Ainda não há movimentos com saldo calculado neste período para desenhar a linha.</p>`;
+  const entrou = parteEntradas(view.incoming, view.outgoing);
+  const recentes = view.rows.slice(0, 5).map(({ entry, delta }) => `<li><div><b>${esc(entry.description || titles[entry.kind])}</b><small>${esc(dateShort(entry.date))} · ${esc(titles[entry.kind])}</small></div><strong class="${delta > 0 ? "positive" : "negative"}">${delta > 0 ? "+" : "−"} ${brl(Math.abs(delta))}</strong></li>`).join("");
+  return `<aside class="account-detail" id="account-detail" role="region" aria-labelledby="account-detail-title" tabindex="-1" data-enter="${accountDetailEnter ? "1" : "0"}"><button type="button" class="account-detail-scrim" data-action="close-account-detail" tabindex="-1" aria-hidden="true"></button><div class="account-detail-sheet"><header><div><span class="eyebrow">DETALHE DA CONTA</span><h4 id="account-detail-title">${esc(account.name)}</h4></div>${button("close-account-detail", "Fechar", "secondary", 'aria-label="Fechar detalhe da conta"')}</header><div class="account-detail-total"><span>Saldo calculado</span><strong>${view.current === null ? "Saldo não informado" : brl(view.current)}</strong></div>${grafico}<div class="account-detail-split" aria-label="Entradas e saídas do período"><div class="bar" aria-hidden="true"><i style="width:${entrou}%"></i></div><p><span>Entrou <strong>${brl(view.incoming)}</strong></span><span>Saiu <strong>${brl(view.outgoing)}</strong></span></p></div>${recentes ? `<h5>Últimos movimentos</h5><ul class="account-detail-rows">${recentes}</ul>` : `<p class="fine">Nenhum movimento visível neste período.</p>`}<div class="account-detail-actions">${button("account-statement", "Ver extrato completo", "primary", `data-id="${esc(account.id)}"`)}</div></div></aside>`;
 }
 function statementFor(account: Data["accounts"][number], data: Data) {
   const range = selectedRange("monthly");
@@ -1379,12 +1395,18 @@ function estiloSettings() {
     : button("set-style", "Usar um dos novos estilos", "text-button estilo-original", 'data-id="calmo"');
   return `<section class="panel estilo-settings"><h3>Estilo do app</h3><p>Toque em um estilo para trocar na hora. A escolha vale só para você, neste aparelho.</p><div class="estilo-cards" role="group" aria-label="Estilos do app">${cartoes}</div>${corBloco}${rodape}</section>`;
 }
+// Detalhe de uma conta, aberto no próprio lugar (Saldos e dívidas, no Início).
+let accountDetail = "";
+let accountDetailEnter = false;
+let accountDetailFocus: "painel" | "cartao" | "" = "";
+let pendingDetailCard = "";
 let routeState: MoneyRouteState | undefined;
 let unmountRoutes: (() => void) | undefined;
 function render() {
   unmountRoutes?.();
   unmountRoutes = undefined;
   if (!api.data) routeState = undefined;
+  if (page !== "overview" || !api.data) { accountDetail = ""; accountDetailFocus = ""; }
   const pref = api.data ? api.preferences : defaultPreferences();
   const surface = document.documentElement;
   const usuario = api.data ? api.me?.user_id : undefined;
@@ -1482,6 +1504,13 @@ function render() {
     for (const [id, tile] of tiles) if (!pref.dashboard_order.includes(id as DashboardWidget)) tile.hidden = true;
   }
   root.querySelectorAll<HTMLElement>(".flow-chart-scroll").forEach((chart) => { chart.scrollLeft = chart.scrollWidth; });
+  // Detalhe da conta: o foco vai para o painel ao abrir e volta ao botão da conta ao fechar.
+  if (accountDetailFocus === "painel") root.querySelector<HTMLElement>("#account-detail")?.focus({ preventScroll: false });
+  else if (accountDetailFocus === "cartao" && pendingDetailCard) {
+    const alvo = Array.from(root.querySelectorAll<HTMLElement>('button[data-action="account-detail"]')).find((el) => el.dataset.id === pendingDetailCard);
+    alvo?.focus();
+  }
+  accountDetailFocus = ""; accountDetailEnter = false;
   if (modal) {
     const dialog = root.querySelector<HTMLDialogElement>("dialog")!;
     dialog.removeAttribute("open");
@@ -1558,6 +1587,13 @@ function chooseSubcategory(chip: HTMLElement) {
 root.addEventListener("pointerdown", (event) => {
   const chip = (event.target as Element).closest<HTMLElement>('[data-action="pick-subcategory"]');
   if (chip) chooseSubcategory(chip);
+});
+// Esc fecha o detalhe da conta aberto no Início.
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || !accountDetail || busy || document.querySelector("dialog[open]")) return;
+  pendingDetailCard = accountDetail;
+  accountDetail = ""; accountDetailEnter = false; accountDetailFocus = "cartao";
+  render();
 });
 root.addEventListener("click", (event) => {
   const b = (event.target as Element).closest<HTMLElement>("[data-action]");
@@ -1902,6 +1938,16 @@ root.addEventListener("click", (event) => {
   }
   if (a === "reload") {
     void run(() => api.load(), "Dados atualizados.");
+    return;
+  }
+  if (a === "account-detail" || a === "close-account-detail") {
+    const abrir = a === "account-detail" && accountDetail !== id;
+    const antes = accountDetail;
+    accountDetail = abrir ? id : "";
+    accountDetailEnter = abrir;
+    accountDetailFocus = abrir ? "painel" : "cartao";
+    pendingDetailCard = abrir ? id : antes;
+    render();
     return;
   }
   if (a === "set-style" || a === "cycle-style") {
