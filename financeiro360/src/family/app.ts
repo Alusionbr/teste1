@@ -1222,6 +1222,9 @@ function entryForm(preset: Partial<Entry> = {}) {
     installments: 1,
     ...preset,
   };
+  // pagamento de fatura ou de parcela novo: se a pessoa tem uma única conta, já vem escolhida, para o saldo baixar
+  const donaDasContas = api.data!.accounts.filter((a) => a.owner_id === api.userId && own(a));
+  const contaPadrao = e.account_id ?? (!preset.id && (e.kind === "card_payment" || e.kind === "debt_payment") && donaDasContas.length === 1 ? donaDasContas[0].id : e.account_id);
   const conditional = (name: string, content: string, wide = false) =>
     `<div class="conditional-field ${wide ? "wide" : ""}" data-entry-field="${name}">${content}</div>`;
   return `<form id="entry-form" class="form-grid">${!e.id && (e.kind === "expense" || !e.kind) && api.allowed("entries") ? `<p class="wide batch-shortcut">Vai lançar mais de um gasto? ${button("open-batch", "Lançar vários de uma vez", "text-button")}</p>` : ""}${input("id", "hidden", e.id || "")}${field(
@@ -1258,7 +1261,7 @@ function entryForm(preset: Partial<Entry> = {}) {
     ]
       .map(([v, l]) => opt(v, l, e.status))
       .join("")}</select>`,
-  ))}${conditional("source", field("source_ref", "Referência / origem", input("source_ref", "text", e.source_ref || "", 'maxlength="160"'), true))}</div></details><p class="installment-preview wide" id="installment-preview" aria-live="polite"></p>${conditional("account", field("account_id", "Conta usada", `<select name="account_id">${accountOptions(e.account_id)}</select>`))}${conditional("target-account", field("target_account_id", "Conta de destino", `<select name="target_account_id">${accountOptions(e.target_account_id)}</select>`))}${conditional("invoice-month", field("invoice_month", "Qual fatura você pagou?", `<select name="invoice_month" data-selected="${esc(e.invoice_month || "")}">${cycleOptions(e.card_id, e.invoice_month, true)}</select>`))}${conditional("debt", field(
+  ))}${conditional("source", field("source_ref", "Referência / origem", input("source_ref", "text", e.source_ref || "", 'maxlength="160"'), true))}</div></details><p class="installment-preview wide" id="installment-preview" aria-live="polite"></p>${conditional("account", field("account_id", "Conta usada", `<select name="account_id">${accountOptions(contaPadrao)}</select>`))}${conditional("target-account", field("target_account_id", "Conta de destino", `<select name="target_account_id">${accountOptions(e.target_account_id)}</select>`))}${conditional("invoice-month", field("invoice_month", "Qual fatura você pagou?", `<select name="invoice_month" data-selected="${esc(e.invoice_month || "")}">${cycleOptions(e.card_id, e.invoice_month, true)}</select>`))}${conditional("debt", field(
     "debt_id",
     "Dívida (pagamento de principal)",
     `<select name="debt_id">${
@@ -2610,7 +2613,7 @@ root.addEventListener("submit", (event) => {
       for (const line of toSave) {
         await api.save("entries", {
           description: line.description, payee: null, amount_cents: line.amount!, date: line.date, due_date: null,
-          kind: "expense", category: line.category, subcategory: null, area: "household", shared: true, status: "paid",
+          kind: "expense", category: line.category, subcategory: null, area: "household", shared: !admin(), status: "paid",
           payment: line.payment, card_id: line.cardId, account_id: line.accountId, target_account_id: null, debt_id: null,
           debt_installment_number: null, installments: line.payment === "card" ? line.installments : 1,
           first_invoice_month: null, invoice_month: null, source_ref: null,
@@ -2972,6 +2975,9 @@ root.addEventListener("submit", (event) => {
             ? "card"
             : "cash";
       const existing = id ? api.data!.entries.find((e) => e.id === id) : null;
+      if (!id && (kind === "card_payment" || kind === "debt_payment") && !val(f, "account_id") &&
+          api.data!.accounts.some((a) => a.owner_id === api.userId && own(a)))
+        throw Error("Escolha de qual conta saiu o pagamento. Sem isso, o saldo da conta não diminui.");
       if (!id && kind !== "card_payment") {
         // mesmo cálculo do salvamento: quando o valor digitado é o de cada parcela, o total é valor × parcelas
         const typed = parseMoney(val(f, "amount")) ?? 0;

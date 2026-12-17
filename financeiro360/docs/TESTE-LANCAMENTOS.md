@@ -26,23 +26,27 @@ O teste de navegador usa só o botão "Explorar demonstração" (dados fictício
 Pelos formulários de verdade, conferindo Dinheiro, Contas, Cartões e Início:
 
 1. Gasto no Pix, no cartão à vista, parcelado informando o total e parcelado informando o valor de cada parcela.
-2. Conta a pagar (marcar como paga depois), receita, pagamento de fatura (parcial e total), pagamento de parcela de empréstimo e transferência entre contas.
+2. Conta a pagar (marcar como paga depois), receita, pagamento de fatura (parcial e total), pagamento de parcela de empréstimo (conta já escolhida, e obrigatória quando há duas contas) e transferência entre contas.
 3. Erros de validação (valor vazio, zero, letras, descrição vazia, data vazia, sem categoria, parcelas 0 e 49): nada é salvo.
 4. Aviso de lançamento repetido (recusar não salva).
 5. Editar valor e descrição, trocar Pix por cartão, excluir.
 6. Datas de fechamento (dia 10 e dia 11), parcelamento com centavos, escolher a fatura à mão, "Próxima fatura ›" e "‹ Fatura anterior", "Mudar fatura…", mudar de 3 para 6 parcelas, excluir compra parcelada.
-7. "Lançar vários de uma vez" (linha incompleta é recusada, depois salva), lançamento em revisão e confirmação, gasto rápido no cartão.
+7. "Lançar vários de uma vez" (linha incompleta é recusada, depois salva, e os lançamentos ficam privados para o administrador), lançamento em revisão e confirmação, gasto rápido no cartão.
 8. Nenhuma tela mostra `NaN`, `undefined` ou `Infinity` e a página não dá erro.
 
 ## O que foi encontrado
 
 **Corrigido.** O aviso "Já existe um lançamento parecido" não aparecia quando a compra parcelada era digitada pelo valor de cada parcela (por exemplo 3 × R$ 100,00). O aviso comparava R$ 100,00 com o total salvo (R$ 300,00) e deixava passar a repetição. Agora a comparação usa o mesmo total que será salvo (arquivo `src/family/app.ts`, no envio do formulário de lançamento).
 
-**Para decidir (não alterei, mexe em visibilidade):**
+**Corrigido também, a pedido do José:**
 
-1. Quem é administrador e lança um gasto da casa pelo formulário completo ("Lar / família") deixa o lançamento privado. Já o gasto rápido e o "Lançar vários" deixam o gasto da casa compartilhado com a família. O texto do documento `FAMILY-OPERATIONS.md` diz que o administrador decide compartilhar, então o formulário completo pode estar certo, mas os três caminhos se comportam de forma diferente. Decidir se o padrão do administrador para "Lar / família" deve ser compartilhado nos três.
-2. No pagamento de fatura e de parcela de empréstimo, o campo "Conta usada" começa em "Sem conta vinculada". Se a pessoa não escolher a conta, o pagamento entra em "Saiu das contas", mas o saldo de nenhuma conta diminui. Vale pensar em sugerir a conta do titular por padrão.
-3. No "Lançar vários", se uma linha falhar ao salvar no servidor, as anteriores já foram salvas e o formulário continua aberto. Só acontece com erro de rede ou de permissão.
+1. Pagamento de fatura e de parcela de empréstimo: a "Conta usada" agora já vem escolhida quando a pessoa tem uma única conta. Com mais de uma conta, a escolha fica com ela e o app não salva sem escolher ("Escolha de qual conta saiu o pagamento"). Antes o pagamento entrava em "Saiu das contas", mas nenhum saldo diminuía. A regra vale só para pagamento novo; editar um antigo continua livre.
+2. "Lançar vários": os lançamentos do administrador ficam privados até ele compartilhar (igual ao formulário completo). Para quem é membro da família, a despesa da casa continua compartilhada.
+
+**Para decidir (não alterei):**
+
+- O gasto rápido continua marcando "Da casa · compartilhado" quando o tipo é da casa, porque o próprio texto do campo diz isso. Se também deve ficar privado para o administrador, é uma linha em `app.ts` (formulário `quick-expense-form`, campo `shared`).
+- No "Lançar vários", se uma linha falhar ao salvar no servidor, as anteriores já foram salvas e o formulário continua aberto. Só acontece com erro de rede ou de permissão.
 
 ## Regras de saldo que podem parecer erro, mas são de propósito
 

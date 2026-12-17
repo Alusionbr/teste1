@@ -166,9 +166,9 @@ assert.equal(await campo("invoice_month").inputValue(), mesFatura);
 const valorSugerido = await campo("amount").inputValue();
 assert.ok(valorSugerido && num(`R$ ${valorSugerido}`) > 0, "o formulário sugere o valor que falta da fatura");
 const faturaSugerida = num(`R$ ${valorSugerido}`);
+assert.equal(await campo("account_id").inputValue(), "demo-account", "com uma única conta, o pagamento de fatura já vem com ela escolhida");
 await campo("amount").fill("40,00");
 await campo("date").fill(hoje);
-await campo("account_id").selectOption("demo-account");
 await salvar();
 assert.equal(await page.locator("dialog").count(), 0, `não salvou pagamento de fatura: ${await aviso()}`);
 let d7 = await dinheiro();
@@ -184,7 +184,7 @@ assert.ok(faturaSugerida >= 4000);
 await abrir("debt-payment", "demo-debt");
 assert.equal(num(`R$ ${await campo("amount").inputValue()}`), 25000, "sugere o valor da parcela");
 await campo("date").fill(hoje);
-await campo("account_id").selectOption("demo-account");
+assert.equal(await campo("account_id").inputValue(), "demo-account", "o pagamento de parcela também já vem com a conta");
 await salvar();
 assert.equal(await page.locator("dialog").count(), 0, `não salvou pagamento de dívida: ${await aviso()}`);
 let d8 = await dinheiro();
@@ -218,6 +218,16 @@ assert.equal(d9.entrou - d8.entrou, 0, "transferência não é receita");
 assert.equal(await saldoConta(), saldo0 - 10000 + 100000 - 4000 - 25000 - 20000, "sai da conta de origem");
 const saldoB = await (async () => { await ir("overview"); return num(await page.locator(".account-cash-card").filter({ hasText: "LT conta B" }).first().locator("strong").first().innerText()); })();
 assert.equal(saldoB, 20000, "entra na conta de destino");
+
+// 9b) com duas contas não há como adivinhar: a conta começa vazia e o pagamento só salva depois de escolher
+await abrir("debt-payment", "demo-debt");
+assert.equal(await campo("account_id").inputValue(), "", "com duas contas a escolha fica com a pessoa");
+await campo("amount").fill("10,00");
+await campo("date").fill(hoje);
+await salvar();
+assert.equal(await page.locator("dialog").count(), 1, "não salva sem escolher a conta");
+assert.match(await aviso(), /Escolha de qual conta/);
+await fechaSeAberto();
 
 // 10) Erros de validação: nada pode ser salvo
 const total = async () => { await ir("entries"); return Number((await page.locator(".entry-search span").innerText()).match(/\d+/)[0]); };
@@ -430,7 +440,11 @@ await linhaN(1, { amount: "22,00" });
 await page.locator('#batch-form button[type="submit"]').click();
 await page.waitForTimeout(250);
 assert.equal(await page.locator("dialog").count(), 0, `não salvou o lote: ${await aviso()}`);
-assert.match(await linhasDe("LT lote"), /LT lote A[\s\S]*LT lote B|LT lote B[\s\S]*LT lote A/);
+await linhasDe("LT lote");
+const textoLote = await page.locator("main").evaluate((m) => m.textContent);
+assert.match(textoLote, /LT lote A[\s\S]*LT lote B|LT lote B[\s\S]*LT lote A/);
+assert.equal((textoLote.match(/Privado/g) || []).length, 2, "os lançamentos do administrador feitos em lote ficam privados até ele compartilhar");
+assert.doesNotMatch(textoLote, /Compartilhado/);
 await limparBusca();
 
 // J) em revisão não entra nos totais até confirmar; conta a pagar vira paga ao confirmar
