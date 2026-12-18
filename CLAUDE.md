@@ -623,6 +623,18 @@ Sem `.lrc` (a maioria das músicas), `karaokeScrollPosition()` não destaca linh
 
 `openSong()` (`player.js`) busca a letra numa **cópia de trabalho** (`work`) e só aplica na música (`Object.assign`) se o pedido ainda é o atual (`openSongRequest`). As fontes preenchem o objeto que recebem; sem a cópia, uma resposta atrasada sobrescrevia a letra colada nesse meio-tempo. A tela de espera (`renderSearching`) sempre tem **Colar minha letra** e **Cancelar busca**, e avisa após `SEARCH_SLOW_MS` (20 s) que está lenta — a cadeia de fontes soma esperas e podia deixar a tela parada por minutos.
 
+### 16. A letra vem junto com o resultado da busca
+
+Apple, Deezer e MusicBrainz identificam a gravação mas não têm letra; o resultado deles abria "Encontrei a música, mas não a letra". Por isso `enrichResultsWithLyrics()` (`search-engine.js`), chamada por `search-ui.js` logo depois de a lista aparecer, confere no LRCLIB (`/api/search?track_name=…&artist_name=…`) os primeiros `ENRICH_LIMIT` (12) resultados sem letra, 4 por vez, e preenche o próprio resultado. Regras:
+
+- só o LRCLIB entra. Medido no navegador em 18/12/2026 (6 músicas): LRCLIB respondeu em ~0,3 s com letra nas 6; Vagalume, textyl, lyrist e simpmusic falham no navegador (CORS/fora do ar); lyrics.ovh (~5 s, 1 de 6) e LiriQo (~5 s, letra só dentro de `tracks`) ficam como reserva no clique, não na lista;
+- título e artista precisam bater (`pickOtherVersion`); sincronia só se a duração confere (±3 s); outra gravação recebe a letra sem sincronia e com `lyricNote` (`applyOtherVersion`);
+- cada acerto agenda uma reordenação (350 ms) — quem tem letra sobe; o resultado local continua na frente;
+- a busca nova invalida a anterior (`ativo()`), e fonte em pausa (`sourceCoolingDown("lrclib")`) interrompe o trabalho em vez de insistir;
+- nada é inventado: sem registro no LRCLIB, o resultado continua "buscar letra ao abrir".
+
+Teste: `node estante/tests/browser-enrich.js` (servidor na porta 8765).
+
 ## Modelo de dados
 
 ```js
@@ -700,6 +712,13 @@ Diagnóstico feito no navegador, na versão publicada, com a internet real (22/1
 - **Correção:** princípio 15. Colar/editar grava no repertório ativo; `openSong` trabalha numa cópia; a tela de busca ganhou **Colar minha letra** e **Cancelar busca** e o aviso de lentidão.
 - **Testes:** `node estante/tests/browser-paste.js` (servidor local na porta 8765; reproduz o relato, o cancelamento e a resposta atrasada). `backing-browser.js` passou a usar o Chromium do Playwright quando `/usr/bin/chromium` não existe.
 - **Limite conhecido:** a busca em si continua dependendo de LRCLIB/Vagalume/LiriQo/lyrics.ovh; quando todas estão lentas ou fora do ar, a saída é colar a letra.
+
+### 4.3.2 — Busca já traz a letra
+
+- **Pedido:** buscar a música e a letra já vir junto.
+- **Causa:** resultados de catálogo (Apple/Deezer) não têm letra; a letra só era procurada ao clicar, passando por uma cadeia de fontes lentas.
+- **Correção:** princípio 16. Medição das fontes feita no navegador real; só o LRCLIB serve para isso.
+- **Limite conhecido:** música que o LRCLIB não tem continua dependendo do clique (LiriQo, lyrics.ovh) ou de colar a letra.
 
 ## Ideias para evolução
 
