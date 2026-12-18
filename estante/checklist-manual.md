@@ -48,6 +48,12 @@ Rode antes de publicar qualquer alteração. Sirva o repositório por HTTP (`pyt
 ## 3. Letra colada e cifras
 
 - [ ] "Colar letra" abre o texto colado; linhas só com acordes viram cifras.
+- [ ] A letra colada entra no repertório ativo ("✓ Repertório" aparece) e continua lá ao trocar de música, voltar e fechar/abrir o app.
+- [ ] Música sem letra em nenhuma fonte → **Colar minha letra** → a mesma música (não uma cópia) passa a ter a letra; o repertório não ganha item repetido.
+- [ ] Colar sobre uma música que já tinha letra avisa "A anterior está em Versões" e a versão antiga pode ser restaurada.
+- [ ] Editar a letra de uma música aberta pela busca (fora do repertório) também a guarda no repertório.
+- [ ] Durante a busca de letra aparecem **Colar minha letra** e **Cancelar busca**; cancelar mostra "Busca cancelada." com **Tentar de novo**.
+- [ ] Com fontes lentas (DevTools → Network → throttling), depois de 20 s o título muda para "A busca está demorando…" sem perder os botões.
 - [ ] Colar um `.lrc` (com marcas `[00:12.30]`) habilita o botão **Sincro**.
 - [ ] Um `.lrc` com linha de acordes mostra as cifras e faz aparecer **Tom** e **Capo**; transpor funciona igual à letra comum.
 - [ ] Um `.lrc` com `[Refrão]` e `[Solo]` faz aparecer a tira de seções; os cabeçalhos `[ar:]`/`[ti:]`/`[offset:]` não viram linha na letra.

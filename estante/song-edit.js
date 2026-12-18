@@ -30,11 +30,67 @@ $("revisionHistoryBtn").addEventListener("click",openRevisionHistory);$("revisio
 function saveSongEdit(){
   if(!state.current)return;
   const texto=$("editText").value;if(!texto.trim())return notify("A letra não pode ficar vazia.");
+  let savedInSetlist=false;
   const i=state.setlist.findIndex(x=>x.id===state.current.id||sameSong(x,state.current)),previous=storedSong(i>=0?state.setlist[i]:state.current),sync=hasLRC(texto);
   const draft=storedSong({...state.current,title:$("editTitle").value.trim()||state.current.title,artist:$("editArtist").value.trim(),arrangementName:$("editArrangement").value.trim()||"Principal",lyrics:sync?"":texto,synced:sync?texto:""});
   if(i>=0){
     state.current=$("editScope").value==="setlist"?detachArrangement(draft,previous):updateArrangementEverywhere(draft,previous);
     state.setlist[i]=storedSong(state.current);saveSetlists();
-  }else state.current=draft;
-  $("songTitle").textContent=state.current.title||"Sem título";$("songArtist").textContent=(state.current.artist||"SEM ARTISTA").toUpperCase();stopAll();renderCurrentLyrics();renderList();updateSaveButton();$("editDialog").close();notify(`Arranjo salvo como revisão ${state.current.revision||1}.`,true);
+  }else{
+    // Música aberta pela busca: a edição é trabalho da pessoa e não pode ficar só
+    // na tela (trocar de música a apagava). Entra no repertório ativo.
+    const at=addUserSongToSetlist(draft);
+    state.current=at>=0?state.setlist[at]:draft;
+    savedInSetlist=at>=0;
+  }
+  $("songTitle").textContent=state.current.title||"Sem título";$("songArtist").textContent=(state.current.artist||"SEM ARTISTA").toUpperCase();stopAll();renderCurrentLyrics();renderList();updateSaveButton();$("editDialog").close();notify(savedInSetlist?`Letra salva no repertório “${activeSetlist().name}”.`:`Arranjo salvo como revisão ${state.current.revision||1}.`,true);
+}
+
+/*
+ * Letra que a PESSOA colou ou escreveu nunca fica só na tela.
+ *
+ * Antes, "Colar minha letra" abria uma música nova só em memória: ao trocar de
+ * música a letra sumia e a música original continuava sem letra, repetindo a
+ * busca demorada. Agora o texto é gravado no repertório ativo — na própria
+ * música, quando ela já está lá (nova revisão, desfazível em "Versões"), ou como
+ * item novo no fim da lista.
+ */
+let pasteTarget=null;
+// Abre o diálogo de colar. `song` é a música cuja letra faltou (tela "sem
+// letra" ou busca em andamento); sem ela, é uma música nova.
+function openPasteDialog(song){
+  pasteTarget=song||null;
+  $("pasteTitle").value=song?.title||"";$("pasteArtist").value=song?.artist||"";$("pasteText").value="";
+  $("pasteDialog").showModal();
+}
+// Põe no repertório ativo uma música que a pessoa escreveu. Devolve a posição
+// na lista, ou -1 se não deu para gravar (armazenamento cheio: o aviso já foi
+// dado por saveSetlists).
+function addUserSongToSetlist(draft){
+  const stored=storedSong(draft);
+  addSongToActive(stored);
+  return state.setlist.findIndex(x=>x.kind!=="note"&&x.arrangementId===stored.arrangementId);
+}
+function submitPastedLyrics(){
+  const text=$("pasteText").value,sync=hasLRC(text);
+  const title=$("pasteTitle").value.trim(),artist=$("pasteArtist").value.trim();
+  const base=pasteTarget?{...pasteTarget}:{};pasteTarget=null;
+  const fields={title:title||base.title||"Letra colada",artist,lyrics:sync?"":text,synced:sync?text:"",instrumental:false,source:"colado",lyricNote:"",lyricSources:[]};
+  // Mesma música já no repertório (a que faltou a letra ou uma de mesmo nome e
+  // artista): atualiza no lugar, em vez de duplicar.
+  const probe={...base,...fields};
+  const i=state.setlist.findIndex(x=>x.kind!=="note"&&((base.title&&(x.id&&base.id&&x.id===base.id||sameSong(x,base)))||sameSong(x,probe)));
+  let at=-1,message="";
+  if(i>=0){
+    const previous=storedSong(state.setlist[i]);
+    const revised=updateArrangementEverywhere(storedSong({...previous,...fields}),previous,"Letra colada");
+    state.setlist[i]=storedSong(revised);
+    if(saveSetlists()){at=i;message=previous.lyrics||previous.synced?"Letra atualizada. A anterior está em Versões.":"Letra salva no repertório."}
+  }else{
+    at=addUserSongToSetlist({...base,...fields});
+    if(at>=0)message=`Letra salva no repertório “${activeSetlist().name}”.`;
+  }
+  if(at>=0){state.currentIndex=at;openSong(state.setlist[at]);renderList();notify(message,true)}
+  // Sem gravar, ao menos mostra o que foi colado para a pessoa poder copiar.
+  else openSong(storedSong({...base,...fields}));
 }
