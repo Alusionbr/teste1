@@ -24,6 +24,7 @@
     return{kind:value.kind,id:text(value.id,80),title:text(value.title,100),duration:number(value.duration,0,86400),
       volume,follow:value.kind==="import"&&value.follow===true,offset:value.kind==="import"?number(value.offset,-120,120):0};
   }
+  const METERS=["2/4","3/4","4/4","5/4","6/8","7/8","12/8"];
   function normalizeSong(source={},withHistory=true){
     const kind=source.kind==="note"?"note":"song";
     if(kind==="note")return{id:text(source.id||uid("item"),80),kind,title:text(source.title||"Pausa",100),artist:"",duration:number(source.duration,0,86400),notes:text(source.notes,10000),status:STATUSES.includes(source.status)?source.status:"ready",createdAt:text(source.createdAt||new Date().toISOString(),40)};
@@ -35,13 +36,14 @@
     if(source.genre)song.genre=text(source.genre,60);
     if(source.rhythm)song.rhythm=text(source.rhythm,40);
     if(Number(source.bpm)>=40&&Number(source.bpm)<=240)song.bpm=Math.round(Number(source.bpm));
+    if(METERS.includes(source.meter))song.meter=source.meter;
     const backing=normalizeBacking(source.backing);
     if(backing)song.backing=backing;
     song.history=withHistory&&Array.isArray(source.history)?source.history.slice(-20).map(normalizeHistoryEntry):[];
     return song;
   }
   function normalizeSetlist(source={}){
-    return{id:text(source.id||uid("setlist"),80),name:text(source.name||"Repertório",60),date:text(source.date,20),archived:!!source.archived,createdAt:text(source.createdAt||new Date().toISOString(),40),updatedAt:text(source.updatedAt||new Date().toISOString(),40),songs:Array.isArray(source.songs)?source.songs.map(s=>normalizeSong(s)):[]};
+    return{id:text(source.id||uid("setlist"),80),name:text(source.name||"Repertório",60),date:text(source.date,20),time:/^\d{2}:\d{2}$/.test(source.time)?source.time:"",venue:text(source.venue,80),showNotes:text(source.showNotes,1000),archived:!!source.archived,createdAt:text(source.createdAt||new Date().toISOString(),40),updatedAt:text(source.updatedAt||new Date().toISOString(),40),songs:Array.isArray(source.songs)?source.songs.map(s=>normalizeSong(s)):[]};
   }
   function normalizeSession(source={}){
     return{id:text(source.id||uid("session"),80),setlistId:text(source.setlistId,80),startedAt:text(source.startedAt||new Date().toISOString(),40),endedAt:text(source.endedAt,40),notes:text(source.notes,10000),items:Array.isArray(source.items)?source.items.map(x=>({itemId:text(x.itemId,80),status:STATUSES.includes(x.status)?x.status:"learning",notes:text(x.notes,2000)})):[]};
@@ -100,7 +102,7 @@
     });
     return song;
   }
-  function packageSetlist(setlist,includeContent=true){const normalized=normalizeSetlist(setlist);return{kind:"estante-setlist",version:VERSION,createdAt:new Date().toISOString(),setlist:{...normalized,songs:normalized.songs.map(song=>includeContent?publicSong(song):{id:song.id,kind:song.kind,songId:song.songId,arrangementId:song.arrangementId,arrangementName:song.arrangementName,title:song.title,artist:song.artist,duration:song.duration,status:song.status,notes:song.notes,tags:song.tags,revision:song.revision})}}}
+  function packageSetlist(setlist,includeContent=true){const normalized=normalizeSetlist(setlist);delete normalized.showNotes;return{kind:"estante-setlist",version:VERSION,createdAt:new Date().toISOString(),setlist:{...normalized,songs:normalized.songs.map(song=>includeContent?publicSong(song):{id:song.id,kind:song.kind,songId:song.songId,arrangementId:song.arrangementId,arrangementName:song.arrangementName,title:song.title,artist:song.artist,duration:song.duration,status:song.status,notes:song.notes,tags:song.tags,revision:song.revision})}}}
 
   const api={VERSION,STATUSES,STATUS_LABELS,uid,fold,songIdentity,normalizeSong,normalizeSetlist,normalizeSession,migrate,libraryRecord,rebuildLibrary,revise,readiness,progress,newSession,finishSession,packageSetlist,clone};
   root.EstanteDomain=api;

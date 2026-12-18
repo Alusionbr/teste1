@@ -87,7 +87,7 @@ function renderCurrentLyrics(){
   renderSectionBar();
   applyAutoSpeed();
 }
-function renderPaper(){const p=$("paper");p.className="paper"+(state.lrc.length?" synced":"");p.innerHTML="";if(!state.lines.length){p.innerHTML='<div class="emptyPaper">Sem letra disponível para esta versão.</div>';return}state.lines.forEach((l,i)=>{const d=document.createElement("div");d.className="lineLyric "+(l.type==="chord"?"chord":l.type==="section"?"section":l.type==="blank"?"blank":"");d.dataset.i=i;d.textContent=l.type==="chord"?transposeLine(l.text,chordShift()):l.text;if(state.lrc.length)d.onclick=()=>tapSyncLine(i);p.appendChild(d)})}
+function renderPaper(){const p=$("paper");p.className="paper"+(state.lrc.length?" synced":"");p.innerHTML="";if(!state.lines.length){p.innerHTML='<div class="emptyPaper">Sem letra disponível para esta versão.</div>';return}state.lines.forEach((l,i)=>{const d=document.createElement("div");d.className="lineLyric "+(l.type==="chord"?"chord":l.type==="section"?"section":l.type==="blank"?"blank":"");d.dataset.i=i;if(l.type==="chord"&&typeof fillChordLine==="function")fillChordLine(d,transposeLine(l.text,chordShift()));else d.textContent=l.type==="chord"?transposeLine(l.text,chordShift()):l.text;if(state.lrc.length)d.onclick=()=>tapSyncLine(i);p.appendChild(d)});window.dispatchEvent(new Event("estante:paper-rendered"))}
 
 /*
  * Toque na letra sincronizada.
@@ -136,11 +136,13 @@ function stopTickIfIdle(){if(state.scrolling||state.syncing||state.karaoke)retur
 // karaokeStop() só pausa o vídeo — não apaga state.karaoke. stopAll() roda a
 // cada troca de música (openSong chama primeiro que tudo); se derrubasse o
 // modo, o karaokê se desligaria sozinho a cada música da fila.
-function stopAll(){EstanteBacking.stop();state.scrolling=false;state.syncing=false;stopTickIfIdle();lastActive=-1;syncOffset=0;pixelRest=0;$("paper").querySelectorAll(".active,.past").forEach(x=>x.classList.remove("active","past"));updateControls();releaseAwake();karaokeStop()}
+function stopAll(){EstanteBacking.stop();if(typeof stopMetronome==="function")stopMetronome();state.scrolling=false;state.syncing=false;stopTickIfIdle();lastActive=-1;syncOffset=0;pixelRest=0;$("paper").querySelectorAll(".active,.past").forEach(x=>x.classList.remove("active","past"));updateControls();releaseAwake();karaokeStop()}
 // Nenhum dos dois liga durante o karaokê: os três escreveriam no mesmo
 // scrollTop (ou no mesmo relógio) ao mesmo tempo — Rolar por velocidade,
 // Sincro pelo relógio interno, karaokê pelo relógio do vídeo.
-function toggleScroll(){if(state.karaoke||EstanteBacking.isFollowing())return;if(state.syncing)toggleSync();state.scrolling=!state.scrolling;if(state.scrolling){highlightVisibleLine();keepAwake();startTick()}else{stopTickIfIdle();releaseAwake()}updateControls()}
+// Com contagem ligada (Metrônomo › Contagem), o primeiro toque em Rolar conta
+// um ou dois compassos e só então começa a descer.
+function toggleScroll(){if(state.karaoke||EstanteBacking.isFollowing())return;if(!state.scrolling&&typeof countInBeforeScroll==="function"&&countInBeforeScroll())return;if(state.syncing)toggleSync();state.scrolling=!state.scrolling;if(state.scrolling){highlightVisibleLine();keepAwake();startTick()}else{stopTickIfIdle();releaseAwake()}updateControls()}
 function toggleSync(){if(state.karaoke||EstanteBacking.isFollowing())return;if(!state.lrc.length)return;if(state.scrolling)toggleScroll();state.syncing=!state.syncing;if(state.syncing){keepAwake();syncStart=performance.now()-syncOffset*1000;startTick()}else{stopTickIfIdle();releaseAwake()}updateControls()}
 // No karaokê o relógio é o do vídeo, não o interno (syncStart): reposicionar
 // tem de mandar o comando pro player, senão os dois relógios divergem — a
@@ -185,7 +187,7 @@ function atScrollEnd(){return $("paperViewport").scrollTop>=scrollDistance()-4}
 function exportSetlist(){
   const data=workspaceSnapshot();data.exportedAt=new Date().toISOString();data.setlist=state.setlist;
   const a=document.createElement("a"),blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
-  a.href=URL.createObjectURL(blob);a.download=`estante-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+  a.href=URL.createObjectURL(blob);a.download=`estante-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);window.dispatchEvent(new Event("estante:exported"));
 }
 /*
  * Importação. Aceita workspace v4, pacote compartilhado e os formatos antigos

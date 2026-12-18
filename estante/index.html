@@ -25,7 +25,7 @@
     document.documentElement.dataset.theme=p.theme||"hibrido-inteligente";
   } catch(e) { document.documentElement.dataset.theme="hibrido-inteligente"; }
   </script>
-  <script data-version="4.3.0">
+  <script data-version="4.4.0">
   // Executa no HTML novo, mesmo se o worker antigo ainda servir scripts antigos.
   (()=>{
     const version=document.currentScript.dataset.version;
@@ -64,12 +64,13 @@
     }).catch(stop);
   })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=4.3.0">
-  <link rel="stylesheet" href="./themes-v2.css?v=4.3.0">
+  <link rel="stylesheet" href="./styles.css?v=4.4.0">
+  <link rel="stylesheet" href="./themes-v2.css?v=4.4.0">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
-  <link rel="stylesheet" href="./backing.css?v=4.3.0">
+  <link rel="stylesheet" href="./backing.css?v=4.4.0">
+  <link rel="stylesheet" href="./tools.css?v=4.4.0">
 </head>
 <body>
 <div class="app">
@@ -109,6 +110,7 @@
         <button id="setlistDelete" type="button" class="remove" title="Apagar repertório" aria-label="Apagar repertório">×</button>
       </div>
     </div>
+    <div id="setlistShow" class="setlistShow" hidden></div>
 
     <div id="libraryTools" class="contextTools" hidden>
       <span id="librarySelection">Selecione arranjos para adicionar</span>
@@ -134,6 +136,7 @@
         <summary>Ferramentas e configurações</summary>
         <div class="sidebarExtraActions">
           <button id="sourcesBtn" type="button">Fontes</button>
+          <button id="pedalBtn" type="button">Pedaleira</button>
           <button id="shareBtn" type="button">Compartilhar</button>
           <button id="exportBtn" type="button">Exportar</button>
           <button id="importBtn" type="button">Importar</button>
@@ -153,11 +156,13 @@
       <div class="songMeta">
         <h1 id="songTitle">Nenhuma música aberta</h1>
         <p id="songArtist">Busque uma música ou cole sua própria letra</p>
+        <p id="songFacts" class="songFacts" hidden></p>
       </div>
       <div class="headerActions" id="headerActions">
         <button id="saveBtn">+ Repertório</button>
         <button id="editBtn" disabled>Editar letra</button>
         <button id="notesBtn" disabled>Anotações</button>
+        <button id="chordsBtn" type="button" disabled>Acordes</button>
         <button id="stageBtn">Modo palco</button>
         <button id="fullscreenBtn">Tela cheia</button>
         <button id="headerMoreBtn" type="button" aria-controls="headerActions" aria-expanded="false">Mais</button>
@@ -193,6 +198,8 @@
       <button class="pedal" id="syncBtn" disabled><span class="led"></span><b>Sincro</b></button>
       <button class="pedal" id="karaokeBtn"><span class="led"></span><b>Karaokê</b></button>
       <button class="pedal small" id="karaokeSettingsBtn" aria-label="Configurar karaokê" title="Configurar karaokê">⚙</button>
+      <button class="pedal" id="metroBtn" type="button" title="Metrônomo"><span class="led"></span><b>Metrônomo</b></button>
+      <button class="pedal small" id="metroSettingsBtn" type="button" aria-label="Configurar metrônomo" title="BPM, compasso e contagem">♩</button>
       <div class="control"><span>Vel.</span><button data-speed="-2">−</button><output id="speedOut">18</output><button data-speed="2">+</button><button id="autoBtn" class="auto" title="Calcular a velocidade pela duração da música">auto</button></div>
       <div class="control"><span>Letra</span><button data-font="-2">−</button><output id="fontOut">26</output><button data-font="2">+</button></div>
       <div class="control" id="keyControl" hidden><span>Tom</span><button data-key="-1">−</button><output id="keyOut">0</output><button data-key="1">+</button></div>
@@ -382,7 +389,12 @@
     <p><b>Imprimir:</b> gera a ordem do show em papel ou PDF, só a lista ou com as letras.</p>
     <p><b>Sem internet:</b> o resumo mostra quantas músicas estão prontas offline. Depois da primeira abertura o app pode ser instalado; a busca online precisa de rede, o conteúdo salvo não.</p>
     <p><b>Importar:</b> mostra o que vem no arquivo antes de mexer em qualquer coisa. <b>Adicionar</b> mantém o que já está no aparelho; <b>Substituir</b> troca tudo.</p>
-    <p><b>Atalhos:</b> Espaço rola/pausa; ← → muda música; Page Up/Down rola meia tela; P alterna palco; F tela cheia; Esc para.</p>
+    <p><b>Acordes:</b> com a música parada, toque numa cifra para ver o desenho no violão, ukulele ou teclado. <b>Acordes</b> no topo mostra todos os da música. O controle de Tom mostra o nome do tom (ex.: <b>A +2</b>) e os desenhos acompanham tom e capo. Cifra brasileira (7M, m7(b5), 7(9), D4, Bº) é entendida.</p>
+    <p><b>Metrônomo:</b> o pedal liga e desliga; ♩ abre BPM, compasso, toque no ritmo e volume. <b>Guardar nesta música</b> deixa o andamento no arranjo. Com <b>Contagem</b> ligada, Rolar conta 1 ou 2 compassos antes de descer.</p>
+    <p><b>Agenda do show:</b> em ✎ no repertório, informe data, horário, local e observações. O resumo mostra quantos dias faltam, e a impressão leva tudo.</p>
+    <p><b>Pedaleira:</b> em Ferramentas e configurações › Pedaleira, ensine qual pedal faz cada ação (rolar, próxima, meia tela, metrônomo…).</p>
+    <p><b>Backup:</b> se os repertórios ficarem muito tempo sem cópia, o Estante lembra de exportar. O arquivo deve ser guardado fora do aparelho.</p>
+    <p><b>Atalhos:</b> Espaço rola/pausa; ← → muda música; Page Up/Down rola meia tela; M metrônomo; P alterna palco; F tela cheia; Esc para.</p>
     <footer><button class="accent" value="default">Entendi</button></footer>
   </form>
 </dialog>
@@ -479,6 +491,13 @@
   <form method="dialog" class="modal" id="setlistForm">
     <header><h2 id="setlistDialogTitle">Novo repertório</h2><button value="cancel">×</button></header>
     <label>Nome<input id="setlistName" maxlength="60" placeholder="Ex.: Bar do Zé · sábado"></label>
+    <div class="showFields">
+      <label>Data do show<input id="setlistDate" type="date"></label>
+      <label>Horário<input id="setlistTime" type="time"></label>
+    </div>
+    <label>Local<input id="setlistVenue" maxlength="80" placeholder="Ex.: Bar do Zé, Rua das Flores 120"></label>
+    <label>Observações do show<textarea id="setlistShowNotes" class="shortText" maxlength="1000" placeholder="Ex.: passagem de som às 19h, entrada pelos fundos, 2 sets de 50 min"></textarea></label>
+    <p class="formHint">Data, local e observações ficam só neste aparelho: não vão no link compartilhado.</p>
     <footer><button value="cancel">Cancelar</button><button class="accent" value="default">Salvar</button></footer>
   </form>
 </dialog>
@@ -533,28 +552,84 @@
   </form>
 </dialog>
 
+<dialog id="chordsDialog" aria-labelledby="chordsTitle">
+  <form method="dialog" class="modal chordsModal">
+    <header><h2 id="chordsTitle">Acordes da música</h2><button value="cancel" aria-label="Fechar">×</button></header>
+    <div class="chordTabs" id="chordTabs" role="tablist" aria-label="Instrumento">
+      <button type="button" data-instrument="guitar">Violão</button>
+      <button type="button" data-instrument="ukulele">Ukulele</button>
+      <button type="button" data-instrument="keyboard">Teclado</button>
+    </div>
+    <p class="chordsKey" id="chordsKey"></p>
+    <div class="chordsGrid" id="chordsGrid"></div>
+    <p class="formHint">Toque numa cifra da letra, com a música parada, para ver só aquele acorde. Os desenhos acompanham o tom e o capo.</p>
+    <footer><button class="accent" value="default">Fechar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="metroDialog" aria-labelledby="metroTitle">
+  <form method="dialog" class="modal metroModal">
+    <header><h2 id="metroTitle">Metrônomo</h2><button value="cancel" aria-label="Fechar">×</button></header>
+    <div class="metroTempo">
+      <button type="button" data-bpm="-5" aria-label="Menos 5 BPM">−5</button>
+      <button type="button" data-bpm="-1" aria-label="Menos 1 BPM">−1</button>
+      <output id="metroBpmOut" aria-live="polite">100</output>
+      <button type="button" data-bpm="1" aria-label="Mais 1 BPM">+1</button>
+      <button type="button" data-bpm="5" aria-label="Mais 5 BPM">+5</button>
+    </div>
+    <div class="metroDots" id="metroDots" aria-hidden="true"></div>
+    <div class="metroActions">
+      <button type="button" id="metroTapBtn">Toque no ritmo</button>
+      <button type="button" class="accent" id="metroStartBtn">Tocar</button>
+    </div>
+    <div class="showFields">
+      <label>Compasso<select id="metroMeter"><option>2/4</option><option>3/4</option><option selected>4/4</option><option>5/4</option><option>6/8</option><option>7/8</option><option>12/8</option></select></label>
+      <label>Contagem antes de rolar<select id="metroCountIn"><option value="0">Sem contagem</option><option value="1">1 compasso</option><option value="2">2 compassos</option></select></label>
+    </div>
+    <label>Volume<input id="metroVolume" type="range" min="0" max="100" value="70"></label>
+    <p id="metroSongInfo"></p>
+    <footer><button type="button" id="metroSaveBtn">Guardar nesta música</button><button class="accent" value="default">Fechar</button></footer>
+  </form>
+</dialog>
+
+<dialog id="pedalDialog" aria-labelledby="pedalTitle">
+  <form method="dialog" class="modal">
+    <header><h2 id="pedalTitle">Pedaleira</h2><button value="cancel" aria-label="Fechar">×</button></header>
+    <p>Toque em <b>Ensinar</b> ao lado da ação e pise no pedal (ou aperte a tecla). Os atalhos padrão continuam valendo para o que você não ensinar.</p>
+    <div class="pedalList" id="pedalList"></div>
+    <p id="pedalStatus" class="formHint" role="status" aria-live="polite"></p>
+    <footer><button type="button" id="pedalResetBtn">Voltar tudo ao padrão</button><button class="accent" value="default">Pronto</button></footer>
+  </form>
+</dialog>
+
+<div id="chordPop" class="chordPop" role="dialog" aria-label="Desenho do acorde" hidden></div>
 <div id="printArea" aria-hidden="true"></div>
 <input id="importFile" type="file" accept="application/json,.json" hidden>
-<script src="./beats.js?v=4.3.0" defer></script>
-<script src="./domain.js?v=4.3.0" defer></script>
-<script src="./storage.js?v=4.3.0" defer></script>
-<script src="./core.js?v=4.3.0" defer></script>
-<script src="./search-engine.js?v=4.3.0" defer></script>
-<script src="./library.js?v=4.3.0" defer></script>
-<script src="./acervo.js?v=4.3.0" defer></script>
-<script src="./setlists.js?v=4.3.0" defer></script>
-<script src="./song-prefs.js?v=4.3.0" defer></script>
-<script src="./autoscroll.js?v=4.3.0" defer></script>
-<script src="./player.js?v=4.3.0" defer></script>
-<script src="./karaoke.js?v=4.3.0" defer></script>
-<script src="./song-edit.js?v=4.3.0" defer></script>
-<script src="./print.js?v=4.3.0" defer></script>
-<script src="./backing-audio.js?v=4.3.0" defer></script>
-<script src="./backing-ui.js?v=4.3.0" defer></script>
-<script src="./ui.js?v=4.3.0" defer></script>
-<script src="./search-ui.js?v=4.3.0" defer></script>
-<script src="./offline.js?v=4.3.0" defer></script>
-<script src="./bug-report.js?v=4.3.0" defer></script>
-<script src="./themes-v2.js?v=4.3.0" defer></script>
+<script src="./beats.js?v=4.4.0" defer></script>
+<script src="./domain.js?v=4.4.0" defer></script>
+<script src="./storage.js?v=4.4.0" defer></script>
+<script src="./core.js?v=4.4.0" defer></script>
+<script src="./search-engine.js?v=4.4.0" defer></script>
+<script src="./library.js?v=4.4.0" defer></script>
+<script src="./acervo.js?v=4.4.0" defer></script>
+<script src="./setlists.js?v=4.4.0" defer></script>
+<script src="./song-prefs.js?v=4.4.0" defer></script>
+<script src="./autoscroll.js?v=4.4.0" defer></script>
+<script src="./player.js?v=4.4.0" defer></script>
+<script src="./karaoke.js?v=4.4.0" defer></script>
+<script src="./song-edit.js?v=4.4.0" defer></script>
+<script src="./print.js?v=4.4.0" defer></script>
+<script src="./backing-audio.js?v=4.4.0" defer></script>
+<script src="./backing-ui.js?v=4.4.0" defer></script>
+<script src="./chords.js?v=4.4.0" defer></script>
+<script src="./chords-ui.js?v=4.4.0" defer></script>
+<script src="./metronome.js?v=4.4.0" defer></script>
+<script src="./pedals.js?v=4.4.0" defer></script>
+<script src="./show-info.js?v=4.4.0" defer></script>
+<script src="./ui.js?v=4.4.0" defer></script>
+<script src="./search-ui.js?v=4.4.0" defer></script>
+<script src="./offline.js?v=4.4.0" defer></script>
+<script src="./bug-report.js?v=4.4.0" defer></script>
+<script src="./themes-v2.js?v=4.4.0" defer></script>
 </body>
 </html>

@@ -146,10 +146,11 @@ function durationLabel(songs){
 }
 function renderSetlistBar(){
   const bar=$("setlistBar"),summary=$("setlistSummary"),showing=state.tab==="setlist"||state.tab==="rehearsal";
-  bar.hidden=!showing;summary.hidden=!showing;if(!showing)return;
+  bar.hidden=!showing;summary.hidden=!showing;if(!showing){if(typeof renderSetlistShow==="function")renderSetlistShow();return}
   const sel=$("setlistSelect");sel.textContent="";
-  state.setlists.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=`${s.archived?"Arquivado · ":""}${s.name} (${s.songs.filter(x=>x.kind!=="note").length})`;o.selected=s.id===state.activeSetlistId;sel.appendChild(o)});
+  state.setlists.forEach(s=>{const o=document.createElement("option");o.value=s.id;o.textContent=`${s.archived?"Arquivado · ":""}${s.name} (${s.songs.filter(x=>x.kind!=="note").length})${typeof setlistOptionSuffix==="function"?setlistOptionSuffix(s):""}`;o.selected=s.id===state.activeSetlistId;sel.appendChild(o)});
   const ready=EstanteDomain.readiness(state.setlist),progress=EstanteDomain.progress(state.setlist);
   summary.textContent=state.setlist.length?`${ready.total} músicas · ${durationLabel(state.setlist)} · offline ${ready.ready}/${ready.total} · ${progress.ready} prontas`:"Repertório vazio.";
   const archive=$("setlistArchive");if(archive)archive.textContent=activeSetlist()?.archived?"Desarquivar":"Arquivar";
+  if(typeof renderSetlistShow==="function")renderSetlistShow();
 }

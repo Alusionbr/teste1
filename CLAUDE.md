@@ -242,6 +242,8 @@ margem = lucro_bruto / receita_liquida
 
 ## Regras para próximas alterações
 
+0. Testes de navegador rodam no GitHub Actions (job `browser` de `estante-check.yml`), que guarda capturas de tela das ferramentas de palco no artefato `estante-capturas`. Localmente: servidor na porta 8765 servindo `estante/` e `node estante/tests/stage-tools-browser.js` com o Playwright instalado.
+
 Antes de alterar código:
 
 1. Leia `controle360/docs/regras-negocio.md`.
@@ -483,6 +485,12 @@ estante/
 ├── song-edit.js       # editar a letra de uma música já aberta
 ├── print.js           # impressão da ordem do show
 ├── ui.js              # eventos da interface, atalhos e compartilhamento
+├── chords.js          # teoria de acordes pura (UMD): notação brasileira, tom, desenhos de violão/ukulele/teclado
+├── chords-ui.js       # cifras tocáveis, nome do tom, linha da música e diálogo Acordes
+├── metronome.js       # metrônomo (Web Audio), bater o tempo, compassos e contagem antes de rolar
+├── pedals.js          # pedaleira ensinada: tecla → ação, salva no aparelho
+├── show-info.js       # agenda do show (data, horário, local, anotações) e lembrete de backup
+├── tools.css          # visual das ferramentas de palco
 ├── search-ui.js       # formulário de busca e modos de fonte
 ├── offline.js         # registra o service worker e avisa de versão nova
 ├── sw.js              # cache do casco do app
@@ -633,6 +641,14 @@ Sem `.lrc` (a maioria das músicas), `karaokeScrollPosition()` não destaca linh
   videoId,      // id do vídeo do YouTube usado no karaokê desta música
   videoOffset } // segundos: posição no VÍDEO onde a letra começa (introdução)
 ```
+
+Campos da 4.4.0: na música, `meter` (compasso, um de `METERS` em `domain.js`) ao lado do `bpm`; no repertório, `time` (HH:MM), `venue` (até 80) e `showNotes` (até 1000). `packageSetlist` tira `showNotes` do link compartilhado — passagem de som e contato são do músico, não de quem recebe.
+
+`estante:v4:tools` guarda preferências do aparelho das ferramentas de palco (instrumento do dicionário, volume e contagem do metrônomo, mapa da pedaleira, data do último backup). Leia e grave só por `toolPref`/`setToolPref` (`core.js`). Fica fora do backup e do link de propósito: pedal e volume são do aparelho.
+
+Eventos da 4.4.0: `renderPaper` dispara `estante:paper-rendered`, `updateControls` dispara `estante:controls-updated` e `exportSetlist` dispara `estante:exported`. Os módulos novos escutam esses eventos em vez de serem chamados de dentro de `player.js`.
+
+Cifra tocável: o toque numa cifra só abre o desenho com tudo parado. `chords-ui.js` marca no `pointerdown` (captura) se o toque parou rolagem, sincronia, karaokê ou playback, e nesse caso o clique não abre nada — vale o princípio de que encostar na letra só pausa.
 
 Outras chaves: `estante:v2:prefs` (preferências do aparelho — inclui `audioDelay`, o atraso da caixa Bluetooth, e `keyYT`, guardada só no aparelho como a do Vagalume) e `estante:v2:setlist` (formato antigo, mantido como backup após a migração).
 

@@ -195,3 +195,18 @@ Teste em 360–390 px de largura e num tablet, ou nas ferramentas de dispositivo
 ## 9. Migração
 
 - [ ] Com um `estante:v2:setlist` antigo no navegador, abrir o app cria o repertório "Repertório" com as mesmas músicas e mantém a chave antiga como backup.
+
+## Ferramentas de palco (4.4.0)
+
+- [ ] Abrir uma música com cifras: o botão de tom mostra o nome (ex.: **G**) e abaixo do título aparece a linha com tom, BPM e duração.
+- [ ] Com a música parada, tocar numa cifra abre o desenho; tocar fora, rolar a página ou Esc fecha.
+- [ ] Com a rolagem andando, tocar numa cifra só pausa (não abre o desenho).
+- [ ] Subir o tom +2 muda o nome (ex.: **A +2**) e as cifras; com capo 2, as cifras voltam às formas de G.
+- [ ] **Acordes** mostra um desenho por acorde diferente; as abas Violão, Ukulele e Teclado trocam os desenhos e a escolha fica salva.
+- [ ] **Metrônomo** toca e pisca; a tecla **M** liga e desliga.
+- [ ] No ♩: **Bater o tempo** mede o BPM; **Guardar nesta música** salva BPM e compasso e a linha da música atualiza.
+- [ ] Com contagem de 1 compasso, **Rolar** conta e depois rola; tocar **Rolar** durante a contagem cancela.
+- [ ] **Pedaleira**: ensinar uma tecla para **Próxima música** e apertá-la troca de música; **Restaurar padrão** volta às teclas originais.
+- [ ] Editar um repertório com data, horário, local e anotações: a linha do show aparece abaixo da barra e a impressão mostra esses dados.
+- [ ] Compartilhar o repertório: as anotações do show não vão no link.
+- [ ] No celular (390 px): **Acordes** aparece em **Mais** e o metrônomo em **Ajustes**, sem quebrar a pedaleira.
