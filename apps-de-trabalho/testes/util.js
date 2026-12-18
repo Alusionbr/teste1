@@ -1,0 +1,12 @@
+const {JSDOM}=require('jsdom');const fs=require('fs');
+exports.abrir=async(f,hash='')=>{const html=fs.readFileSync(__dirname+'/../'+f,'utf8').replace(/<link[^>]*>/g,'');
+ const errs=[];const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://x.test/'+(hash?'#'+hash:''),pretendToBeVisual:true,beforeParse(w){w.onerror=(m)=>errs.push(m);w.navigator.clipboard={writeText:async t=>{w.__copiado=t}};}});
+ await new Promise(r=>setTimeout(r,50));const w=dom.window;w.__errs=errs;
+ w.$=s=>w.document.querySelector(s);w.$$=s=>[...w.document.querySelectorAll(s)];
+ w.set=(s,v)=>{const e=w.$(s);e.value=v;e.dispatchEvent(new w.Event('input',{bubbles:true}));e.dispatchEvent(new w.Event('change',{bubbles:true}))};
+ w.clk=s=>{const e=typeof s==='string'?w.$(s):s;if(!e)throw new Error('sem '+s);e.click()};
+ w.ir=async h=>{w.location.hash=h;await new Promise(r=>setTimeout(r,20))};
+ return w};
+let ok=0,falha=0;exports.t=(n,c)=>{if(c){ok++}else{falha++;console.log('FALHOU:',n)}};
+exports.fim=()=>{console.log(ok+' ok, '+falha+' falhas');if(falha)process.exitCode=1};
+exports.espera=ms=>new Promise(r=>setTimeout(r,ms||20));

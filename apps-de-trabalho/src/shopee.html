@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shopee Vídeo: produtos e resultados</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/*@COMMON_CSS*/
+.lay{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:960px){.lay{grid-template-columns:minmax(0,1fr) minmax(0,360px)}}
+.prod{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.rk{font-size:28px;font-weight:800;font-stretch:112%;line-height:1;width:1.4em;color:var(--red)}
+.prod h3{margin:0}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mut)}
+.meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.kp{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.kp .card{padding:12px}
+.kp .lab{font-size:13px;color:var(--mut);font-weight:700}
+.dias{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:3px;margin:8px 0}
+.dias i{display:block;height:26px;border-radius:4px;background:var(--soft);border:1.5px solid var(--line)}
+.dias i.on{background:var(--ok);border-color:var(--ok)}
+.dias i.hj{outline:2px solid var(--ink);outline-offset:1px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Shopee Vídeo</h1><p class="sub">O que gravar hoje, o que deu resultado e quanto falta para as metas</p></div>
+  <span class="st" id="st">Carregando…</span>
+</header>
+<nav class="tabs"><a href="#hoje">Hoje</a><a href="#produtos">Produtos</a><a href="#resultados">Resultados</a><a href="#metas">Metas</a><a href="#backup">Backup</a></nav>
+<main>
+<section data-view="hoje">
+  <div class="lay">
+    <div>
+      <div class="row" style="justify-content:space-between;margin-bottom:6px"><h2 style="margin:0">O que gravar</h2><button class="p" id="bPostei">Registrar vídeo postado</button></div>
+      <p class="mut" style="font-size:14px">Ordem pela comissão na Shopee Vídeo e pelas vendas do anúncio. Confira a comissão no Portal de afiliados no dia de postar.</p>
+      <div id="fila"></div>
+    </div>
+    <aside>
+      <div class="card" id="hojeBox"></div>
+      <div class="card" style="margin-top:12px" id="vencBox"></div>
+      <div class="card" style="margin-top:12px">
+        <h3>Antes de postar</h3>
+        <div id="ckl"></div>
+      </div>
+    </aside>
+  </div>
+</section>
+<section data-view="produtos">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Produtos</h2><button class="p" id="bNovoP">Novo produto</button></div>
+  <div class="row" style="margin-bottom:10px"><input id="busca" placeholder="Buscar produto" style="max-width:320px"><select id="fStatus" style="max-width:200px"><option value="">Todos os status</option></select></div>
+  <div id="tabP"></div>
+</section>
+<section data-view="resultados">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Resultados dos vídeos</h2><button class="p" id="bNovoV">Registrar vídeo</button></div>
+  <div class="kp" id="kpR"></div>
+  <p class="note" style="margin-top:8px">Taxa de toque = toques ÷ visualizações. Conversão = pedidos ÷ toques. Atualize os números 48 horas depois de postar.</p>
+  <div id="tabV" style="margin-top:12px"></div>
+</section>
+<section data-view="metas">
+  <h2>Metas</h2>
+  <div class="card"><h3>Últimos 14 dias</h3><p class="mut" style="font-size:14px">Para subir de nível, o plano pede mais de 12 dias ativos em 2 semanas. Dia ativo é um dia com vídeo de pelo menos 10 segundos postado.</p><div class="dias" id="dias14"></div><div id="res14"></div></div>
+  <div class="card" style="margin-top:12px"><h3 id="m30t">Plano de 30 dias</h3><div id="m30"></div>
+  <details style="margin-top:10px"><summary>Mudar as metas</summary>
+  <form id="fMeta" class="cols" autocomplete="off" style="margin-top:8px">
+    <div class="f"><label for="mIni">Começa em</label><input id="mIni" type="date"></div>
+    <div class="f"><label for="mFim">Termina em</label><input id="mFim" type="date"></div>
+    <div class="f"><label for="mDias">Dias ativos</label><input id="mDias" inputmode="numeric"></div>
+    <div class="f"><label for="mVid">Vídeos</label><input id="mVid" inputmode="numeric"></div>
+    <div class="f"><label for="mPed">Pedidos</label><input id="mPed" inputmode="numeric"></div>
+    <div class="f"><label for="mMax">Máximo de vídeos por dia</label><input id="mMax" inputmode="numeric"></div>
+    <div class="f"><label for="mGap">Intervalo entre vídeos (horas)</label><input id="mGap" inputmode="decimal"></div>
+    <div class="f" style="align-self:end"><button class="p" type="submit">Salvar metas</button></div>
+  </form></details></div>
+</section>
+<section data-view="backup">
+  <h2>Backup</h2>
+  <p class="mut">Copie o backup para guardar no Drive. Para voltar, cole o texto e toque em Restaurar.</p>
+  <div class="row" style="margin-bottom:14px"><button class="p" id="bCopiar">Copiar backup</button><button class="q" id="bCopiarRel">Copiar resumo da semana</button></div>
+  <div class="f"><label for="bkT">Colar backup</label><textarea id="bkT" style="min-height:160px"></textarea></div>
+  <button id="bRest">Restaurar</button>
+</section>
+</main>
+<script>
+/*@COMMON_JS*/
+{
+const STATUS=['Ideia','Na fila','Gravado','Postado','Descartado'];
+const META0={ini:'2026-12-16',fim:'2027-01-14',dias:25,videos:25,pedidos:15,max:5,gap:2};
+const CHECK=['Um produto só no vídeo','Sem texto, preço ou #publi na tela','Vídeo com movimento, nada parado','Entre 15 e 25 segundos (mínimo 10)','Fecho falado: "toca no carrinho laranja"','Produto vinculado no vídeo antes de publicar','Comissão conferida hoje no Portal','Duas horas desde o último vídeo'];
+const SEED=[
+ {id:'p-fechadura-knup',nome:'Fechadura digital Knup',preco:212.88,taxa:13,vendas:'497',data:'2026-12-16',hora:'19:30',status:'Na fila',gancho:'Esqueceu a chave de novo?'},
+ {id:'p-kit-whey',nome:'Kit whey Black Skull com camiseta',preco:139.43,comissaoManual:24.40,vendas:'640',data:'2026-12-17',hora:'18:30',status:'Na fila'},
+ {id:'p-mochila',nome:'Mochila expansível',preco:118.58,taxa:14,vendas:'2 mil+',data:'2026-12-18',hora:'19:30',status:'Na fila'},
+ {id:'p-liquidificador',nome:'Liquidificador portátil Fresh Juice',preco:115.64,taxa:13,vendas:'4 mil+',data:'2026-12-19',hora:'11:00',status:'Na fila'},
+ {id:'p-pipoqueira',nome:'Pipoqueira sem óleo',preco:69.53,comissaoManual:11.47,vendas:'8 mil+',data:'2026-12-20',hora:'17:00',status:'Na fila'},
+ {id:'p-camera',nome:'Câmera mini Wi-Fi 4K',preco:154.67,taxa:11,vendas:'308',data:'2026-12-21',hora:'19:30',status:'Na fila'},
+ {id:'p-creatina',nome:'Creatina Dark Lab 300 g',preco:39.90,taxa:31,vendas:'100 mil+',data:'2026-12-22',hora:'19:30',status:'Na fila',notas:'Alternativa para 22/12 junto com a fechadura de gancho.'}
+].concat(['Cozedor de ovos','Mop','Principia PS-01','Principia CH-01','Conjunto fitness','Guirlanda','Caminho de mesa','Tapete Arizona','Cobre-leito Paris','iLike S11'].map(n=>({id:'p-ja-'+n.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'-'),nome:n,status:'Postado',notas:'Já tem vídeo. Não repetir sem um gancho novo.'})));
+SEED.forEach(p=>{if(p.status==='Na fila')p.conferidoEm='2026-12-15'});
+let prods=[],vids=[],meta=Object.assign({},META0);
+const Sh={
+  vendas(v){if(typeof v==='number')return v;const s=String(v||'').toLowerCase().replace(/\s/g,'').replace('+','');if(!s)return 0;const m=s.match(/^([\d.,]+)(mil|k)?$/);if(!m)return 0;let n=num(m[1]);if(!isFinite(n))return 0;if(m[2])n*=1000;return n},
+  comissao(p){const m=num(p.comissaoManual);if(isFinite(m)&&m>0)return r2(m);const pr=num(p.preco),t=num(p.taxa);if(!isFinite(pr)||!isFinite(t))return NaN;return r2(pr*Math.max(0,t-1.5)/100)},
+  score(p){const c=Sh.comissao(p);if(!isFinite(c))return 0;return c*Math.log10(Sh.vendas(p.vendas)+10)},
+  min(h){const m=String(h||'').match(/^(\d{1,2}):(\d{2})/);return m?+m[1]*60+ +m[2]:NaN},
+  avisos(v,lista,cfg){const out=[];const dia=lista.filter(x=>x.data===v.data&&x.id!==v.id);if(dia.length+1>cfg.max)out.push('Este seria o vídeo nº '+(dia.length+1)+' do dia. O plano diz no máximo '+cfg.max+'.');
+    const m=Sh.min(v.hora);if(isFinite(m))for(const x of dia){const d=Math.abs(Sh.min(x.hora)-m);if(isFinite(d)&&d<cfg.gap*60){out.push('Menos de '+String(cfg.gap).replace('.',',')+' h de distância do vídeo das '+x.hora+'.');break}}
+    if(v.produtoId&&lista.some(x=>x.produtoId===v.produtoId&&x.id!==v.id))out.push('Este produto já tem vídeo. Use um gancho diferente.');return out},
+  ativos(lista,ini,fim){return new Set(lista.filter(v=>v.data>=ini&&v.data<=fim).map(v=>v.data))}
+};
+window.Sh=Sh;
+const st=ligarStatus($('#st'));
+const pNome=id=>{const p=prods.find(x=>x.id===id);return p?p.nome:'Produto removido'};
+const link=u=>/^https:\/\//i.test(u||'')?'<a href="'+esc(u)+'" target="_blank" rel="noopener">abrir no Portal</a>':'';
+function fila(){const c=prods.filter(p=>p.status==='Ideia'||p.status==='Na fila').map(p=>({p,s:Sh.score(p),c:Sh.comissao(p)})).sort((a,b)=>(a.p.data||'9')===(b.p.data||'9')?b.s-a.s:(a.p.data||'9999').localeCompare(b.p.data||'9999'));
+  const h=hoje();
+  if(!c.length){$('#fila').innerHTML='<div class="empty"><p>Nenhum produto na fila.</p><p class="note">Os 7 produtos da fila de 16 a 22/12 e os que já têm vídeo podem entrar de uma vez, com as comissões vistas em 15/12.</p>'+(prods.length?'':'<button class="p" id="bSeed">Carregar a fila de 16 a 22/12</button>')+'</div>';const b=$('#bSeed');if(b)b.onclick=semear;return}
+  $('#fila').innerHTML=c.map((x,i)=>{const p=x.p,velho=p.conferidoEm!==h,atras=p.data&&p.data<h;
+    return '<div class="prod"><div class="rk">'+(i+1)+'</div><div><h3>'+esc(p.nome)+'</h3><div class="meta"><span>comissão <b>'+brl(x.c)+'</b></span><span>vendas <b>'+esc(p.vendas||'—')+'</b></span>'+(p.data?'<span>'+(atras?'<b class="bad">':'<b>')+fmtData(p.data)+(p.hora?' '+esc(p.hora):'')+'</b></span>':'')+'<span>'+esc(p.status)+'</span></div>'+
+    (p.gancho?'<div style="font-size:14px;margin-top:4px">Gancho: '+esc(p.gancho)+'</div>':'')+
+    (velho?'<div class="note wa" style="margin-top:2px">Comissão vista '+(p.conferidoEm?'em '+fmtData(p.conferidoEm):'nunca')+'. Confira hoje antes de gravar.</div>':'<div class="note ok">Comissão conferida hoje.</div>')+
+    '</div><div class="row" style="flex-direction:column;align-items:stretch;gap:6px"><button class="sm" data-conf="'+esc(p.id)+'">Conferi hoje</button><button class="sm q" data-ed="'+esc(p.id)+'">Editar</button>'+link(p.link)+'</div></div>'}).join('')}
+function hojeBox(){const h=hoje(),dv=vids.filter(v=>v.data===h).sort((a,b)=>(a.hora||'').localeCompare(b.hora||''));const ult=dv.filter(v=>isFinite(Sh.min(v.hora))).pop();
+  let prox='Pode postar quando quiser.';if(dv.length>=meta.max)prox='Você já chegou a '+meta.max+' vídeos hoje. Os próximos ficam para amanhã.';else if(ult){const m=Sh.min(ult.hora)+meta.gap*60;prox=m>=24*60?'O próximo fica para amanhã.':'Próximo vídeo a partir das '+pad(Math.floor(m/60))+':'+pad(Math.round(m%60))+'.'}
+  $('#hojeBox').innerHTML='<h3>Hoje, '+fmtDataLonga(h)+'</h3><div class="big">'+dv.length+'<span class="mut" style="font-size:18px"> de '+meta.max+' vídeos</span></div><p style="margin-top:8px">'+prox+'</p>'+(dv.length?'<div class="note">'+dv.map(v=>esc(v.hora||'--:--')+' '+esc(pNome(v.produtoId))).join('<br>')+'</div>':'<p class="note">Um vídeo hoje já conta como dia ativo.</p>')}
+function vencedores(){const de=addDias(hoje(),-7),l=vids.filter(v=>v.data>=de&&num(v.views)>0).map(v=>({v,tt:(num(v.toques)||0)/num(v.views),pd:num(v.pedidos)||0})).sort((a,b)=>b.pd-a.pd||b.tt-a.tt).slice(0,2);
+  $('#vencBox').innerHTML='<h3>Vencedores da semana</h3>'+(l.length?'<p class="note">Grave um segundo vídeo destes com o gancho B.</p>'+l.map(x=>'<div class="ln" style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dotted var(--line)"><span>'+esc(pNome(x.v.produtoId))+'</span><b>'+x.pd+' pedidos · '+pct(x.tt)+'</b></div>').join(''):'<p class="note">Registre visualizações, toques e pedidos dos vídeos para ver quais repetir.</p>')}
+function tabP(){const q=$('#busca').value.trim().toLowerCase(),fs=$('#fStatus').value;const l=prods.filter(p=>(!fs||p.status===fs)&&(!q||(p.nome||'').toLowerCase().includes(q))).sort((a,b)=>Sh.score(b)-Sh.score(a));
+  if(!prods.length){$('#tabP').innerHTML='<div class="empty"><p>Nenhum produto cadastrado.</p><button class="p" id="bSeed2">Carregar a fila de 16 a 22/12</button></div>';$('#bSeed2').onclick=semear;return}
+  $('#tabP').innerHTML=l.length?'<table class="stack"><thead><tr><th>Produto</th><th class="n">Preço</th><th class="n">Comissão no vídeo</th><th>Vendas</th><th>Status</th><th>Vídeos</th><th></th></tr></thead><tbody>'+l.map(p=>'<tr><td data-l="Produto"><b>'+esc(p.nome)+'</b>'+(p.notas?'<div class="note">'+esc(p.notas)+'</div>':'')+'</td><td class="n" data-l="Preço">'+(isFinite(num(p.preco))?brl(num(p.preco)):'')+'</td><td class="n" data-l="Comissão">'+(isFinite(Sh.comissao(p))?brl(Sh.comissao(p)):'')+'</td><td data-l="Vendas">'+esc(p.vendas||'')+'</td><td data-l="Status">'+esc(p.status)+'</td><td data-l="Vídeos">'+vids.filter(v=>v.produtoId===p.id).length+'</td><td><button class="sm q" data-ed="'+esc(p.id)+'">Editar</button></td></tr>').join('')+'</tbody></table>':'<p class="mut">Nada com esse filtro.</p>'}
+function tabV(){const l=vids.slice().sort((a,b)=>(b.data+(b.hora||'')).localeCompare(a.data+(a.hora||'')));
+  const s=k=>l.reduce((a,v)=>a+(num(v[k])||0),0),V=s('views'),T=s('toques'),P=s('pedidos'),C=s('comissao');
+  $('#kpR').innerHTML=[['Vídeos',l.length],['Visualizações',V.toLocaleString('pt-BR')],['Taxa de toque',V?pct(T/V):'—'],['Conversão',T?pct(P/T):'—'],['Pedidos',P],['Comissão',brl(C)],['Por mil visualizações',V?brl(C/V*1000):'—']].map(([a,b])=>'<div class="card"><div class="lab">'+a+'</div><div style="font-size:24px;font-weight:800">'+b+'</div></div>').join('');
+  $('#tabV').innerHTML=l.length?'<table class="stack"><thead><tr><th>Data</th><th>Produto</th><th class="n">Visualizações</th><th class="n">Toques</th><th class="n">Taxa de toque</th><th class="n">Pedidos</th><th class="n">Comissão</th><th></th></tr></thead><tbody>'+l.map(v=>{const vv=num(v.views),tt=num(v.toques);return '<tr><td data-l="Data">'+fmtData(v.data)+' '+esc(v.hora||'')+'</td><td data-l="Produto">'+esc(pNome(v.produtoId))+(v.gancho?' <span class="chip">gancho '+esc(v.gancho)+'</span>':'')+'</td><td class="n" data-l="Visualizações">'+(isFinite(vv)?vv.toLocaleString('pt-BR'):'')+'</td><td class="n" data-l="Toques">'+(isFinite(tt)?tt:'')+'</td><td class="n" data-l="Taxa de toque">'+(vv>0&&isFinite(tt)?pct(tt/vv):'')+'</td><td class="n" data-l="Pedidos">'+esc(v.pedidos??'')+'</td><td class="n" data-l="Comissão">'+(isFinite(num(v.comissao))?brl(num(v.comissao)):'')+'</td><td><button class="sm q" data-edv="'+esc(v.id)+'">Editar</button></td></tr>'}).join('')+'</tbody></table>':'<div class="empty"><p>Nenhum vídeo registrado ainda.</p></div>'}
+function metas(){const h=hoje(),ini=addDias(h,-13),at=Sh.ativos(vids,ini,h);let d='';for(let i=0;i<14;i++){const x=addDias(ini,i);d+='<i class="'+(at.has(x)?'on':'')+(x===h?' hj':'')+'" title="'+fmtData(x)+'"></i>'}$('#dias14').innerHTML=d;
+  const pv=vids.filter(v=>v.data>=ini&&v.data<=h).reduce((a,v)=>a+(num(v.pedidos)||0),0);
+  $('#res14').innerHTML='<p><b>'+at.size+(at.size===1?' dia ativo':' dias ativos')+'</b> de 14. '+(at.size>12?'<span class="ok">Meta de mais de 12 dias cumprida.</span>':'Faltam '+(13-at.size)+' para passar de 12.')+'</p><p class="note">Pedidos vindos de vídeo nesses 14 dias: '+pv+'. O plano também pede mais de 20 pedidos de conteúdo e mais de 300 pedidos no total. Confira os números oficiais no Portal.</p>';
+  const a30=Sh.ativos(vids,meta.ini,meta.fim),v30=vids.filter(v=>v.data>=meta.ini&&v.data<=meta.fim),p30=v30.reduce((a,v)=>a+(num(v.pedidos)||0),0),tot=diasEntre(meta.ini,meta.fim)+1,pass=Math.max(0,Math.min(tot,diasEntre(meta.ini,h)+1));
+  $('#m30t').textContent='Plano de '+fmtData(meta.ini)+' a '+fmtData(meta.fim);
+  const bar=(t,v,m)=>'<div style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>'+t+'</b><span>'+v+' de '+m+'</span></div><div class="bar g"><i style="width:'+Math.min(100,m?v/m*100:0)+'%"></i></div></div>';
+  $('#m30').innerHTML='<p class="note">Dia '+pass+' de '+tot+'.</p>'+bar('Dias ativos',a30.size,meta.dias)+bar('Vídeos',v30.length,meta.videos)+bar('Pedidos',p30,meta.pedidos);
+  $('#mIni').value=meta.ini;$('#mFim').value=meta.fim;$('#mDias').value=meta.dias;$('#mVid').value=meta.videos;$('#mPed').value=meta.pedidos;$('#mMax').value=meta.max;$('#mGap').value=String(meta.gap).replace('.',',')}
+function semear(){SEED.forEach(p=>{const v=Object.assign({},p);delete v.id;Store.salvar('produtos',p.id,v)});toast('Produtos carregados')}
+function render(){prods=Store.todos('produtos');vids=Store.todos('videos');meta=Object.assign({},META0,Store.um('config','main')||{});fila();hojeBox();vencedores();tabP();tabV();metas()}
+const fv=v=>v==null||v===''?'':String(v).replace(/^(\d+)\.(\d+)$/,'$1,$2');
+function formP(id){const p=id?prods.find(x=>x.id===id):{status:'Ideia'};if(!p)return;
+  const m=modal('<h3>'+(id?'Editar produto':'Novo produto')+'</h3><form id="fp" autocomplete="off"><div class="f"><label for="pn">Nome</label><input id="pn" value="'+esc(p.nome||'')+'"></div>'+
+  '<div class="cols"><div class="f"><label for="pp">Preço (R$)</label><input id="pp" inputmode="decimal" value="'+esc(fv(p.preco))+'"></div><div class="f"><label for="pt">Comissão do cartão no Portal (%)</label><input id="pt" inputmode="decimal" value="'+esc(fv(p.taxa))+'"></div><div class="f"><label for="pm">Ou a comissão em reais que o Portal mostra</label><input id="pm" inputmode="decimal" value="'+esc(fv(p.comissaoManual))+'"></div><div class="f"><label for="pv">Vendas do anúncio</label><input id="pv" placeholder="Ex.: 8 mil+" value="'+esc(p.vendas||'')+'"></div></div>'+
+  '<p class="note" id="pcalc"></p>'+
+  '<div class="cols"><div class="f"><label for="ps">Status</label><select id="ps">'+STATUS.map(s=>'<option'+(s===p.status?' selected':'')+'>'+s+'</option>').join('')+'</select></div><div class="f"><label for="pd">Dia de postar</label><input id="pd" type="date" value="'+esc(p.data||'')+'"></div><div class="f"><label for="ph">Horário</label><input id="ph" type="time" value="'+esc(p.hora||'')+'"></div><div class="f"><label for="pc">Comissão conferida em</label><input id="pc" type="date" value="'+esc(p.conferidoEm||'')+'"></div></div>'+
+  '<div class="f"><label for="pg">Gancho</label><input id="pg" value="'+esc(p.gancho||'')+'"></div><div class="f"><label for="pl">Link do produto no Portal (https)</label><input id="pl" value="'+esc(p.link||'')+'"></div><div class="f"><label for="po">Notas</label><textarea id="po">'+esc(p.notas||'')+'</textarea></div>'+
+  '<div class="row end">'+(id?'<button type="button" class="q danger" id="pdel">Excluir</button>':'')+'<button type="button" class="q" data-fechar>Cancelar</button><button class="p" type="submit">Salvar</button></div></form>');
+  const calc=()=>{const c=Sh.comissao({preco:$('#pp',m.el).value,taxa:$('#pt',m.el).value,comissaoManual:$('#pm',m.el).value});$('#pcalc',m.el).textContent=isFinite(c)?'Comissão no vídeo: '+brl(c)+' por venda (taxa do cartão menos 1,5 ponto).':'Preencha o preço e a taxa, ou a comissão em reais.'};calc();$('#fp',m.el).addEventListener('input',calc);
+  $('#fp',m.el).onsubmit=e=>{e.preventDefault();const n=$('#pn',m.el).value.trim();if(!n){toast('Dê um nome ao produto');return}const g=k=>{const v=num($(k,m.el).value);return isFinite(v)?v:''};
+    const o={nome:n,preco:g('#pp'),taxa:g('#pt'),comissaoManual:g('#pm'),vendas:$('#pv',m.el).value.trim(),status:$('#ps',m.el).value,data:$('#pd',m.el).value,hora:$('#ph',m.el).value,conferidoEm:$('#pc',m.el).value,gancho:$('#pg',m.el).value.trim(),link:$('#pl',m.el).value.trim(),notas:$('#po',m.el).value.trim()};
+    Store.salvar('produtos',id||uid(),o);m.close();toast('Produto salvo')};
+  const d=$('#pdel',m.el);if(d)d.onclick=()=>{m.close();confirmar('Excluir "'+p.nome+'"? Os vídeos dele ficam no histórico.',()=>{Store.apagar('produtos',id);toast('Excluído')})}}
+function formV(id,prodId){const v=id?vids.find(x=>x.id===id):{data:hoje(),hora:pad(new Date().getHours())+':'+pad(new Date().getMinutes()),produtoId:prodId||''};if(!v)return;
+  const ops=prods.slice().sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR')).map(p=>'<option value="'+esc(p.id)+'"'+(p.id===v.produtoId?' selected':'')+'>'+esc(p.nome)+'</option>').join('');
+  const m=modal('<h3>'+(id?'Editar vídeo':'Registrar vídeo')+'</h3><form id="fv" autocomplete="off"><div class="f"><label for="vp">Produto</label><select id="vp"><option value="">Escolha</option>'+ops+'</select></div>'+
+  '<div class="cols"><div class="f"><label for="vd">Dia</label><input id="vd" type="date" value="'+esc(v.data||'')+'"></div><div class="f"><label for="vh">Horário</label><input id="vh" type="time" value="'+esc(v.hora||'')+'"></div><div class="f"><label for="vg">Gancho usado</label><select id="vg">'+['','A','B'].map(x=>'<option'+(x===(v.gancho||'')?' selected':'')+'>'+x+'</option>').join('')+'</select></div></div>'+
+  '<div id="vav"></div><div class="cols"><div class="f"><label for="vv">Visualizações</label><input id="vv" inputmode="numeric" value="'+esc(v.views??'')+'"></div><div class="f"><label for="vt">Toques no carrinho</label><input id="vt" inputmode="numeric" value="'+esc(v.toques??'')+'"></div><div class="f"><label for="vo">Pedidos</label><input id="vo" inputmode="numeric" value="'+esc(v.pedidos??'')+'"></div><div class="f"><label for="vc">Comissão (R$)</label><input id="vc" inputmode="decimal" value="'+esc(fv(v.comissao))+'"></div></div>'+
+  '<div class="f"><label for="vn">Notas</label><input id="vn" value="'+esc(v.notas||'')+'"></div>'+
+  (id?'':'<label class="ck"><input type="checkbox" id="vstatus" checked> Marcar o produto como Postado</label>')+
+  '<div class="row end">'+(id?'<button type="button" class="q danger" id="vdel">Excluir</button>':'')+'<button type="button" class="q" data-fechar>Cancelar</button><button class="p" type="submit">Salvar</button></div></form>');
+  const ler=()=>({id,produtoId:$('#vp',m.el).value,data:$('#vd',m.el).value,hora:$('#vh',m.el).value});
+  const av=()=>{const a=Sh.avisos(ler(),vids,meta);$('#vav',m.el).innerHTML=a.map(x=>'<p class="note wa">'+esc(x)+'</p>').join('')};av();$('#fv',m.el).addEventListener('change',av);$('#fv',m.el).addEventListener('input',av);
+  $('#fv',m.el).onsubmit=e=>{e.preventDefault();const b=ler();if(!b.produtoId||!b.data){toast('Escolha o produto e o dia');return}const g=k=>{const x=num($(k,m.el).value);return isFinite(x)?x:''};
+    const o={produtoId:b.produtoId,data:b.data,hora:b.hora,gancho:$('#vg',m.el).value,views:g('#vv'),toques:g('#vt'),pedidos:g('#vo'),comissao:g('#vc'),notas:$('#vn',m.el).value.trim()};
+    Store.salvar('videos',id||uid(),o);const ck=$('#vstatus',m.el);if(ck&&ck.checked){const p=prods.find(x=>x.id===b.produtoId);if(p&&p.status!=='Postado'){const q=Object.assign({},p,{status:'Postado'});delete q.id;Store.salvar('produtos',p.id,q)}}m.close();toast('Vídeo salvo')};
+  const d=$('#vdel',m.el);if(d)d.onclick=()=>{m.close();confirmar('Excluir este vídeo do histórico?',()=>{Store.apagar('videos',id);toast('Excluído')})}}
+$('#fStatus').innerHTML+=STATUS.map(s=>'<option>'+s+'</option>').join('');
+$('#ckl').innerHTML=CHECK.map((c,i)=>'<label class="ck"><input type="checkbox" id="ck'+i+'"> '+esc(c)+'</label>').join('')+'<button class="sm q" id="ckLimpar" style="margin-top:6px">Desmarcar tudo</button>';
+$('#ckLimpar').onclick=()=>$$('#ckl input').forEach(i=>i.checked=false);
+document.addEventListener('click',e=>{const t=e.target.closest('[data-ed],[data-edv],[data-conf]');if(!t)return;if(t.dataset.ed)formP(t.dataset.ed);else if(t.dataset.edv)formV(t.dataset.edv);else{const p=prods.find(x=>x.id===t.dataset.conf);if(p){const q=Object.assign({},p,{conferidoEm:hoje()});delete q.id;Store.salvar('produtos',p.id,q);formP(p.id)}}});
+$('#bNovoP').onclick=()=>formP();$('#bNovoV').onclick=()=>formV();$('#bPostei').onclick=()=>formV();
+$('#busca').oninput=tabP;$('#fStatus').onchange=tabP;
+$('#fMeta').onsubmit=e=>{e.preventDefault();const g=(k,d)=>{const v=num($(k).value);return isFinite(v)&&v>0?v:d};const ini=$('#mIni').value||META0.ini,fim=$('#mFim').value||META0.fim;if(fim<ini){toast('O fim vem antes do começo');return}Store.salvar('config','main',{ini,fim,dias:g('#mDias',25),videos:g('#mVid',25),pedidos:g('#mPed',15),max:g('#mMax',5),gap:g('#mGap',2)});toast('Metas salvas')};
+$('#bCopiar').onclick=()=>copiar(Store.backup());
+$('#bCopiarRel').onclick=()=>{const h=hoje(),de=addDias(h,-6),l=vids.filter(v=>v.data>=de&&v.data<=h).sort((a,b)=>(a.data+(a.hora||'')).localeCompare(b.data+(b.hora||'')));const s=k=>l.reduce((a,v)=>a+(num(v[k])||0),0);
+  copiar('Shopee Vídeo, '+fmtData(de)+' a '+fmtData(h)+'\nVídeos: '+l.length+' · Dias ativos: '+Sh.ativos(vids,de,h).size+' de 7\nVisualizações: '+s('views')+' · Toques: '+s('toques')+' · Pedidos: '+s('pedidos')+' · Comissão: '+brl(s('comissao'))+'\n\n'+l.map(v=>fmtData(v.data)+' '+(v.hora||'')+' · '+pNome(v.produtoId)+' · '+(v.views||0)+' visualizações · '+(v.toques||0)+' toques · '+(v.pedidos||0)+' pedidos').join('\n'))};
+$('#bRest').onclick=()=>{try{const n=Store.restaurar($('#bkT').value);toast(n+' itens restaurados');$('#bkT').value=''}catch(e){toast('Não reconheci esse backup')}};
+Store.start('shopeevideo',['produtos','videos','config'],render,st);
+rotas('hoje');
+}
+</script>
+</body>
+</html>

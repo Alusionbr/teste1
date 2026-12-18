@@ -1,0 +1,42 @@
+const {abrir,t,fim,espera}=require('./util');
+(async()=>{
+const w=await abrir('precos.html');
+t('sem erros',w.__errs.length===0);
+const C=w.Calc,cfg={folha:1.65,emb:1.20,min:0.30,mlPct:12,mlMetade:19,mlTab:[{ate:18.99,v:[5.65,5.95,6.05]},{ate:48.99,v:[6.85,6.95,7.15]},{ate:78.99,v:[8.15,8.25,8.45]},{ate:99.99,v:[12.95,13.85,14.45]}],shPct:20,shFixo:4.5,shAte:79.99,shFixo2:4.5,diPct:0,diEnv:0};
+const r24={folhas:2,minutos:25,peso:0};
+t('retro24 ML 36,90 sobra 13,62',C.canal('ml',36.9,r24,cfg).sobra===13.62);
+t('retro24 SH 34,90 sobra 11,42',C.canal('sh',34.9,r24,cfg).sobra===11.42);
+t('retro12 ML 26,90 sobra 9,47',C.canal('ml',26.9,{folhas:1,minutos:15},cfg).sobra===9.47);
+const v={folhas:1,extras:1.97,embalagem:1.5,minutos:18};
+t('varal ML 34,90 sobra 13,34',C.canal('ml',34.9,v,cfg).sobra===13.34);
+t('varal SH 32,90 sobra 11,30',C.canal('sh',32.9,v,cfg).sobra===11.30);
+t('kit12 ML 18,90 recebe 10,98',C.canal('ml',18.9,{folhas:1,minutos:15},cfg).recebe===10.98);
+t('envio metade abaixo de 19',C.envioML(10,0,cfg)===5);
+t('precoPara',(()=>{const p=C.precoPara('ml',10,r24,cfg);return C.canal('ml',p,r24,cfg).sobra>=10&&C.canal('ml',p-0.01,r24,cfg).sobra<10})());
+t('arred90',C.arred90(31.2)===31.9&&C.arred90(31.9)===31.9&&C.arred90(31.95)===32.9);
+t('preço vazio null',C.canal('ml','',r24,cfg)===null);
+// interface
+t('aba calcular aberta',w.$('section[data-view=calcular]').classList.contains('on'));
+w.set('#folhas','2');w.set('#minutos','25');w.set('#pML','36,90');w.set('#pSH','34,90');
+t('mostra 13,62',w.$('#res').textContent.includes('13,62'));
+t('mostra 11,42',w.$('#res').textContent.includes('11,42'));
+w.set('#nome','');w.$('#fm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+t('pede nome',w.$$('.toast').some(e=>e.textContent.includes('nome')));
+w.set('#nome','Teste');w.$('#fm').dispatchEvent(new w.Event('submit',{cancelable:true}));
+t('salvou local',JSON.parse(w.localStorage.getItem('precos:produtos')||'{}')&&Object.keys(JSON.parse(w.localStorage.getItem('precos:produtos'))).length===1);
+await w.ir('produtos');t('lista tem Teste',w.$('#lista').textContent.includes('Teste'));
+w.clk('[data-abrir]');await espera();t('abre na calc',w.$('#nome').value==='Teste'&&!w.$('#bApagar').hidden);
+w.clk('#bApagar');w.clk('#cfOk');await espera();
+t('apagou',w.$('#lista').textContent.includes('Nenhum produto'));
+w.clk('#bSeed');await espera();t('7 kits',w.$$('#lista tbody tr').length===7);
+await w.ir('taxas');w.set('#c_mlp','14');w.$('#fc').dispatchEvent(new w.Event('submit',{cancelable:true}));await espera();
+t('taxa salva',JSON.parse(w.localStorage.getItem('precos:config')).main.mlPct===14);
+w.clk('#bPadrao');w.clk('#cfOk');await espera();t('taxa padrão',JSON.parse(w.localStorage.getItem('precos:config')).main.mlPct===12);
+await w.ir('backup');w.clk('#bCopiar');await espera();const bk=w.__copiado;t('backup copiado',bk&&bk.includes('"produtos"'));
+w.clk('#bCopiarTab');await espera();t('tabela copiada',w.__copiado.includes('Retrospectiva'));
+// restaurar em outra janela
+const w2=await abrir('precos.html');w2.set('#bkT',bk);w2.clk('#bRest');await espera();
+t('restaurou',w2.Store?true:w2.$$('#res').length===1);
+t('restaurou itens',Object.keys(JSON.parse(w2.localStorage.getItem('precos:produtos')||'{}')).length===7);
+t('sem erros no fim',w.__errs.length===0&&w2.__errs.length===0);
+fim();})();

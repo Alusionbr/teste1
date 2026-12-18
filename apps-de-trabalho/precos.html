@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Calculadora de preço</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e0e0e);--ink:light-dark(#111111,#f2f2f2);--mut:light-dark(#5a5a5a,#a9a9a9);--line:light-dark(#dedede,#2c2c2c);--soft:light-dark(#f3f3f1,#181818);--red:#e4002b;--redink:light-dark(#c20025,#ff5470);--ok:light-dark(#0a7a3d,#41d083);--warn:light-dark(#8a5200,#f2b54f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+header.top{border-top:8px solid var(--red);max-width:1240px;margin:auto;padding:18px 16px 12px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;justify-content:space-between}
+h1{font-size:clamp(30px,5.5vw,48px);line-height:1.02;margin:0;font-weight:800;font-stretch:112%;letter-spacing:-.01em}
+h2{font-size:clamp(22px,3.2vw,30px);line-height:1.1;margin:0 0 10px;font-weight:800;font-stretch:108%}
+h3{font-size:18px;margin:0 0 6px;font-weight:700}
+p{margin:0 0 10px}
+.sub{color:var(--mut);margin:4px 0 0;font-size:15px}
+.st{font-size:13px;color:var(--mut);display:flex;align-items:center;gap:6px}
+.st::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--warn)}
+.st.ok::before{background:var(--ok)}
+nav.tabs{max-width:1240px;margin:auto;display:flex;gap:2px;overflow-x:auto;padding:0 16px;border-bottom:2px solid var(--ink)}
+nav.tabs a{flex:none;padding:12px 14px;color:var(--mut);text-decoration:none;font-weight:700;border-bottom:4px solid transparent;margin-bottom:-2px;min-height:44px}
+nav.tabs a[aria-current]{color:var(--ink);border-color:var(--red)}
+main{max-width:1240px;margin:auto;padding:18px 16px 60px}
+section[data-view]{display:none}section[data-view].on{display:block}
+button,.btn{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 14px;border:2px solid var(--ink);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none}
+button:hover,.btn:hover{background:var(--soft)}
+.p{background:var(--red);border-color:var(--red);color:#fff}.p:hover{background:#c20025}
+.q{border-color:var(--line);font-weight:600}
+.danger{border-color:var(--redink);color:var(--redink)}
+.sm{min-height:36px;padding:4px 10px;font-size:14px}
+input,select,textarea{font:inherit;font-size:16px;padding:10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:90px;resize:vertical;line-height:1.45}
+label{display:block;font-size:14px;font-weight:700;margin:0 0 4px}
+.f{margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.row.end{justify-content:flex-end}
+.cols{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.card{border:1.5px solid var(--line);border-radius:8px;padding:14px;background:var(--bg)}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.chip{display:inline-block;font-size:13px;font-weight:700;padding:2px 8px;border-radius:99px;border:1.5px solid currentColor;line-height:1.5}
+.mut{color:var(--mut)}.ok{color:var(--ok)}.bad{color:var(--redink)}.wa{color:var(--warn)}
+.big{font-size:clamp(28px,5vw,42px);font-weight:800;font-stretch:112%;line-height:1}
+.bar{height:10px;background:var(--soft);border-radius:99px;overflow:hidden}.bar>i{display:block;height:100%;background:var(--red)}
+.bar.g>i{background:var(--ok)}
+.empty{border:2px dashed var(--line);border-radius:8px;padding:24px;text-align:center;color:var(--mut)}
+.empty .btn,.empty button{margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut)}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+pre,.scroll{overflow-x:auto}
+.ov{position:fixed;inset:0;background:rgb(0 0 0/.55);display:flex;align-items:flex-start;justify-content:center;padding:4vh 10px;z-index:20;overflow-y:auto}
+.ov>.box{background:var(--bg);color:var(--ink);border-radius:10px;width:min(760px,100%);padding:18px;border-top:6px solid var(--red)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:8px;font-weight:700;z-index:30}
+.list{display:grid;gap:8px}
+.ck{display:flex;gap:10px;align-items:flex-start;padding:6px 0;font-weight:500;font-size:15px}
+.ck input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--red)}
+.note{font-size:13px;color:var(--mut)}
+details>summary{cursor:pointer;font-weight:700;min-height:36px;padding:6px 0}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:no-preference){.bar>i{transition:width .3s}}
+
+.res{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.res .card{border-width:2px}
+.res .card.neg{border-color:var(--redink)}
+.ln{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:2px 0;border-bottom:1px dotted var(--line)}
+.ln b{font-variant-numeric:tabular-nums}
+.lay{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.lay{grid-template-columns:minmax(0,380px) minmax(0,1fr)}}
+.tab3{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px;align-items:center}
+.tab3 input{padding:6px;text-align:right}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Calculadora de preço</h1><p class="sub">Quanto sobra em cada venda no Mercado Livre, na Shopee e na venda direta</p></div>
+  <span class="st" id="st">Carregando…</span>
+</header>
+<nav class="tabs"><a href="#calcular">Calcular</a><a href="#produtos">Produtos</a><a href="#taxas">Taxas e custos</a><a href="#backup">Backup</a></nav>
+<main>
+<section data-view="calcular">
+  <div class="lay">
+    <form class="card" id="fm" autocomplete="off">
+      <div class="f"><label for="sel">Produto</label><select id="sel"></select></div>
+      <div class="f"><label for="nome">Nome</label><input id="nome" placeholder="Ex.: Kit 24 mini fotos Motivos"></div>
+      <div class="cols">
+        <div class="f"><label for="folhas">Folhas A4 impressas</label><input id="folhas" inputmode="decimal"></div>
+        <div class="f"><label for="extras">Outros materiais (R$)</label><input id="extras" inputmode="decimal" placeholder="0"></div>
+        <div class="f"><label for="embalagem">Embalagem (R$)</label><input id="embalagem" inputmode="decimal" placeholder="padrão"></div>
+        <div class="f"><label for="minutos">Minutos de trabalho</label><input id="minutos" inputmode="decimal"></div>
+      </div>
+      <div class="f"><label for="peso">Peso do pacote</label><select id="peso"><option value="0">até 0,3 kg</option><option value="1">0,3 a 0,5 kg</option><option value="2">0,5 a 1 kg</option></select></div>
+      <div class="cols">
+        <div class="f"><label for="pML">Preço no Mercado Livre</label><input id="pML" inputmode="decimal"></div>
+        <div class="f"><label for="pSH">Preço na Shopee</label><input id="pSH" inputmode="decimal"></div>
+        <div class="f"><label for="pDI">Preço na venda direta</label><input id="pDI" inputmode="decimal"></div>
+      </div>
+      <div class="f"><label for="obs">Observações</label><input id="obs" placeholder="Ex.: minutos estimados, falta pesar"></div>
+      <div class="row">
+        <button class="p" type="submit" id="bSalvar">Salvar produto</button>
+        <button type="button" class="q" id="bNovo">Novo cálculo</button>
+        <button type="button" class="q danger" id="bApagar" hidden>Excluir</button>
+      </div>
+    </form>
+    <div>
+      <div class="res" id="res"></div>
+      <div class="card" style="margin-top:12px">
+        <h3>Preço para sobrar um valor</h3>
+        <div class="row"><label for="alvo" style="margin:0">Quero que sobre</label><input id="alvo" inputmode="decimal" style="width:110px" value="10"><span class="mut">por venda</span></div>
+        <div id="sug" class="list" style="margin-top:10px"></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <h3>Meta do mês</h3>
+        <div class="row"><label for="meta" style="margin:0">Quero ganhar</label><input id="meta" inputmode="decimal" style="width:110px" value="500"><span class="mut">no mês com este produto</span></div>
+        <div id="metaR" class="list" style="margin-top:10px"></div>
+      </div>
+      <p class="note" id="cfgNota" style="margin-top:10px"></p>
+    </div>
+  </div>
+</section>
+<section data-view="produtos">
+  <div class="row" style="justify-content:space-between;margin-bottom:12px"><h2 style="margin:0">Produtos</h2><a class="btn p" href="#calcular" id="bNovo2">Novo cálculo</a></div>
+  <div id="lista"></div>
+</section>
+<section data-view="taxas">
+  <h2>Taxas e custos</h2>
+  <p class="mut">As taxas mudam. Confira no painel de cada loja e ajuste aqui. Todos os cálculos usam estes valores.</p>
+  <form id="fc" class="card" autocomplete="off">
+    <h3>Seus custos</h3>
+    <div class="cols">
+      <div class="f"><label for="c_folha">Folha A4 impressa (R$)</label><input id="c_folha" inputmode="decimal"></div>
+      <div class="f"><label for="c_emb">Embalagem padrão (R$)</label><input id="c_emb" inputmode="decimal"></div>
+      <div class="f"><label for="c_min">Mão de obra por minuto (R$)</label><input id="c_min" inputmode="decimal"></div>
+    </div>
+    <h3 style="margin-top:8px">Mercado Livre (Clássico)</h3>
+    <div class="cols">
+      <div class="f"><label for="c_mlp">Comissão (%)</label><input id="c_mlp" inputmode="decimal"></div>
+      <div class="f"><label for="c_mlm">Abaixo deste preço, o envio é no máximo metade do preço (R$)</label><input id="c_mlm" inputmode="decimal"></div>
+    </div>
+    <p class="note">Custo de envio pago por você, por faixa de preço (linhas) e de peso (colunas).</p>
+    <div class="tab3 scroll" id="tabML"></div>
+    <h3 style="margin-top:14px">Shopee</h3>
+    <div class="cols">
+      <div class="f"><label for="c_shp">Comissão (%)</label><input id="c_shp" inputmode="decimal"></div>
+      <div class="f"><label for="c_shf">Tarifa por item (R$)</label><input id="c_shf" inputmode="decimal"></div>
+      <div class="f"><label for="c_sha">Essa tarifa vale até o preço de (R$)</label><input id="c_sha" inputmode="decimal"></div>
+      <div class="f"><label for="c_shf2">Tarifa por item acima disso (R$)</label><input id="c_shf2" inputmode="decimal"></div>
+    </div>
+    <h3 style="margin-top:8px">Venda direta</h3>
+    <div class="cols">
+      <div class="f"><label for="c_dip">Taxa da maquininha ou link (%)</label><input id="c_dip" inputmode="decimal"></div>
+      <div class="f"><label for="c_die">Envio que você paga (R$)</label><input id="c_die" inputmode="decimal"></div>
+    </div>
+    <div class="f"><label for="c_conf">Conferido em</label><input id="c_conf" placeholder="Ex.: 29/11/2026 no painel do vendedor"></div>
+    <div class="row"><button class="p" type="submit">Salvar taxas</button><button class="q" type="button" id="bPadrao">Voltar aos valores de novembro</button></div>
+  </form>
+</section>
+<section data-view="backup">
+  <h2>Backup</h2>
+  <p class="mut">Copie o backup para guardar no Drive ou passar para outra pessoa continuar. Para voltar, cole o texto e toque em Restaurar.</p>
+  <div class="row" style="margin-bottom:14px"><button class="p" id="bCopiar">Copiar backup</button><button class="q" id="bCopiarTab">Copiar tabela de produtos</button></div>
+  <div class="f"><label for="bkT">Colar backup</label><textarea id="bkT" style="min-height:160px"></textarea></div>
+  <button id="bRest">Restaurar</button>
+</section>
+</main>
+<script>
+/* utilidades comuns */
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{if(typeof v==='number')return v;let s=String(v??'').trim().replace(/\s/g,'').replace(/^R\$/i,'').replace('%','');if(!s)return NaN;if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?n:NaN};
+const r2=n=>Math.round(n*100)/100;
+const brl=n=>isFinite(n)?n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):'—';
+const pct=(n,d=1)=>isFinite(n)?(n*100).toLocaleString('pt-BR',{maximumFractionDigits:d})+'%':'—';
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hoje=()=>ymd(new Date());
+const parseYmd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,(m||1)-1,d||1)};
+const addDias=(s,n)=>{const d=parseYmd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const diasEntre=(a,b)=>Math.round((parseYmd(b)-parseYmd(a))/864e5);
+const SEM=['dom','seg','ter','qua','qui','sex','sáb'];
+const SEML=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const fmtData=s=>{if(!s)return 'sem data';const d=parseYmd(s);return SEM[d.getDay()]+' '+pad(d.getDate())+'/'+pad(d.getMonth()+1)};
+const fmtDataLonga=s=>{const d=parseYmd(s);return SEML[d.getDay()]+', '+pad(d.getDate())+'/'+pad(d.getMonth()+1)};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const linhas=s=>String(s||'').split('\n').map(x=>x.trim()).filter(Boolean);
+function toast(msg){const t=document.createElement('div');t.className='toast';t.setAttribute('role','status');t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function modal(html){const ov=document.createElement('div');ov.className='ov';ov.innerHTML='<div class="box" role="dialog" aria-modal="true">'+html+'</div>';document.body.appendChild(ov);const close=()=>{ov.remove();document.removeEventListener('keydown',k)};const k=e=>{if(e.key==='Escape')close()};document.addEventListener('keydown',k);ov.addEventListener('click',e=>{if(e.target===ov||e.target.closest('[data-fechar]'))close()});const f=ov.querySelector('input,textarea,select,button');if(f)setTimeout(()=>f.focus(),30);return {el:ov.firstChild,close}}
+function confirmar(msg,ok){const m=modal('<h3>'+esc(msg)+'</h3><div class="row end" style="margin-top:14px"><button data-fechar class="q">Cancelar</button><button class="p" id="cfOk">Sim, continuar</button></div>');$('#cfOk',m.el).onclick=()=>{m.close();ok()}}
+async function copiar(txt){try{await navigator.clipboard.writeText(txt);toast('Copiado')}catch(e){const m=modal('<h3>Copie o texto abaixo</h3><p class="note">O navegador não deixou copiar sozinho. Toque no texto, selecione tudo e copie.</p><textarea id="cpT" style="min-height:240px"></textarea><div class="row end" style="margin-top:10px"><button data-fechar>Fechar</button></div>');const t=$('#cpT',m.el);t.value=txt;t.focus();t.select()}}
+
+/* rotas por #nome */
+function rotas(padrao,aoTrocar){const ir=()=>{const v=(location.hash||'').slice(1)||padrao;const alvo=$('section[data-view="'+v+'"]')?v:padrao;$$('section[data-view]').forEach(s=>s.classList.toggle('on',s.dataset.view===alvo));$$('nav.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+alvo));if(aoTrocar)aoTrocar(alvo)};window.addEventListener('hashchange',ir);ir()}
+
+/* Armazenamento: salva na conta quando a página está hospedada com banco de dados, e sempre neste aparelho.
+   Coleções viram documentos: colecao/id. Sem dados iniciais automáticos. */
+const Store=(()=>{
+  let db=null,pref='app',onCh=()=>{},onSt=()=>{};const data={},chains={};
+  const lk=c=>pref+':'+c;
+  const lsLoad=c=>{try{return JSON.parse(localStorage.getItem(lk(c))||'{}')||{}}catch(e){return {}}};
+  const lsSave=c=>{try{localStorage.setItem(lk(c),JSON.stringify(data[c]))}catch(e){}};
+  const fila=(k,fn)=>{chains[k]=(chains[k]||Promise.resolve()).then(fn).catch(()=>onSt('erro','Não consegui salvar na conta agora. Ficou salvo neste aparelho.'))};
+  function start(prefixo,cols,onChange,onStatus){
+    pref=prefixo;onCh=onChange;onSt=onStatus;
+    cols.forEach(c=>data[c]=lsLoad(c));
+    onSt('local','Salvo neste aparelho');onCh(null);
+    
+  }
+  const clone=o=>JSON.parse(JSON.stringify(o));
+  function salvar(c,id,obj){obj=clone(obj);data[c]=Object.assign({},data[c],{[id]:obj});lsSave(c);onCh(c);if(db)fila(c+'/'+id,()=>db.collection(c).doc(id).set(obj))}
+  function apagar(c,id){const o=Object.assign({},data[c]);delete o[id];data[c]=o;lsSave(c);onCh(c);if(db)fila(c+'/'+id,()=>db.collection(c).doc(id).delete())}
+  const todos=c=>Object.entries(data[c]||{}).map(([id,v])=>Object.assign({},v,{id}));
+  const um=(c,id)=>data[c]&&data[c][id]?Object.assign({},clone(data[c][id]),{id}):null;
+  const backup=()=>JSON.stringify({app:pref,versao:1,em:new Date().toISOString(),dados:data},null,1);
+  function restaurar(txt){const j=JSON.parse(txt);if(!j||!j.dados)throw new Error('Formato não reconhecido');let n=0;for(const c in j.dados){if(!(c in data))continue;for(const id in j.dados[c]){const v=Object.assign({},j.dados[c][id]);delete v.id;salvar(c,id,v);n++}}return n}
+  return {start,salvar,apagar,todos,um,backup,restaurar,conta:()=>!!db};
+})();
+function ligarStatus(el){return (tipo,msg)=>{el.textContent=msg;el.classList.toggle('ok',tipo==='ok')}}
+
+{
+const DEF={folha:1.65,emb:1.20,min:0.30,mlPct:12,mlMetade:19,mlTab:[{ate:18.99,v:[5.65,5.95,6.05]},{ate:48.99,v:[6.85,6.95,7.15]},{ate:78.99,v:[8.15,8.25,8.45]},{ate:99.99,v:[12.95,13.85,14.45]}],shPct:20,shFixo:4.50,shAte:79.99,shFixo2:4.50,diPct:0,diEnv:0,conf:'Valores de outubro e novembro de 2026, tirados dos documentos 11 e 13 da loja. Confira no painel antes de usar.'};
+const PESOS=['até 0,3 kg','0,3 a 0,5 kg','0,5 a 1 kg'];
+const SEED=[
+ {id:'kit12-retro',nome:'Kit 12 mini fotos Retrô',folhas:1,extras:0,embalagem:'',minutos:15,peso:0,pML:18.90,pSH:19.90,pDI:'',obs:'Minutos estimados. Preços de 05/12.'},
+ {id:'kit12-frase',nome:'Kit 12 mini fotos com frase',folhas:1,extras:0,embalagem:'',minutos:15,peso:0,pML:26.90,pSH:'',pDI:'',obs:'Minutos estimados.'},
+ {id:'kit24-retro',nome:'Kit 24 mini fotos Retrô',folhas:2,extras:0,embalagem:'',minutos:25,peso:0,pML:24.90,pSH:26.90,pDI:'',obs:'Minutos estimados.'},
+ {id:'kit24-motivos',nome:'Kit 24 Motivos para amar você',folhas:2,extras:0,embalagem:'',minutos:25,peso:0,pML:36.90,pSH:34.90,pDI:'',obs:'Minutos estimados.'},
+ {id:'kit36-retro',nome:'Kit 36 mini fotos Retrô',folhas:3,extras:0,embalagem:'',minutos:35,peso:0,pML:31.90,pSH:'',pDI:'',obs:'Minutos estimados.'},
+ {id:'retro2026-24',nome:'Retrospectiva 2026 (24 fotos)',folhas:2,extras:0,embalagem:'',minutos:25,peso:0,pML:36.90,pSH:34.90,pDI:'',obs:'Produto sugerido no doc 13. Vende até meados de janeiro.'},
+ {id:'varal-motivos12',nome:'Varal de fotos Motivos 12',folhas:1,extras:1.97,embalagem:1.50,minutos:18,peso:0,pML:34.90,pSH:32.90,pDI:'',obs:'Produto sugerido no doc 13. Precisa comprar prendedores.'}
+];
+let cfg=Object.assign({},DEF),prods=[],atual=null;
+const Calc={
+  custo(p,c){const folhas=num(p.folhas)||0,ex=num(p.extras)||0,e=num(p.embalagem),m=num(p.minutos)||0;const material=folhas*c.folha+ex,emb=isFinite(e)?e:c.emb,mao=m*c.min;return {material,emb,mao,total:material+emb+mao}},
+  envioML(preco,peso,c){const row=c.mlTab.find(r=>preco<=r.ate+1e-9);if(!row)return NaN;let v=row.v[peso||0];if(preco<c.mlMetade)v=Math.min(v,preco/2);return v},
+  canal(k,preco,p,c){preco=num(preco);if(!isFinite(preco)||preco<=0)return null;const cu=Calc.custo(p,c);let taxa=0,envio=0,rotEnv='Envio';
+    if(k==='ml'){taxa=preco*c.mlPct/100;envio=Calc.envioML(preco,num(p.peso)||0,c);rotEnv='Envio (você paga)'}
+    else if(k==='sh'){taxa=preco*c.shPct/100;envio=preco<=c.shAte+1e-9?c.shFixo:c.shFixo2;rotEnv='Tarifa por item'}
+    else {taxa=preco*c.diPct/100;envio=c.diEnv}
+    const sobra=preco-taxa-envio-cu.total;return {preco,taxa,envio,rotEnv,cu,sobra:r2(sobra),margem:sobra/preco,recebe:r2(preco-taxa-envio)}},
+  precoPara(k,alvo,p,c){for(let cent=100;cent<=50000;cent+=1){const r=Calc.canal(k,cent/100,p,c);if(r&&isFinite(r.sobra)&&r.sobra>=alvo-1e-9)return cent/100}return NaN},
+  arred90(x){if(!isFinite(x))return NaN;const v=Math.ceil(x-0.9-1e-9)+0.9;return r2(v<x-1e-9?v+1:v)}
+};
+window.Calc=Calc;
+const CANAIS=[['ml','Mercado Livre','pML'],['sh','Shopee','pSH'],['di','Venda direta','pDI']];
+const st=ligarStatus($('#st'));
+function lerForm(){return {nome:$('#nome').value.trim(),folhas:$('#folhas').value,extras:$('#extras').value,embalagem:$('#embalagem').value,minutos:$('#minutos').value,peso:+$('#peso').value,pML:$('#pML').value,pSH:$('#pSH').value,pDI:$('#pDI').value,obs:$('#obs').value.trim()}}
+const fv=v=>v===''||v==null||!isFinite(num(v))?'':String(num(v)).replace('.',',');
+function porForm(p){$('#nome').value=p.nome||'';['folhas','extras','embalagem','minutos','pML','pSH','pDI'].forEach(k=>$('#'+k).value=fv(p[k]));$('#peso').value=String(p.peso||0);$('#obs').value=p.obs||'';$('#bApagar').hidden=!p.id;$('#bSalvar').textContent=p.id?'Salvar mudanças':'Salvar produto'}
+function linha(t,v,cls){return '<div class="ln"><span>'+esc(t)+'</span><b class="'+(cls||'')+'">'+v+'</b></div>'}
+function calc(){const p=lerForm();let h='';
+  for(const [k,n,f] of CANAIS){const r=Calc.canal(k,p[f],p,cfg);
+    if(!r){h+='<div class="card"><h3>'+n+'</h3><p class="mut">Digite o preço para ver quanto sobra.</p></div>';continue}
+    const neg=r.sobra<0;
+    h+='<div class="card'+(neg?' neg':'')+'"><h3>'+n+'</h3><div class="mut" style="font-size:13px">sobra por venda</div><div class="big '+(neg?'bad':'ok')+'">'+brl(r.sobra)+'</div><p class="mut" style="font-size:14px;margin:4px 0 8px">'+pct(r.margem,0)+' do preço · você recebe '+brl(r.recebe)+'</p>'+
+    linha('Preço',brl(r.preco))+linha('Comissão',(r.taxa?'− ':'')+brl(r.taxa))+linha(r.rotEnv,isFinite(r.envio)?(r.envio?'− ':'')+brl(r.envio):'conferir')+linha('Papel e materiais','− '+brl(r.cu.material))+linha('Embalagem','− '+brl(r.cu.emb))+linha('Mão de obra','− '+brl(r.cu.mao))+
+    (isFinite(r.envio)?'':'<p class="note wa">Preço acima da tabela de envio. Confira o frete no painel.</p>')+'</div>'}
+  $('#res').innerHTML=h;
+  const alvo=num($('#alvo').value);let s='';
+  for(const [k,n] of CANAIS){const pr=Calc.precoPara(k,isFinite(alvo)?alvo:0,p,cfg);s+='<div class="ln"><span>'+n+'</span><b>'+(isFinite(pr)?brl(pr)+' · sugestão '+brl(Calc.arred90(pr)):'acima de R$ 500')+'</b></div>'}
+  $('#sug').innerHTML=s;
+  const meta=num($('#meta').value);let m='';
+  for(const [k,n,f] of CANAIS){const r=Calc.canal(k,p[f],p,cfg);m+='<div class="ln"><span>'+n+'</span><b>'+(r&&r.sobra>0&&isFinite(meta)?Math.ceil(meta/r.sobra)+' vendas ('+Math.ceil(meta/r.sobra/30*10)/10+' por dia)':'—')+'</b></div>'}
+  $('#metaR').innerHTML=m;
+  $('#cfgNota').textContent='Taxas usadas: '+(cfg.conf||'sem data de conferência')+'.';
+}
+function preencherSel(){const id=atual&&atual.id;$('#sel').innerHTML='<option value="">Novo cálculo</option>'+prods.map(p=>'<option value="'+esc(p.id)+'"'+(p.id===id?' selected':'')+'>'+esc(p.nome||'Sem nome')+'</option>').join('')}
+function lista(){if(!prods.length){$('#lista').innerHTML='<div class="empty"><p>Nenhum produto salvo ainda.</p><p class="note">Os kits da loja Memórias em Cena podem entrar com os preços de 05/12 e os custos dos documentos 11 e 13. Os minutos de trabalho são estimados: ajuste depois.</p><button class="p" id="bSeed">Carregar os kits da loja</button></div>';$('#bSeed').onclick=()=>{SEED.forEach(p=>{const v=Object.assign({},p);delete v.id;Store.salvar('produtos',p.id,v)});toast('Kits carregados')};return}
+  const cel=(k,f,p)=>{const r=Calc.canal(k,p[f],p,cfg);return r?brl(r.preco)+'<br><b class="'+(r.sobra<0?'bad':'ok')+'">sobra '+brl(r.sobra)+'</b>':'<span class="mut">—</span>'};
+  $('#lista').innerHTML='<table class="stack"><thead><tr><th>Produto</th><th>Mercado Livre</th><th>Shopee</th><th>Venda direta</th><th></th></tr></thead><tbody>'+prods.map(p=>'<tr><td data-l="Produto"><b>'+esc(p.nome||'Sem nome')+'</b>'+(p.obs?'<div class="note">'+esc(p.obs)+'</div>':'')+'</td><td data-l="Mercado Livre">'+cel('ml','pML',p)+'</td><td data-l="Shopee">'+cel('sh','pSH',p)+'</td><td data-l="Venda direta">'+cel('di','pDI',p)+'</td><td><button class="sm q" data-abrir="'+esc(p.id)+'">Abrir</button></td></tr>').join('')+'</tbody></table>';
+}
+function abrir(id){atual=prods.find(p=>p.id===id)||null;porForm(atual||{});preencherSel();calc()}
+function render(c){prods=Store.todos('produtos').sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt-BR'));cfg=Object.assign({},DEF,Store.um('config','main')||{});if(atual&&atual.id&&!prods.find(p=>p.id===atual.id))atual=null;preencherSel();lista();if(c!=='produtos'||!document.activeElement||!$('#fm').contains(document.activeElement))calc();if(c==='config'||c===null)porCfg()}
+function porCfg(){const m={c_folha:'folha',c_emb:'emb',c_min:'min',c_mlp:'mlPct',c_mlm:'mlMetade',c_shp:'shPct',c_shf:'shFixo',c_sha:'shAte',c_shf2:'shFixo2',c_dip:'diPct',c_die:'diEnv'};for(const k in m)$('#'+k).value=fv(cfg[m[k]]);$('#c_conf').value=cfg.conf||'';
+  const fx=['até R$ 18,99','R$ 19 a 48,99','R$ 49 a 78,99','R$ 79 a 99,99'];$('#tabML').innerHTML='<span></span>'+PESOS.map(p=>'<b style="font-size:13px;text-align:right">'+p+'</b>').join('')+cfg.mlTab.map((r,i)=>'<span style="font-size:14px">'+fx[i]+'</span>'+r.v.map((v,j)=>'<input id="t'+i+'_'+j+'" inputmode="decimal" aria-label="'+fx[i]+', '+PESOS[j]+'" value="'+fv(v)+'">').join('')).join('')}
+$('#fm').addEventListener('input',calc);$('#alvo').addEventListener('input',calc);$('#meta').addEventListener('input',calc);
+$('#sel').onchange=e=>{abrir(e.target.value);};
+$('#bNovo').onclick=()=>{atual=null;porForm({});preencherSel();calc();$('#nome').focus()};
+$('#bNovo2').onclick=()=>{atual=null;porForm({});preencherSel();calc()};
+$('#fm').onsubmit=e=>{e.preventDefault();const p=lerForm();if(!p.nome){toast('Dê um nome ao produto');$('#nome').focus();return}const id=atual&&atual.id||uid();Store.salvar('produtos',id,p);atual=Object.assign({id},p);toast('Produto salvo');render('produtos')};
+$('#bApagar').onclick=()=>{if(!atual||!atual.id)return;confirmar('Excluir "'+(atual.nome||'')+'"?',()=>{Store.apagar('produtos',atual.id);atual=null;porForm({});render('produtos');toast('Excluído')})};
+$('#lista').addEventListener('click',e=>{const b=e.target.closest('[data-abrir]');if(b){abrir(b.dataset.abrir);location.hash='calcular'}});
+$('#fc').onsubmit=e=>{e.preventDefault();const n=k=>{const v=num($('#'+k).value);return isFinite(v)?v:0};const c={folha:n('c_folha'),emb:n('c_emb'),min:n('c_min'),mlPct:n('c_mlp'),mlMetade:n('c_mlm'),shPct:n('c_shp'),shFixo:n('c_shf'),shAte:n('c_sha'),shFixo2:n('c_shf2'),diPct:n('c_dip'),diEnv:n('c_die'),conf:$('#c_conf').value.trim(),mlTab:cfg.mlTab.map((r,i)=>({ate:r.ate,v:r.v.map((_,j)=>{const v=num($('#t'+i+'_'+j).value);return isFinite(v)?v:0})}))};Store.salvar('config','main',c);toast('Taxas salvas')};
+$('#bPadrao').onclick=()=>confirmar('Voltar todas as taxas aos valores de novembro de 2026?',()=>{Store.salvar('config','main',DEF);toast('Valores restaurados')});
+$('#bCopiar').onclick=()=>copiar(Store.backup());
+$('#bCopiarTab').onclick=()=>{const t=['Produto\tML preço\tML sobra\tShopee preço\tShopee sobra\tDireta preço\tDireta sobra'].concat(prods.map(p=>[p.nome].concat(CANAIS.flatMap(([k,,f])=>{const r=Calc.canal(k,p[f],p,cfg);return r?[brl(r.preco),brl(r.sobra)]:['','']})).join('\t'))).join('\n');copiar(t+'\n\nTaxas: '+(cfg.conf||''))};
+$('#bRest').onclick=()=>{try{const n=Store.restaurar($('#bkT').value);toast(n+' itens restaurados');$('#bkT').value=''}catch(e){toast('Não reconheci esse backup')}};
+Store.start('precos',['produtos','config'],render,st);
+rotas('calcular');
+}
+</script>
+</body>
+</html>
