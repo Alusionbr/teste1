@@ -30,7 +30,7 @@
 <body>
 <header class="top">
   <div><h1>Achadinhos da Shopee</h1><p class="sub">Produtos com boa comissão e o kit do vídeo pronto: gancho, roteiro, imagens e legenda</p></div>
-  <span class="st" id="st">Verificando…</span>
+  <div class="row"><span class="st" id="st">Verificando…</span><button class="sm q" id="bSair" hidden>Sair</button></div>
 </header>
 <nav class="tabs"><a href="#buscar">Buscar</a><a href="#kit">Kit do vídeo</a><a href="#salvos">Salvos</a><a href="#links">Links</a><a href="#resultados">Resultados</a><a href="#configurar">Configurar</a></nav>
 <main>
@@ -186,12 +186,12 @@ window.A=A;
 /* ---------- conexão com o servidor local ---------- */
 let modo='exemplo',cfg=Object.assign({},CFG0),resultados=[],pagina=1,ultimaBusca=null,atual=null,kitAtual=null;
 const stEl=$('#st');
-async function api(rota,corpo){const r=await fetch(rota,{method:'POST',headers:{'Content-Type':'application/json','X-Achadinhos':'1'},body:JSON.stringify(corpo||{})});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.erro||'Erro '+r.status);return j}
-async function verificar(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();modo=j.configurado?'api':'semChave'}catch(e){modo='exemplo'}mostrarModo()}
+async function api(rota,corpo){const r=await fetch(rota,{method:'POST',headers:{'Content-Type':'application/json','X-Achadinhos':'1'},body:JSON.stringify(corpo||{})});if(r.status===401&&rota!=='/api/sair'){location.href='/entrar';throw new Error('Entre de novo com usuário e senha.')}let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.erro||'Erro '+r.status);return j}
+async function verificar(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j.logado){location.href='/entrar';return}modo=j.configurado?'api':'semChave'}catch(e){modo='exemplo'}mostrarModo()}
 function mostrarModo(){const t={api:'Conectado à Shopee',semChave:'Falta a chave da API',exemplo:'Modo exemplo'}[modo];stEl.textContent=t;stEl.classList.toggle('ok',modo==='api');
-  $('#modoAviso').innerHTML=modo==='api'?'':'<div class="aviso">'+(modo==='semChave'?'A chave da API ainda não foi configurada. Até lá, a busca mostra <b>produtos de exemplo</b>. Configure na aba <a href="#configurar">Configurar</a>.':'Esta página está aberta sem o servidor local, então mostra só <b>dados de exemplo</b>. Para usar a Shopee de verdade, abra pelo arquivo <b>Abrir Achadinhos.bat</b> no computador.')+'</div>';
+  $('#modoAviso').innerHTML=modo==='api'?'':'<div class="aviso">'+(modo==='semChave'?'A chave da API ainda não foi configurada. Até lá, a busca mostra <b>produtos de exemplo</b>. Configure na aba <a href="#configurar">Configurar</a>.':'Esta página está aberta sem o servidor local, então mostra só <b>dados de exemplo</b>. Para usar a Shopee de verdade, abra pelo atalho <b>Abrir Achadinhos</b> no computador e entre com usuário e senha.')+'</div>';
   const s=$('#cStatus');s.innerHTML='<h3>Situação</h3><p>'+({api:'<span class="ok">Chave configurada neste computador.</span> As buscas, os links e o relatório vêm direto da Shopee.',semChave:'Servidor local aberto, mas <b>sem chave</b>. Cole o AppID e a senha abaixo.',exemplo:'Servidor local <b>fechado</b>. Dá para testar tudo com dados de exemplo, mas para salvar a chave e buscar na Shopee abra pelo <b>Abrir Achadinhos.bat</b>.'}[modo])+'</p>';
-  $('#fChave').hidden=modo==='exemplo';$('#cApagar').hidden=modo!=='api'}
+  $('#fChave').hidden=modo==='exemplo';$('#bSair').hidden=modo==='exemplo';$('#cApagar').hidden=modo!=='api'}
 
 /* ---------- busca ---------- */
 function filtrar(lista){const max=num($('#bMax').value),nota=num($('#bNota').value);return lista.filter(p=>(!isFinite(max)||A.preco(p)<=max)&&(!isFinite(nota)||num(p.ratingStar)>=nota))}
@@ -258,6 +258,7 @@ $('#fLinks').onsubmit=gerarLinks;$('#rBuscar').onclick=resultadosShopee;
 $('#fChave').onsubmit=async e=>{e.preventDefault();try{await api('/api/chave',{appId:$('#cApp').value.trim(),senha:$('#cSenha').value.trim()});$('#cSenha').value='';$('#cApp').value='';toast('Chave salva neste computador');await verificar()}catch(er){toast(er.message)}};
 $('#cApagar').onclick=()=>confirmar('Apagar a chave da API deste computador?',async()=>{try{await api('/api/chave/apagar',{});toast('Chave apagada');await verificar()}catch(er){toast(er.message)}});
 $('#fRegras').onsubmit=e=>{e.preventDefault();const d=num($('#cDesc').value),m=num($('#cMin').value);Store.salvar('config','main',{desconto:isFinite(d)&&d>=0?d:CFG0.desconto,minimo:isFinite(m)&&m>=0?m:CFG0.minimo});toast('Regras salvas')};
+$('#bSair').onclick=async()=>{try{await api('/api/sair',{})}catch(e){}location.href='/entrar'};
 $('#sBackup').onclick=()=>copiar(Store.backup());
 $('#sRest').onclick=()=>{try{const n=Store.restaurar($('#sBkT').value);toast(n+' itens restaurados');$('#sBkT').value=''}catch(er){toast('Não reconheci esse backup')}};
 document.addEventListener('click',e=>{const t=e.target.closest('[data-kit],[data-fila],[data-copiar],[data-abrir],[data-ctxt],[data-del]');if(!t)return;const d=t.dataset;

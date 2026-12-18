@@ -1,6 +1,7 @@
 const {t,fim}=require('./util');
 const os=require('os'),fs=require('fs'),path=require('path'),http=require('http');
 process.env.PORTA=String(30000+Math.floor(Math.random()*20000));
+const ENV_TESTE=path.join(fs.mkdtempSync(path.join(os.tmpdir(),'ach-env-')),'.env');process.env.ACHADINHOS_ENV=ENV_TESTE;
 const S=require('../servidor-local.js');
 (async()=>{
 // assinatura: exemplo oficial da documentação da Open API (AppId 123456, senha demo)
@@ -53,13 +54,47 @@ const pedir=(o,corpo)=>new Promise((ok,er)=>{const rq=http.request(Object.assign
 const H={host:'localhost:'+S.PORTA};
 t('host estranho recusado',(await pedir({path:'/api/status',headers:{host:'golpe.com'}})).status===403);
 t('origem de outro site recusada',(await pedir({path:'/api/status',headers:Object.assign({origin:'https://golpe.com'},H)})).status===403);
-const st=await pedir({path:'/api/status',headers:H});
-t('status responde',st.status===200&&'configurado' in JSON.parse(st.corpo));
+const st=await pedir({path:'/api/status',headers:H});const js=JSON.parse(st.corpo);
+t('status sem login',st.status===200&&js.temLogin===false&&js.logado===false&&js.configurado===undefined);
+const J=(extra)=>Object.assign({'content-type':'application/json','x-achadinhos':'1'},H,extra||{});
 t('POST sem cabeçalho recusado',(await pedir({path:'/api/produtos',method:'POST',headers:Object.assign({'content-type':'application/json'},H)},'{}')).status===403);
-const ch=await pedir({path:'/api/chave',method:'POST',headers:Object.assign({'content-type':'application/json','x-achadinhos':'1'},H)},JSON.stringify({appId:'abc',senha:'segredoQueNaoVolta'}));
+t('página pede login',(await pedir({path:'/achadinhos.html',headers:H})).status===302&&(await pedir({path:'/shopee.html',headers:H})).status===302&&(await pedir({path:'/',headers:H})).status===302);
+t('tela de entrar abre',(await pedir({path:'/entrar',headers:H})).status===200);
+t('rotas da API pedem login',(await pedir({path:'/api/produtos',method:'POST',headers:J()},'{}')).status===401&&(await pedir({path:'/api/chave',method:'POST',headers:J()},'{}')).status===401&&(await pedir({path:'/api/relatorio',method:'POST',headers:J()},'{}')).status===401);
+t('senha curta recusada',(await pedir({path:'/api/criar-acesso',method:'POST',headers:J()},JSON.stringify({usuario:'angelica',senha:'123'}))).status===400);
+t('senha igual ao usuário recusada',S.validarAcesso('angelica12','Angelica12')!=='');
+const cr=await pedir({path:'/api/criar-acesso',method:'POST',headers:J()},JSON.stringify({usuario:'angelica',senha:'SenhaDeTeste123'}));
+t('cria o acesso',cr.status===200);
+const env=fs.readFileSync(ENV_TESTE,'utf8');
+t('.env guarda só o hash',env.includes('ACESSO_HASH=')&&env.includes('ACESSO_SAL=')&&!env.includes('SenhaDeTeste123'));
+t('não cria segundo acesso',(await pedir({path:'/api/criar-acesso',method:'POST',headers:J()},JSON.stringify({usuario:'outra',senha:'OutraSenha123'}))).status===409);
+t('senha errada recusada',(await pedir({path:'/api/entrar',method:'POST',headers:J()},JSON.stringify({usuario:'angelica',senha:'errada123'}))).status===401);
+t('usuário errado recusado',!S.conferirAcesso('outra','SenhaDeTeste123')&&S.conferirAcesso('Angelica','SenhaDeTeste123'));
+const en=await new Promise((ok,er)=>{const rq=http.request({host:'127.0.0.1',port:S.PORTA,path:'/api/entrar',method:'POST',headers:J()},rs=>{let d='';rs.on('data',c=>d+=c);rs.on('end',()=>ok({status:rs.statusCode,cookie:rs.headers['set-cookie']}))});rq.on('error',er);rq.write(JSON.stringify({usuario:'angelica',senha:'SenhaDeTeste123'}));rq.end()});
+const ck=String(en.cookie||'');const sess=(ck.match(/achadinhos_sessao=([a-f0-9]+)/)||[])[1];
+t('entra e recebe cookie seguro',en.status===200&&!!sess&&/HttpOnly/.test(ck)&&/SameSite=Strict/.test(ck));
+const C={cookie:'achadinhos_sessao='+sess};
+const st2=JSON.parse((await pedir({path:'/api/status',headers:Object.assign({},H,C)})).corpo);
+t('status logado',st2.logado===true&&st2.configurado===false);
+const pg=await pedir({path:'/achadinhos.html',headers:Object.assign({},H,C)});
+t('página abre depois do login',pg.status===200&&pg.corpo.includes('Achadinhos')&&!pg.corpo.includes('@COMMON'));
+const ch=await pedir({path:'/api/chave',method:'POST',headers:J(C)},JSON.stringify({appId:'abc',senha:'segredoQueNaoVolta'}));
 t('chave inválida recusada sem ecoar a senha',ch.status===400&&!ch.corpo.includes('segredoQueNaoVolta'));
-t('página permitida',(await pedir({path:'/achadinhos.html',headers:H})).status===200);
-t('arquivo fora da lista bloqueado',(await pedir({path:'/.env',headers:H})).status===404&&(await pedir({path:'/servidor-local.js',headers:H})).status===404&&(await pedir({path:'/../package.json',headers:H})).status===404);
+const ok=await pedir({path:'/api/chave',method:'POST',headers:J(C)},JSON.stringify({appId:'12345678',senha:'segredoQueNaoVolta'}));
+t('chave salva sem ecoar',ok.status===200&&!ok.corpo.includes('segredoQueNaoVolta')&&S.credenciais().appId==='12345678'&&!!S.acesso());
+t('cookie falso não vale',(await pedir({path:'/api/produtos',method:'POST',headers:J({cookie:'achadinhos_sessao=abc'})},'{}')).status===401);
+S.sessoes.set('velha',Date.now()-1000);
+t('sessão vencida não vale',(await pedir({path:'/api/produtos',method:'POST',headers:J({cookie:'achadinhos_sessao=velha'})},'{}')).status===401);
+t('arquivo fora da lista bloqueado',(await pedir({path:'/.env',headers:Object.assign({},H,C)})).status===404&&(await pedir({path:'/servidor-local.js',headers:Object.assign({},H,C)})).status===404&&(await pedir({path:'/../package.json',headers:Object.assign({},H,C)})).status===404);
+await pedir({path:'/api/sair',method:'POST',headers:J(C)},'{}');
+t('sair encerra a sessão',(await pedir({path:'/achadinhos.html',headers:Object.assign({},H,C)})).status===302);
+// trava contra tentativas
+S.tentativas.erros=0;S.tentativas.bloqueadoAte=0;
+for(let k=0;k<5;k++)await pedir({path:'/api/entrar',method:'POST',headers:J()},JSON.stringify({usuario:'angelica',senha:'chute'+k+'xxxx'}));
+t('bloqueia depois de 5 erros',(await pedir({path:'/api/entrar',method:'POST',headers:J()},JSON.stringify({usuario:'angelica',senha:'SenhaDeTeste123'}))).status===429);
+// esqueci a senha: apaga só o login
+S.apagarAcesso();t('esqueci a senha apaga só o login',!S.acesso()&&!!S.credenciais());
+S.apagarChave();t('apagar tudo remove o .env',!fs.existsSync(ENV_TESTE));
 srv.close();
 fim();
 })();

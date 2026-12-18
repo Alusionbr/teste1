@@ -1,6 +1,10 @@
-const {abrir,t,fim,espera}=require('./util');
+const {abrir,t,fim,espera}=require('./util');const fs=require('fs');
 (async()=>{
-const w=await abrir('achadinhos.html');await w.__pronto;await espera();const A=w.A;
+// a página de verdade é montada pelo servidor local; a da pasta é só um aviso
+const aviso=fs.readFileSync(__dirname+'/../achadinhos.html','utf8');
+t('cópia publicada é só aviso',!/<script/i.test(aviso)&&!/api|AppID/i.test(aviso)&&aviso.includes('só abre no computador'));
+fs.writeFileSync(__dirname+'/.achadinhos-teste.html',require('../servidor-local.js').montarAchadinhos());
+const w=await abrir('testes/.achadinhos-teste.html');await w.__pronto;await espera();const A=w.A;
 t('sem erros',w.__errs.length===0);if(w.__errs.length)console.log(w.__errs);
 const fech={priceMin:'212.88',commissionRate:'0.13',sales:497,ratingStar:'4.8',productName:'Fechadura Digital Biométrica 4 em 1 Original Promoção'};
 t('comissão no vídeo 24,48',A.comissaoVideo(fech)===24.48);
@@ -28,6 +32,7 @@ const res=A.resumo([{utmContent:'a',totalCommission:'10',orders:[{orderId:'1',it
 t('resumo por produto',res.porProduto.length===1&&res.porProduto[0].pedidos===2&&res.porProduto[0].qtd===3&&res.porProduto[0].comissao===15.5&&res.porProduto[0].cancelados===1);
 t('resumo por marcação e total',res.porSub.length===2&&res.totais.comissao===15.5&&res.totais.pedidos===2);
 // interface em modo exemplo
+t('sem servidor não mostra Sair',w.$('#bSair').hidden);
 t('modo exemplo avisado',w.$('#st').textContent.includes('exemplo')&&w.$('#modoAviso').textContent.includes('exemplo'));
 w.$('#fBusca').dispatchEvent(new w.Event('submit',{cancelable:true}));await espera(40);
 t('6 produtos de exemplo',w.$$('#lista .card').length===6);

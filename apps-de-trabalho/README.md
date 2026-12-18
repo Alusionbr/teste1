@@ -18,7 +18,7 @@ python3 build.py
 npm test
 ```
 
-`python3 build.py` junta `src/common.css` e `src/common.js` em cada app e grava `estudio.html`, `shopee.html`, `achadinhos.html` e `precos.html` nesta pasta. São esses arquivos que o GitHub Pages publica, então rode o build e commite o resultado depois de mudar `src/`.
+`python3 build.py` junta `src/common.css` e `src/common.js` em cada app e grava `estudio.html`, `shopee.html` e `precos.html` nesta pasta (o Achadinhos fica de fora: veja abaixo). São esses arquivos que o GitHub Pages publica, então rode o build e commite o resultado depois de mudar `src/`.
 
 ## Estrutura
 
@@ -40,14 +40,23 @@ A Open API de afiliados pede uma senha e uma assinatura em cada chamada, então 
 
 1. Instale o Node.js (https://nodejs.org).
 2. No Portal de afiliados da Shopee, menu **Abrir API**, peça o acesso em **Aplicar**. Quando a Shopee liberar, aparecem o AppID e a Senha.
-3. Dê dois cliques em `Abrir Achadinhos.bat` (ou rode `npm run achadinhos`) e abra a aba **Configurar** para colar o AppID e a Senha. Eles ficam no arquivo `.env` desta pasta, que está no `.gitignore`. Também dá para copiar `.env.exemplo` para `.env` e preencher à mão.
+3. Dê dois cliques em `Abrir Achadinhos.bat` (ou rode `npm run achadinhos`). Na primeira vez, a tela pede para **criar usuário e senha**. Depois, abra a aba **Configurar** para colar o AppID e a Senha da API. Eles ficam no arquivo `.env` desta pasta, que está no `.gitignore`. Também dá para copiar `.env.exemplo` para `.env` e preencher à mão.
+
+Acesso só para quem tem login:
+
+- O servidor escuta só em `127.0.0.1`, então nenhum outro aparelho abre a ferramenta.
+- Todas as páginas e rotas `/api` servidas por ele pedem login. O `.env` guarda só o hash da senha com sal (scrypt), nunca a senha. Não existe senha padrão.
+- A sessão vale 8 horas e termina ao fechar o servidor ou tocar em Sair. Depois de 5 senhas erradas, a entrada trava por 1 minuto.
+- Esqueceu a senha: `Esqueci a senha.bat` (ou `npm run esqueci-a-senha`) apaga só o login, no próprio computador. A chave da API continua.
+- A página de verdade é montada pelo servidor a partir de `src/achadinhos.html`. O `achadinhos.html` desta pasta, que o GitHub Pages publica, é só um aviso, sem busca, chave ou dados.
+- `INSTRUCOES-ASSISTENTE.txt` tem o texto para colar nas instruções do assistente da Angélica no ChatGPT.
 
 O que o servidor faz:
 
 - Escuta só em `127.0.0.1:3210` e recusa pedidos de outro endereço ou de outro site.
 - Serve só as páginas desta pasta e repassa à Shopee a busca de produtos (`productOfferV2`), o link curto (`generateShortLink`) e o relatório de conversões (`conversionReport`), assinando cada chamada com SHA256(AppID + horário + corpo + senha).
 - Nunca devolve a senha para a página nem grava a senha em log.
-- Na página publicada (GitHub Pages) ou aberta como arquivo, o Achadinhos mostra só dados de exemplo.
+- Depois do login, sem a chave da API configurada, a busca mostra só produtos de exemplo.
 
 A fila do Shopee Vídeo e o Achadinhos usam o mesmo endereço quando abertos pelo servidor local, então o botão "Mandar para a fila" grava o produto direto na fila do app Shopee Vídeo.
 

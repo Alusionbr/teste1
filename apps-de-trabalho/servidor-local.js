@@ -7,10 +7,14 @@
 
   - O AppID e a senha da API ficam no arquivo .env desta pasta, que não vai para o Git.
   - A senha nunca volta para a página, nunca aparece no terminal e nunca entra em log.
+  - A página tem login próprio: na primeira vez ela pede para criar usuário e senha.
+    No .env fica só o "hash" da senha com sal (scrypt), nunca a senha.
+  - Esqueceu a senha? No próprio computador: node servidor-local.js --apagar-login
+    (ou "Esqueci a senha.bat"). Isso apaga só o login; a chave da Shopee continua.
   - Sem bibliotecas: só Node 18 ou mais novo.
 
   Como usar: node servidor-local.js   (ou dois cliques em "Abrir Achadinhos.bat" no Windows)
-  Depois abra http://localhost:3210
+  Depois abra http://localhost:3210/entrar
 */
 'use strict';
 const http = require('http');
@@ -19,7 +23,7 @@ const path = require('path');
 const crypto = require('crypto');
 
 const PASTA = __dirname;
-const ARQ_ENV = path.join(PASTA, '.env');
+const ARQ_ENV = process.env.ACHADINHOS_ENV || path.join(PASTA, '.env');
 const PORTA = Number(process.env.PORTA || 3210);
 const ENDPOINT = 'https://open-api.affiliate.shopee.com.br/graphql';
 const PAGINAS = ['index.html', 'achadinhos.html', 'shopee.html', 'estudio.html', 'precos.html'];
@@ -36,8 +40,18 @@ function lerEnv(arq = ARQ_ENV) {
   return out;
 }
 
-function credenciais() {
-  const e = lerEnv();
+function escreverEnv(mudar, arq = ARQ_ENV) {
+  const atual = lerEnv(arq);
+  for (const k in mudar) { if (mudar[k] === null) delete atual[k]; else atual[k] = mudar[k]; }
+  const linhas = ['# Achadinhos: chave da Open API da Shopee e login da página. Não envie este arquivo para ninguém.'];
+  for (const k of Object.keys(atual)) linhas.push(k + '=' + atual[k]);
+  if (Object.keys(atual).length === 0) { if (fs.existsSync(arq)) fs.unlinkSync(arq); return; }
+  fs.writeFileSync(arq, linhas.join('\n') + '\n', { encoding: 'utf8', mode: 0o600 });
+  try { fs.chmodSync(arq, 0o600); } catch (e) { /* Windows */ }
+}
+
+function credenciais(arq = ARQ_ENV) {
+  const e = lerEnv(arq);
   const appId = (e.SHOPEE_APP_ID || '').trim();
   const senha = (e.SHOPEE_SENHA || '').trim();
   return appId && senha ? { appId, senha } : null;
@@ -50,13 +64,80 @@ function validarChave(appId, senha) {
 }
 
 function salvarChave(appId, senha, arq = ARQ_ENV) {
-  const txt = '# Chave da Open API de afiliados da Shopee. Não envie este arquivo para ninguém.\n' +
-    'SHOPEE_APP_ID=' + appId + '\nSHOPEE_SENHA=' + senha + '\n';
-  fs.writeFileSync(arq, txt, { encoding: 'utf8', mode: 0o600 });
+  escreverEnv({ SHOPEE_APP_ID: appId, SHOPEE_SENHA: senha }, arq);
 }
 
 function apagarChave(arq = ARQ_ENV) {
-  if (fs.existsSync(arq)) fs.unlinkSync(arq);
+  escreverEnv({ SHOPEE_APP_ID: null, SHOPEE_SENHA: null }, arq);
+}
+
+/* ---------- login da página ---------- */
+
+function validarAcesso(usuario, senha) {
+  if (!/^[A-Za-z0-9._-]{3,40}$/.test(String(usuario || ''))) return 'O usuário precisa ter de 3 a 40 letras ou números, sem espaço nem acento.';
+  const s = String(senha || '');
+  if (s.length < 8) return 'A senha precisa ter pelo menos 8 caracteres.';
+  if (s.length > 200) return 'A senha está grande demais.';
+  if (s.toLowerCase() === String(usuario).toLowerCase()) return 'A senha não pode ser igual ao usuário.';
+  return '';
+}
+
+function hashSenha(senha, sal) {
+  return crypto.scryptSync(String(senha), Buffer.from(sal, 'hex'), 64).toString('hex');
+}
+
+function acesso(arq = ARQ_ENV) {
+  const e = lerEnv(arq);
+  return e.ACESSO_USUARIO && e.ACESSO_SAL && e.ACESSO_HASH ? { usuario: e.ACESSO_USUARIO, sal: e.ACESSO_SAL, hash: e.ACESSO_HASH } : null;
+}
+
+function criarAcesso(usuario, senha, arq = ARQ_ENV) {
+  const sal = crypto.randomBytes(16).toString('hex');
+  escreverEnv({ ACESSO_USUARIO: String(usuario), ACESSO_SAL: sal, ACESSO_HASH: hashSenha(senha, sal) }, arq);
+}
+
+function conferirAcesso(usuario, senha, arq = ARQ_ENV) {
+  const a = acesso(arq);
+  if (!a) return false;
+  const h = Buffer.from(hashSenha(senha, a.sal), 'hex');
+  const certo = Buffer.from(a.hash, 'hex');
+  const mesmoUsuario = String(usuario || '').toLowerCase() === a.usuario.toLowerCase();
+  return h.length === certo.length && crypto.timingSafeEqual(h, certo) && mesmoUsuario;
+}
+
+function apagarAcesso(arq = ARQ_ENV) {
+  escreverEnv({ ACESSO_USUARIO: null, ACESSO_SAL: null, ACESSO_HASH: null }, arq);
+}
+
+// Sessões ficam só na memória: fechar o servidor também encerra o login.
+const DURACAO_SESSAO = 8 * 60 * 60 * 1000;
+const sessoes = new Map();
+const tentativas = { erros: 0, bloqueadoAte: 0 };
+
+function abrirSessao(agora = Date.now()) {
+  const id = crypto.randomBytes(32).toString('hex');
+  sessoes.set(id, agora + DURACAO_SESSAO);
+  return id;
+}
+
+function lerCookie(req, nome) {
+  for (const parte of String(req.headers.cookie || '').split(';')) {
+    const [k, ...v] = parte.trim().split('=');
+    if (k === nome) return v.join('=');
+  }
+  return '';
+}
+
+function sessaoValida(req, agora = Date.now()) {
+  const id = lerCookie(req, 'achadinhos_sessao');
+  const fim = id && sessoes.get(id);
+  if (!fim) return false;
+  if (fim < agora) { sessoes.delete(id); return false; }
+  return true;
+}
+
+function cookieSessao(id, maxAge) {
+  return 'achadinhos_sessao=' + id + '; HttpOnly; SameSite=Strict; Path=/; Max-Age=' + maxAge;
 }
 
 /* ---------- assinatura (documentação oficial: SHA256(AppID + Timestamp + Payload + Senha)) ---------- */
@@ -190,8 +271,8 @@ function origemLocal(req) {
   return !o || o === 'http://localhost:' + PORTA || o === 'http://127.0.0.1:' + PORTA;
 }
 
-function responder(res, status, obj) {
-  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+function responder(res, status, obj, extra = {}) {
+  res.writeHead(status, Object.assign({ 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }, extra));
   res.end(JSON.stringify(obj));
 }
 
@@ -205,13 +286,39 @@ function lerCorpo(req) {
 }
 
 async function rotaApi(req, res, rota) {
-  if (req.method === 'GET' && rota === '/api/status') return responder(res, 200, { configurado: !!credenciais() });
+  if (req.method === 'GET' && rota === '/api/status') {
+    const logado = sessaoValida(req);
+    return responder(res, 200, { temLogin: !!acesso(), logado, configurado: logado ? !!credenciais() : undefined });
+  }
   if (req.method !== 'POST') return responder(res, 405, { erro: 'Método não aceito.' });
   // Pedidos de outros sites não conseguem mandar este cabeçalho sem a liberação que este servidor nunca dá.
   if (req.headers['x-achadinhos'] !== '1' || !/application\/json/.test(req.headers['content-type'] || '')) return responder(res, 403, { erro: 'Pedido recusado.' });
   let corpo;
   try { corpo = await lerCorpo(req); } catch (e) { return responder(res, 400, { erro: 'Pedido inválido.' }); }
   try {
+    if (rota === '/api/criar-acesso') {
+      if (acesso()) return responder(res, 409, { erro: 'O login já foi criado. Para trocar, use "Esqueci a senha" no computador.' });
+      const erro = validarAcesso(corpo.usuario, corpo.senha);
+      if (erro) return responder(res, 400, { erro });
+      criarAcesso(String(corpo.usuario).trim(), String(corpo.senha));
+      return responder(res, 200, { ok: true }, { 'Set-Cookie': cookieSessao(abrirSessao(), DURACAO_SESSAO / 1000) });
+    }
+    if (rota === '/api/entrar') {
+      const agora = Date.now();
+      if (tentativas.bloqueadoAte > agora) return responder(res, 429, { erro: 'Muitas tentativas erradas. Espere um minuto e tente de novo.' });
+      if (!conferirAcesso(corpo.usuario, corpo.senha)) {
+        tentativas.erros++;
+        if (tentativas.erros >= 5) { tentativas.erros = 0; tentativas.bloqueadoAte = agora + 60000; }
+        return responder(res, 401, { erro: 'Usuário ou senha não conferem.' });
+      }
+      tentativas.erros = 0;
+      return responder(res, 200, { ok: true }, { 'Set-Cookie': cookieSessao(abrirSessao(), DURACAO_SESSAO / 1000) });
+    }
+    if (rota === '/api/sair') {
+      sessoes.delete(lerCookie(req, 'achadinhos_sessao'));
+      return responder(res, 200, { ok: true }, { 'Set-Cookie': cookieSessao('', 0) });
+    }
+    if (!sessaoValida(req)) return responder(res, 401, { erro: 'Entre com usuário e senha.', login: true });
     if (rota === '/api/chave') {
       const erro = validarChave(corpo.appId, corpo.senha);
       if (erro) return responder(res, 400, { erro });
@@ -236,10 +343,61 @@ async function rotaApi(req, res, rota) {
   }
 }
 
-function servirPagina(res, rota) {
+// O Achadinhos de verdade é montado aqui, na hora, a partir de src/. O achadinhos.html da pasta
+// (o que o GitHub Pages publica) é só um aviso, sem busca, sem chave e sem dados.
+function montarAchadinhos() {
+  const ler = f => fs.readFileSync(path.join(PASTA, 'src', f), 'utf8');
+  const css = ler('common.css'), js = ler('common.js');
+  return ler('achadinhos.html').replace('/*@COMMON_CSS*/', () => css).replace('/*@COMMON_JS*/', () => js);
+}
+
+const PAGINA_ENTRAR = `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Entrar no Achadinhos</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#5a5a5a,#a9a9a9);--line:light-dark(#dedede,#2c2c2c)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:420px;margin:8vh auto;padding:24px 18px;border-top:8px solid #e4002b}
+h1{font-size:30px;margin:0 0 6px}p{color:var(--mut);margin:0 0 18px}
+label{display:block;font-weight:700;margin:12px 0 4px}
+input{width:100%;box-sizing:border-box;font:inherit;padding:10px 12px;border:2px solid var(--line);border-radius:6px;background:transparent;color:inherit}
+button{margin-top:18px;width:100%;font:inherit;font-weight:800;min-height:46px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px;cursor:pointer}
+#erro{color:#e4002b;font-weight:700;min-height:1.5em;margin-top:10px}small{color:var(--mut)}
+</style></head><body><main>
+<h1 id="tit">Achadinhos da Shopee</h1><p id="sub">Verificando…</p>
+<form id="f" hidden autocomplete="off">
+<label for="u">Usuário</label><input id="u" autocomplete="username" autocapitalize="none" required>
+<label for="s">Senha</label><input id="s" type="password" required>
+<div id="conf" hidden><label for="s2">Repita a senha</label><input id="s2" type="password"></div>
+<button id="b">Entrar</button><div id="erro" role="alert"></div>
+<small id="dica"></small>
+</form></main>
+<script>
+(async()=>{
+const $=s=>document.querySelector(s);let criar=false;
+const st=await (await fetch('/api/status',{cache:'no-store'})).json();
+if(st.logado){location.replace('/achadinhos.html');return}
+criar=!st.temLogin;$('#f').hidden=false;
+if(criar){$('#sub').textContent='Primeiro acesso: crie o usuário e a senha de quem pode usar o Achadinhos neste computador.';$('#conf').hidden=false;$('#s').autocomplete='new-password';$('#b').textContent='Criar acesso';$('#dica').textContent='Senha com pelo menos 8 caracteres. Guarde em lugar seguro.'}
+else{$('#sub').textContent='Entre com o usuário e a senha deste computador.';$('#s').autocomplete='current-password';$('#dica').textContent='Esqueceu a senha? No computador, dê dois cliques em "Esqueci a senha.bat" e crie um acesso novo.'}
+$('#f').onsubmit=async e=>{e.preventDefault();$('#erro').textContent='';
+ if(criar&&$('#s').value!==$('#s2').value){$('#erro').textContent='As duas senhas não estão iguais.';return}
+ const r=await fetch(criar?'/api/criar-acesso':'/api/entrar',{method:'POST',headers:{'Content-Type':'application/json','X-Achadinhos':'1'},body:JSON.stringify({usuario:$('#u').value.trim(),senha:$('#s').value})});
+ const j=await r.json().catch(()=>({}));
+ if(r.ok){location.replace('/achadinhos.html')}else{$('#erro').textContent=j.erro||'Não deu certo. Tente de novo.';$('#s').value='';if($('#s2'))$('#s2').value=''}};
+})();
+</script></body></html>`;
+
+const CABECALHOS_PAGINA = { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'no-referrer' };
+
+function servirPagina(req, res, rota) {
+  if (rota === '/entrar') { res.writeHead(200, CABECALHOS_PAGINA); return res.end(PAGINA_ENTRAR); }
   const nome = rota === '/' ? 'index.html' : rota.slice(1);
   if (!PAGINAS.includes(nome) || !fs.existsSync(path.join(PASTA, nome))) { res.writeHead(404); return res.end('Página não encontrada'); }
-  res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' });
+  // Todas as páginas servidas por aqui pedem login.
+  if (!sessaoValida(req)) { res.writeHead(302, { Location: '/entrar', 'Cache-Control': 'no-store' }); return res.end(); }
+  res.writeHead(200, CABECALHOS_PAGINA);
+  if (nome === 'achadinhos.html') return res.end(montarAchadinhos());
   fs.createReadStream(path.join(PASTA, nome)).pipe(res);
 }
 
@@ -249,18 +407,23 @@ function criarServidor() {
     const rota = new URL(req.url, 'http://localhost').pathname;
     if (rota.startsWith('/api/')) return rotaApi(req, res, rota);
     if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
-    return servirPagina(res, rota);
+    return servirPagina(req, res, rota);
   });
 }
 
-if (require.main === module) {
+if (require.main === module && process.argv.includes('--apagar-login')) {
+  apagarAcesso();
+  console.log('Login do Achadinhos apagado. Na próxima vez que abrir a página, crie um usuário e uma senha novos.');
+  console.log('A chave da API da Shopee continua salva.');
+} else if (require.main === module) {
   const v = Number(process.versions.node.split('.')[0]);
   if (v < 18) { console.log('Este servidor precisa do Node 18 ou mais novo. Versão atual: ' + process.versions.node); process.exit(1); }
   criarServidor().listen(PORTA, '127.0.0.1', () => {
-    console.log('Achadinhos aberto em http://localhost:' + PORTA + '/achadinhos.html');
+    console.log('Achadinhos aberto em http://localhost:' + PORTA + '/entrar');
+    console.log(acesso() ? 'Login já criado.' : 'Primeiro acesso: a página vai pedir para criar usuário e senha.');
     console.log(credenciais() ? 'Chave da API encontrada.' : 'Chave da API ainda não configurada. Configure pela própria página, na aba Configurar.');
     console.log('Para fechar, aperte Ctrl+C ou feche esta janela.');
   });
 }
 
-module.exports = { assinar, cabecalhoAutorizacao, consultaProdutos, consultaLink, consultaRelatorio, linkPermitido, limparSubIds, validarChave, lerEnv, salvarChave, apagarChave, mensagemErro, relatorio, criarServidor, chamarShopee, PORTA };
+module.exports = { montarAchadinhos, validarAcesso, hashSenha, acesso, criarAcesso, conferirAcesso, apagarAcesso, escreverEnv, sessoes, tentativas, abrirSessao, sessaoValida, credenciais, assinar, cabecalhoAutorizacao, consultaProdutos, consultaLink, consultaRelatorio, linkPermitido, limparSubIds, validarChave, lerEnv, salvarChave, apagarChave, mensagemErro, relatorio, criarServidor, chamarShopee, PORTA };

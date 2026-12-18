@@ -6,6 +6,6 @@ if errorlevel 1 (
   pause
   exit /b
 )
-start "" http://localhost:3210/achadinhos.html
+start "" http://localhost:3210/entrar
 node servidor-local.js
 pause
