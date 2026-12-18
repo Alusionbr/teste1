@@ -3,7 +3,9 @@ const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.ESTANTE_BROWSER || "/usr/bin/chromium" });
+  // Usa o navegador indicado, o Chromium do sistema ou, na falta dos dois, o do Playwright.
+  const exe = process.env.ESTANTE_BROWSER || (require("node:fs").existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined);
+  const browser = await chromium.launch(exe ? { executablePath: exe } : {});
   try {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const page = await context.newPage();

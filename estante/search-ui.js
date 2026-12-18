@@ -1,7 +1,7 @@
 "use strict";
 (function(){
   const SEARCH_VERSION="4.0";
-  let searchRequest=0;
+  let searchRequest=0,enrichTimer=0;
   if(localStorage.getItem("estante:search-engine")!==SEARCH_VERSION){state.source="smart";localStorage.setItem("estante:search-engine",SEARCH_VERSION);updatePrefs()}
   const REQUIRED_SOURCE={vagalume:"vagalume",excerpt:"vagalume",lrclib:"lrclib"};
   let lastProbe=0;
@@ -104,6 +104,19 @@
     try{
       const remotos=await searchMusic(q);if(requestId!==searchRequest)return;
       state.results=withLocalFirst(locais,remotos);state.tab="results";renderList();
+      // A letra vem junto: confere no LRCLIB os resultados sem letra e, a cada
+      // acerto, reordena a lista (quem tem letra sobe) sem tirar o foco do campo.
+      void enrichResultsWithLyrics(state.results,{
+        ativo:()=>requestId===searchRequest,
+        aoMudar:()=>{
+          clearTimeout(enrichTimer);
+          enrichTimer=setTimeout(()=>{
+            if(requestId!==searchRequest)return;
+            state.results.sort((a,b)=>(b.local?1e6:0)-(a.local?1e6:0)||candidateScore(b,q)-candidateScore(a,q)||String(a.title).localeCompare(String(b.title)));
+            if(state.tab==="results")renderList();
+          },350);
+        }
+      }).then(n=>{if(n&&requestId===searchRequest){clearTimeout(enrichTimer);state.results.sort((a,b)=>(b.local?1e6:0)-(a.local?1e6:0)||candidateScore(b,q)-candidateScore(a,q)||String(a.title).localeCompare(String(b.title)));if(state.tab==="results")renderList()}});
       void enrichExactLyric(q,remotos,requestId);
       if(!state.results.length){notify("Não encontrei essa música. Tente também um trecho da letra, a busca Inteligente ou confira a grafia do artista.");return}
       const doRepertorio=locais.length?`${locais.length} já no aparelho · `:"";

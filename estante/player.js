@@ -1,7 +1,7 @@
 "use strict";
-function renderMissingLyrics(song,message){
+function renderMissingLyrics(song,message,cancelada=false){
   const catalogSources=(song.sources||[]).some(source=>["Apple","Deezer","MusicBrainz"].includes(source))||["Apple","Deezer","MusicBrainz"].includes(song.source);
-  const title=catalogSources?"Encontrei a música, mas não a letra.":"Não consegui abrir esta letra.";
+  const title=cancelada?"Busca cancelada.":catalogSources?"Encontrei a música, mas não a letra.":"Não consegui abrir esta letra.";
   const down=[sourceDown("lrclib")?` LRCLIB indisponível${sourceStatus.lrclib.detail?` (${sourceStatus.lrclib.detail})`:""}.`:"",sourceDown("vagalume")?" O Vagalume está indisponível no momento.":"",sourceDown("liriqo")?" LiriQo indisponível no momento.":""] .join("");
   // Fonte fora do ar costuma ser passageira: avisa e oferece repetir sem o
   // usuário ter de refazer a busca do zero.
@@ -9,7 +9,7 @@ function renderMissingLyrics(song,message){
   const isJubilo=/jubil|tribo de juda/.test(fold(song.title));
   const isMedley=/[\/]|\b(?:medley|mashup|pot-pourri)\b/i.test(song.title||"");
   const hint=isJubilo?(isMedley?"Este resultado é o medley pedido, mas nenhuma fonte de texto retornou sua letra.":"Se você procura a combinação com “Ele é o Leão da Tribo de Judá”, escolha um resultado marcado como medley."):"Tente outra versão ou cole uma letra sua.";
-  const detail=catalogSources
+  const detail=cancelada?"Você interrompeu a busca desta letra. Toque em “Tentar de novo” para procurar outra vez ou cole a sua letra.":catalogSources
     ?`O catálogo identifica a gravação, mas não fornece letra. As fontes de texto consultadas não encontraram esta versão.${down}${passageira} ${hint}`
     :`${message||"Nenhuma fonte devolveu texto para esta versão."}${down}${passageira}`;
   const paper=$("paper");paper.innerHTML=`<div class="emptyPaper"><b>${esc(title)}</b><small>${esc(detail)}</small></div>`;
@@ -19,7 +19,7 @@ function renderMissingLyrics(song,message){
   const retry=document.createElement("button");retry.type="button";retry.textContent="Buscar outras versões";
   retry.onclick=()=>{$("searchInput").value=song.title||"";state.source="smart";$("searchForm").requestSubmit();if(matchMedia("(max-width:900px)").matches)toggleSidebar()};
   const paste=document.createElement("button");paste.type="button";paste.textContent="Colar minha letra";
-  paste.onclick=()=>{$("pasteTitle").value=song.title||"";$("pasteArtist").value=song.artist||"";$("pasteText").value="";$("pasteDialog").showModal()};
+  paste.onclick=()=>openPasteDialog(song);
   actions.append(again,retry,paste);paper.querySelector(".emptyPaper").appendChild(actions);
   offerSameTitle(song,paper.querySelector(".emptyPaper"));
   const links=[],vagUrl=safeUrl(song.vagUrl),catalogUrl=safeUrl(song.catalogUrl);if(vagUrl)links.push(`<a href="${esc(vagUrl)}" target="_blank" rel="noopener">Ver no Vagalume</a>`);if(catalogUrl)links.push(`<a href="${esc(catalogUrl)}" target="_blank" rel="noopener">Ver referência da faixa</a>`);$("credits").innerHTML=links.join(" · ")
@@ -48,6 +48,19 @@ function renderCredits(song){
   if(song.instrumental)$("credits").textContent="Faixa instrumental.";else if(song.lyricNote)$("credits").textContent=`${song.lyricNote} Fontes: ${(song.lyricSources||[]).join("; ")} via ${song.source}. Direitos reservados aos autores e editoras.`;else if(vagUrl&&song.source==="Vagalume")$("credits").innerHTML=`Letra publicada por <a href="${esc(vagUrl)}" target="_blank" rel="noopener">Vagalume</a>. Direitos reservados aos autores e editoras.`;else $("credits").textContent=`Letra obtida em ${song.source||"conteúdo colado"}. Direitos reservados aos autores e editoras.`;
 }
 let openSongRequest=0;
+// Depois deste prazo a tela de busca avisa que está lenta.
+const SEARCH_SLOW_MS=20000;
+// Tela de espera da letra. Nunca fica sem saída: dá para colar a própria letra
+// ou cancelar a busca a qualquer momento.
+function renderSearching(song,slow){
+  const paper=$("paper");
+  paper.innerHTML=`<div class="emptyPaper"><b>${slow?"A busca está demorando…":"Buscando a melhor versão…"}</b><small>${slow?"As fontes de letra estão lentas agora. Espere mais um pouco, cancele ou cole a sua letra.":"Consultando as fontes disponíveis."}</small></div>`;
+  const actions=document.createElement("div");actions.className="missingActions";
+  const paste=document.createElement("button");paste.type="button";paste.textContent="Colar minha letra";paste.onclick=()=>openPasteDialog(song);
+  const cancel=document.createElement("button");cancel.type="button";cancel.textContent="Cancelar busca";
+  cancel.onclick=()=>{openSongRequest++;renderMissingLyrics(song,"",true)};
+  actions.append(paste,cancel);paper.querySelector(".emptyPaper").appendChild(actions);
+}
 async function openSong(song){
   const requestId=++openSongRequest;
   if(typeof window.setLyricsSelectionMode==="function"&&document.body.classList.contains("selectingLyrics"))window.setLyricsSelectionMode(false);
@@ -58,13 +71,26 @@ async function openSong(song){
   karaokeOnSongChange();
   EstanteBacking.onSongChange();
   if(!song.lyrics&&!song.synced){
-    $("paper").innerHTML='<div class="emptyPaper"><b>Buscando a melhor versão…</b><small>Consultando as fontes disponíveis.</small></div>';
+    renderSearching(song,false);
+    // A cadeia de fontes soma esperas (LRCLIB, Vagalume, LiriQo, lyrics.ovh, cada
+    // uma com repetição) e podia deixar a tela parada por minutos. Passado o
+    // prazo, avisa e mantém as saídas visíveis; se a letra chegar depois, ela
+    // ainda aparece sozinha.
+    const slowTimer=setTimeout(()=>{if(requestId===openSongRequest&&state.current===song&&!song.lyrics&&!song.synced)renderSearching(song,true)},SEARCH_SLOW_MS);
+    // As fontes preenchem a música que recebem. Trabalhar numa cópia impede que
+    // uma resposta atrasada (busca cancelada, letra colada nesse meio-tempo)
+    // sobrescreva o que a pessoa fez com esta música.
+    const work={...song};
     const tryVagalume=song.vagId&&state.keyVag&&!sourceCoolingDown("vagalume");
-    try{if(tryVagalume)await fetchVagalume(song);else await fetchLrclibSong(song)}catch(first){
+    const keepLinks=()=>{if(work.vagId&&!song.vagId)song.vagId=work.vagId;if(work.vagUrl&&!song.vagUrl)song.vagUrl=work.vagUrl};
+    try{if(tryVagalume)await fetchVagalume(work);else await fetchLrclibSong(work)}catch(first){
+      clearTimeout(slowTimer);
       if(requestId!==openSongRequest)return;
-      if(tryVagalume){try{await fetchLrclibSong(song);if(requestId!==openSongRequest)return;notify(`O Vagalume não respondeu; carreguei uma versão de ${song.source||"outra fonte"}.`,true)}catch{if(requestId===openSongRequest)renderMissingLyrics(song,first.message);return}}else{renderMissingLyrics(song,first.message);return}
+      if(tryVagalume){try{await fetchLrclibSong(work);if(requestId!==openSongRequest)return;notify(`O Vagalume não respondeu; carreguei uma versão de ${work.source||"outra fonte"}.`,true)}catch{if(requestId===openSongRequest){keepLinks();renderMissingLyrics(song,first.message)}return}}else{keepLinks();renderMissingLyrics(song,first.message);return}
     }
+    clearTimeout(slowTimer);
     if(requestId!==openSongRequest)return;
+    Object.assign(song,work);
     persistCurrent();
   }
   if(requestId!==openSongRequest)return;

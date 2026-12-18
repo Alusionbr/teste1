@@ -617,6 +617,24 @@ Sem `.lrc` (a maioria das músicas), `karaokeScrollPosition()` não destaca linh
 
 `state.karaoke` (modo) e `state.videoPlaying` (relógio andando) são campos separados de propósito: `videoPlaying` é espelho do que o player informa — nunca chute nosso — porque anúncio, buffer ou um toque dentro do próprio vídeo mudam o estado sem passar pelo app. Nenhum dos dois é persistido: modo de festa não deve voltar sozinho no dia seguinte.
 
+### 15. Letra que a pessoa colou ou editou nunca fica só na tela
+
+`submitPastedLyrics()` e `saveSongEdit()` (`song-edit.js`) gravam no repertório ativo: na própria música quando ela já está lá (nova revisão, desfazível em "Versões") e, senão, como item novo (`addUserSongToSetlist`). Não voltar a chamar `openSong({…})` com um objeto novo e solto: foi o que fazia a letra colada sumir ao trocar de música e a música original continuar sem letra.
+
+`openSong()` (`player.js`) busca a letra numa **cópia de trabalho** (`work`) e só aplica na música (`Object.assign`) se o pedido ainda é o atual (`openSongRequest`). As fontes preenchem o objeto que recebem; sem a cópia, uma resposta atrasada sobrescrevia a letra colada nesse meio-tempo. A tela de espera (`renderSearching`) sempre tem **Colar minha letra** e **Cancelar busca**, e avisa após `SEARCH_SLOW_MS` (20 s) que está lenta — a cadeia de fontes soma esperas e podia deixar a tela parada por minutos.
+
+### 16. A letra vem junto com o resultado da busca
+
+Apple, Deezer e MusicBrainz identificam a gravação mas não têm letra; o resultado deles abria "Encontrei a música, mas não a letra". Por isso `enrichResultsWithLyrics()` (`search-engine.js`), chamada por `search-ui.js` logo depois de a lista aparecer, confere no LRCLIB (`/api/search?track_name=…&artist_name=…`) os primeiros `ENRICH_LIMIT` (12) resultados sem letra, 4 por vez, e preenche o próprio resultado. Regras:
+
+- só o LRCLIB entra. Medido no navegador em 18/12/2026 (6 músicas): LRCLIB respondeu em ~0,3 s com letra nas 6; Vagalume, textyl, lyrist e simpmusic falham no navegador (CORS/fora do ar); lyrics.ovh (~5 s, 1 de 6) e LiriQo (~5 s, letra só dentro de `tracks`) ficam como reserva no clique, não na lista;
+- título e artista precisam bater (`pickOtherVersion`); sincronia só se a duração confere (±3 s); outra gravação recebe a letra sem sincronia e com `lyricNote` (`applyOtherVersion`);
+- cada acerto agenda uma reordenação (350 ms) — quem tem letra sobe; o resultado local continua na frente;
+- a busca nova invalida a anterior (`ativo()`), e fonte em pausa (`sourceCoolingDown("lrclib")`) interrompe o trabalho em vez de insistir;
+- nada é inventado: sem registro no LRCLIB, o resultado continua "buscar letra ao abrir".
+
+Teste: `node estante/tests/browser-enrich.js` (servidor na porta 8765).
+
 ## Modelo de dados
 
 ```js
@@ -686,6 +704,21 @@ Diagnóstico feito no navegador, na versão publicada, com a internet real (22/1
 - **Correção:** mesma música em outra versão (princípio 9), ordenação pelo núcleo do título, `lrclibFreeSearch()` (`core.js`: repete e cai para `?track_name=`) e a oferta de letra de outro artista na tela sem letra.
 - **Conferido ao vivo, antes de publicar:** primeiro resultado passou a ser "Estamos de Pé - Ao Vivo" com letra e sincronia (54 linhas); o resultado de catálogo "Estamos de Pé — Marcus Salles (Acoustic Session)" abriu a letra do LRCLIB **com o LiriQo desligado de propósito**, sem sincronia por ter outra duração.
 - **Testes:** `sources.test.js` ganhou os registros reais do LRCLIB para essa música como caso fixo (mesma versão, outro artista, outra duração, ordenação, 503 na busca livre).
+
+### 4.3.1 — Letra colada sumia ao trocar de música
+
+- **Sintoma (relato de uso no celular):** música sem letra → o app busca "um tempão", oferece colar a letra, a pessoa cola, a letra aparece, mas ao trocar de música ela some e a música continua sem letra.
+- **Causa no código:** o envio do diálogo "Colar" (`ui.js`) chamava `openSong()` com um objeto novo (`source:"colado"`) que não estava em lista nenhuma e nunca era gravado. `saveSongEdit()` tinha o mesmo defeito para música aberta pela busca (fora do repertório). Além disso, as fontes mutavam a música diretamente, então uma resposta atrasada podia sobrescrever a letra colada.
+- **Correção:** princípio 15. Colar/editar grava no repertório ativo; `openSong` trabalha numa cópia; a tela de busca ganhou **Colar minha letra** e **Cancelar busca** e o aviso de lentidão.
+- **Testes:** `node estante/tests/browser-paste.js` (servidor local na porta 8765; reproduz o relato, o cancelamento e a resposta atrasada). `backing-browser.js` passou a usar o Chromium do Playwright quando `/usr/bin/chromium` não existe.
+- **Limite conhecido:** a busca em si continua dependendo de LRCLIB/Vagalume/LiriQo/lyrics.ovh; quando todas estão lentas ou fora do ar, a saída é colar a letra.
+
+### 4.3.2 — Busca já traz a letra
+
+- **Pedido:** buscar a música e a letra já vir junto.
+- **Causa:** resultados de catálogo (Apple/Deezer) não têm letra; a letra só era procurada ao clicar, passando por uma cadeia de fontes lentas.
+- **Correção:** princípio 16. Medição das fontes feita no navegador real; só o LRCLIB serve para isso.
+- **Limite conhecido:** música que o LRCLIB não tem continua dependendo do clique (LiriQo, lyrics.ovh) ou de colar a letra.
 
 ## Ideias para evolução
 

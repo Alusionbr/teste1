@@ -347,3 +347,53 @@ async function fetchLyricsOvh(song){
   markSource("lyricsovh",false);
   return null;
 }
+/*
+ * A letra já vem junto com o resultado da busca.
+ *
+ * Apple, Deezer e MusicBrainz identificam a gravação mas não têm letra: o
+ * resultado deles abria "Encontrei a música, mas não a letra". Depois que a
+ * lista aparece, cada resultado sem letra entre os primeiros é conferido no
+ * LRCLIB por título + artista (medido: ~0,3 s por consulta, 6 de 6 músicas com
+ * letra). A mesma regra da abertura vale aqui: título e artista precisam bater
+ * (pickOtherVersion) e a sincronia só fica se a duração confere (±3 s).
+ *
+ * Só o LRCLIB entra: medido no navegador, Vagalume, textyl, lyrist e
+ * simpmusic recusam a chamada, e lyrics.ovh e LiriQo levam ~5 s e quase sempre
+ * não acham — ficam só para o clique, como reserva.
+ *
+ * `ativo()` diz se a busca ainda é a atual; `aoMudar()` redesenha a lista.
+ */
+const ENRICH_LIMIT=12,ENRICH_PARALLEL=4;
+function fillResultLyrics(song,pick){
+  const exactTitle=searchFold(pick.trackName)===searchFold(song.title);
+  const sameTake=!song.duration||(pick.duration&&Math.abs(song.duration-pick.duration)<=3);
+  if(exactTitle&&sameTake){
+    const plain=pick.plainLyrics||(pick.syncedLyrics&&typeof parseLRC==="function"?parseLRC(pick.syncedLyrics).map(l=>l.text).join("\n"):"");
+    Object.assign(song,{lyrics:plain,synced:pick.syncedLyrics||"",duration:song.duration||pick.duration||0,instrumental:false,lrclibId:pick.id||0});
+  }else applyOtherVersion(song,pick);
+  song.sources=[...new Set([...(song.sources||[]),"LRCLIB"])];
+  song.source=song.sources.join(" + ");
+  return song;
+}
+async function enrichResultsWithLyrics(results,{ativo=()=>true,aoMudar=()=>{}}={}){
+  const pending=results.slice(0,ENRICH_LIMIT).filter(s=>!s.local&&!s.acervo&&!s.instrumental&&!s.lyrics&&!s.synced&&s.title&&s.artist);
+  let changed=0,next=0;
+  async function worker(){
+    while(next<pending.length){
+      const song=pending[next++];
+      if(!ativo()||sourceCoolingDown("lrclib"))return;
+      const base=coreTitle(song.title,song.artist)||song.title;
+      try{
+        const qs=new URLSearchParams({track_name:base,artist_name:song.artist});
+        const r=await fetchSafe(`https://lrclib.net/api/search?${qs}`,{headers:SEARCH_HEADERS},8000);
+        if(!r.ok){markSource("lrclib",false,r.status);continue}
+        markSource("lrclib",true);
+        const pick=pickOtherVersion(await r.json(),song);
+        if(!pick||!ativo()||song.lyrics||song.synced)continue;
+        fillResultLyrics(song,pick);changed++;aoMudar(song);
+      }catch(e){markSource("lrclib",false,e.message)}
+    }
+  }
+  await Promise.all(Array.from({length:Math.min(ENRICH_PARALLEL,pending.length)},worker));
+  return changed;
+}
