@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Achadinhos da Shopee: produtos e kit do vídeo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
+<style>
+/*@COMMON_CSS*/
+.ok{color:var(--ok)}.wa{color:#b45309}.bad{color:var(--red)}
+.aviso{border-left:4px solid var(--red);padding:10px 12px;background:var(--soft);border-radius:6px;margin-bottom:14px;font-size:15px}
+.busca{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));align-items:end}
+.res{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));margin-top:14px}
+.pc{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;align-items:start}
+.pc img,.pc .sem{width:84px;height:84px;object-fit:cover;border-radius:6px;background:var(--soft);border:1px solid var(--line)}
+.pc h3{font-size:16px;margin:0 0 4px;line-height:1.25}
+.meta{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:14px;color:var(--mut)}
+.meta b{color:var(--ink);font-variant-numeric:tabular-nums}
+.selo{display:inline-block;font-size:12px;font-weight:800;padding:2px 8px;border-radius:99px;background:var(--ok);color:#fff;margin-top:4px}
+.selo.fraco{background:var(--soft);color:var(--mut);border:1px solid var(--line)}
+.acoes{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.bloco{margin-top:14px}
+.bloco .row{justify-content:space-between;align-items:center}
+.bloco pre{white-space:pre-wrap;margin:6px 0 0;font:inherit;font-size:15px;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.kp{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
+.kp .card{padding:12px}.kp .lab{font-size:13px;color:var(--mut);font-weight:700}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><h1>Achadinhos da Shopee</h1><p class="sub">Produtos com boa comissão e o kit do vídeo pronto: gancho, roteiro, imagens e legenda</p></div>
+  <div class="row"><span class="st" id="st">Verificando…</span><button class="sm q" id="bSair" hidden>Sair</button></div>
+</header>
+<nav class="tabs"><a href="#buscar">Buscar</a><a href="#kit">Kit do vídeo</a><a href="#salvos">Salvos</a><a href="#links">Links</a><a href="#resultados">Resultados</a><a href="#configurar">Configurar</a></nav>
+<main>
+<div id="modoAviso"></div>
+<section data-view="buscar">
+  <form id="fBusca" class="card busca" autocomplete="off">
+    <div class="f"><label for="bTermo">Produto ou palavra</label><input id="bTermo" placeholder="Ex.: fechadura, mop, whey"></div>
+    <div class="f"><label for="bOrdem">Ordem</label><select id="bOrdem"><option value="comissao">Maior comissão</option><option value="vendidos">Mais vendidos</option><option value="relevancia">Mais parecido com a busca</option><option value="menorPreco">Menor preço</option></select></div>
+    <div class="f"><label for="bMax">Preço até (R$)</label><input id="bMax" inputmode="decimal" placeholder="Sem limite"></div>
+    <div class="f"><label for="bNota">Nota mínima</label><select id="bNota"><option value="">Qualquer</option><option>4.5</option><option>4.7</option><option>4.9</option></select></div>
+    <label class="ck"><input type="checkbox" id="bExtra"> Só com comissão extra do vendedor</label>
+    <div class="f"><button class="p" type="submit">Buscar</button></div>
+  </form>
+  <p class="note" id="bInfo"></p>
+  <div class="res" id="lista"></div>
+  <div class="row" style="justify-content:center;margin-top:14px"><button class="q" id="bMais" hidden>Mais resultados</button></div>
+</section>
+<section data-view="kit">
+  <div id="kitVazio" class="empty"><p>Escolha um produto na aba Buscar e toque em "Montar kit do vídeo".</p></div>
+  <div id="kitBox" hidden>
+    <div class="card"><div class="pc" id="kitProd"></div>
+      <form id="fKit" class="cols" autocomplete="off" style="margin-top:12px">
+        <div class="f"><label for="kNome">Nome curto do produto</label><input id="kNome"></div>
+        <div class="f"><label for="kServe">Para que serve, em poucas palavras</label><input id="kServe" placeholder="Ex.: abrir a porta sem chave"></div>
+      </form>
+      <p class="note">Esses dois campos mudam o gancho, o roteiro, os pedidos de imagem e a legenda na hora.</p>
+      <div class="acoes"><button class="p" id="kSalvar">Salvar kit</button><button class="q" id="kCopiarTudo">Copiar kit inteiro</button><button class="q" id="kFila">Mandar para a fila da Shopee Vídeo</button></div>
+    </div>
+    <div id="kitBlocos"></div>
+  </div>
+</section>
+<section data-view="salvos">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">Kits salvos</h2><button class="q" id="sBackup">Copiar backup</button></div>
+  <div id="salvosLista"></div>
+  <details style="margin-top:14px"><summary>Restaurar backup</summary><div class="f" style="margin-top:8px"><label for="sBkT">Colar backup</label><textarea id="sBkT" style="min-height:120px"></textarea></div><button id="sRest">Restaurar</button></details>
+</section>
+<section data-view="links">
+  <h2>Links de afiliado</h2>
+  <p class="mut">Cole links de produtos da Shopee, um por linha. Saem links curtos com a marcação de onde vai ser usado, para ver depois no relatório o que vendeu.</p>
+  <form id="fLinks" autocomplete="off">
+    <div class="f"><label for="lUrls">Links da Shopee</label><textarea id="lUrls" style="min-height:110px" placeholder="https://shopee.com.br/..."></textarea></div>
+    <div class="cols"><div class="f"><label for="lCanal">Onde vai usar</label><select id="lCanal"><option value="shopeevideo">Shopee Vídeo</option><option value="facebook">Facebook</option><option value="tiktok">TikTok</option><option value="instagram">Instagram</option><option value="whatsapp">WhatsApp</option></select></div>
+    <div class="f"><label for="lQuem">Quem postou</label><input id="lQuem" value="angelica"></div>
+    <div class="f" style="align-self:end"><button class="p" type="submit">Gerar links</button></div></div>
+  </form>
+  <div id="lRes" style="margin-top:12px"></div>
+</section>
+<section data-view="resultados">
+  <div class="row" style="justify-content:space-between;margin-bottom:10px"><h2 style="margin:0">O que vendeu</h2>
+    <div class="row"><select id="rDias" style="max-width:180px"><option value="7">Últimos 7 dias</option><option value="30" selected>Últimos 30 dias</option><option value="90">Últimos 90 dias</option></select><button class="p" id="rBuscar">Atualizar</button></div></div>
+  <div class="kp" id="rKp"></div>
+  <p class="note" style="margin-top:8px">Os valores são os que a Shopee mostra antes da validação. O que entra mesmo no pagamento aparece no Portal, em Conversões validadas.</p>
+  <h3 style="margin-top:16px">Por produto</h3><div id="rProd"></div>
+  <h3 style="margin-top:16px">Por marcação do link</h3><div id="rSub"></div>
+</section>
+<section data-view="configurar">
+  <h2>Configurar</h2>
+  <div class="card" id="cStatus"></div>
+  <div class="card" style="margin-top:12px">
+    <h3>Chave da Open API</h3>
+    <ol style="margin:0 0 10px;padding-left:20px;font-size:15px">
+      <li>No Portal de afiliados da Shopee, abra o menu <b>Abrir API</b>.</li>
+      <li>Se o AppID estiver vazio, peça o acesso no botão <b>Aplicar</b> e espere a Shopee liberar.</li>
+      <li>Com o acesso liberado, copie o <b>AppID</b> e a <b>Senha</b> de lá e cole abaixo.</li>
+    </ol>
+    <p class="note">A chave fica só neste computador, no arquivo .env da pasta do app. Ela não vai para o Git, não aparece na tela de novo e não é enviada para ninguém além da própria Shopee.</p>
+    <form id="fChave" class="cols" autocomplete="off">
+      <div class="f"><label for="cApp">AppID</label><input id="cApp" inputmode="numeric" autocomplete="off"></div>
+      <div class="f"><label for="cSenha">Senha da API</label><input id="cSenha" type="password" autocomplete="new-password"></div>
+      <div class="f" style="align-self:end"><button class="p" type="submit">Salvar chave</button></div>
+    </form>
+    <button class="q danger sm" id="cApagar" style="margin-top:8px">Apagar chave deste computador</button>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>Regras da comissão</h3>
+    <form id="fRegras" class="cols" autocomplete="off">
+      <div class="f"><label for="cDesc">Desconto da Shopee Vídeo (pontos)</label><input id="cDesc" inputmode="decimal"></div>
+      <div class="f"><label for="cMin">Comissão mínima por venda para valer o vídeo (R$)</label><input id="cMin" inputmode="decimal"></div>
+      <div class="f" style="align-self:end"><button class="p" type="submit">Salvar regras</button></div>
+    </form>
+    <p class="note">Na Shopee Vídeo a comissão é a taxa do produto menos 1,5 ponto. Confira no Portal no dia de postar.</p>
+  </div>
+</section>
+</main>
+<script>
+/*@COMMON_JS*/
+{
+const CFG0={desconto:1.5,minimo:15};
+const EXEMPLO_PRODUTOS=[
+ {itemId:9000000001,productName:'Exemplo: Fechadura Digital Biométrica 4 em 1 com Senha e Cartão',shopName:'Loja exemplo',priceMin:'212.88',ratingStar:'4.8',sales:497,commissionRate:'0.13',priceDiscountRate:18,productLink:'https://shopee.com.br/',offerLink:''},
+ {itemId:9000000002,productName:'Exemplo: Kit Whey Protein 900g com Coqueteleira e Camiseta',shopName:'Loja exemplo',priceMin:'139.43',ratingStar:'4.9',sales:640,commissionRate:'0.19',priceDiscountRate:10,productLink:'https://shopee.com.br/',offerLink:''},
+ {itemId:9000000003,productName:'Exemplo: Mochila Expansível Impermeável com Entrada USB',shopName:'Loja exemplo',priceMin:'118.58',ratingStar:'4.7',sales:2300,commissionRate:'0.14',priceDiscountRate:25,productLink:'https://shopee.com.br/',offerLink:''},
+ {itemId:9000000004,productName:'Exemplo: Liquidificador Portátil Recarregável 6 Lâminas',shopName:'Loja exemplo',priceMin:'115.64',ratingStar:'4.6',sales:4100,commissionRate:'0.13',priceDiscountRate:30,productLink:'https://shopee.com.br/',offerLink:''},
+ {itemId:9000000005,productName:'Exemplo: Pipoqueira Elétrica sem Óleo 110V',shopName:'Loja exemplo',priceMin:'69.53',ratingStar:'4.8',sales:8200,commissionRate:'0.18',priceDiscountRate:12,productLink:'https://shopee.com.br/',offerLink:''},
+ {itemId:9000000006,productName:'Exemplo: Organizador de Gaveta Ajustável Kit 6 Peças',shopName:'Loja exemplo',priceMin:'29.90',ratingStar:'4.9',sales:15000,commissionRate:'0.12',priceDiscountRate:0,productLink:'https://shopee.com.br/',offerLink:''}
+];
+const EXEMPLO_RELATORIO=[
+ {purchaseTime:0,conversionId:1,utmContent:'angelica-shopeevideo-9000000001',totalCommission:'24.48',orders:[{orderId:'E1',orderStatus:'PENDING',items:[{itemId:9000000001,itemName:'Exemplo: Fechadura Digital Biométrica',qty:1,actualAmount:'212.88',itemTotalCommission:'24.48'}]}]},
+ {purchaseTime:0,conversionId:2,utmContent:'angelica-shopeevideo-9000000005',totalCommission:'11.47',orders:[{orderId:'E2',orderStatus:'COMPLETED',items:[{itemId:9000000005,itemName:'Exemplo: Pipoqueira Elétrica sem Óleo',qty:1,actualAmount:'69.53',itemTotalCommission:'11.47'}]}]},
+ {purchaseTime:0,conversionId:3,utmContent:'angelica-facebook-9000000005',totalCommission:'22.94',orders:[{orderId:'E3',orderStatus:'COMPLETED',items:[{itemId:9000000005,itemName:'Exemplo: Pipoqueira Elétrica sem Óleo',qty:2,actualAmount:'139.06',itemTotalCommission:'22.94'}]}]}
+];
+const LIXO=/\b(original|promo[çc][ãa]o|oferta|envio imediato|pronta entrega|lan[çc]amento|frete gr[áa]tis|novo|nova|top|premium|exemplo)\b/gi;
+const PEQUENAS=new Set(['de','da','do','das','dos','e','com','sem','para','pra','em','a','o','as','os','no','na']);
+
+/* ---------- regras (expostas em window.A para os testes) ---------- */
+const A={
+  taxa(p){const t=num(p.commissionRate);return isFinite(t)?t:NaN},
+  preco(p){const v=num(p.priceMin);return isFinite(v)?v:num(p.price)},
+  comissaoLink(p){const c=num(p.commission);if(isFinite(c)&&c>0)return r2(c);const pr=A.preco(p),t=A.taxa(p);return isFinite(pr)&&isFinite(t)?r2(pr*t):NaN},
+  comissaoVideo(p,cfg=CFG0){const pr=A.preco(p),t=A.taxa(p);if(!isFinite(pr)||!isFinite(t))return NaN;return r2(pr*Math.max(0,t*100-cfg.desconto)/100)},
+  score(p,cfg=CFG0){const c=A.comissaoVideo(p,cfg);if(!isFinite(c))return 0;const nota=num(p.ratingStar);return c*Math.log10((num(p.sales)||0)+10)*(isFinite(nota)&&nota>0?nota/5:0.9)},
+  valeVideo(p,cfg=CFG0){return A.comissaoVideo(p,cfg)>=cfg.minimo},
+  nomeCurto(nome){let s=String(nome||'').replace(/[\[(【].*?[\])】]/g,' ').replace(/[^\p{L}\p{N}\s-]/gu,' ').replace(LIXO,' ').replace(/\s+/g,' ').trim();
+    const w=s.split(' ');let out=[];for(const x of w){if(out.length>=4&&!PEQUENAS.has(x.toLowerCase()))break;out.push(x);if(out.length>=6)break}
+    while(out.length&&PEQUENAS.has(out[out.length-1].toLowerCase()))out.pop();
+    const t=out.join(' ').toLowerCase();return t?t.charAt(0).toUpperCase()+t.slice(1):'Produto'},
+  vendasTexto(n){n=num(n)||0;if(n>=1e6)return (Math.floor(n/1e5)/10).toLocaleString('pt-BR')+' milhões';if(n>=1000)return Math.floor(n/1000).toLocaleString('pt-BR')+' mil';return String(n)},
+  hashtags(nome){const base=['#achadinhos','#achadosdashopee','#shopee'];const ws=String(nome||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').split(/[^a-z0-9]+/).filter(x=>x.length>3&&!PEQUENAS.has(x));return base.concat(ws.slice(0,2).map(x=>'#'+x)).join(' ')},
+  kit(p,o={}){
+    const nome=(o.nome||A.nomeCurto(p.productName)).trim(),min=nome.toLowerCase(),serve=(o.serve||'').trim();
+    const vend=num(p.sales)||0,nota=num(p.ratingStar),desc=num(p.priceDiscountRate)||0;
+    const ganchos=[
+      serve?'Se você ainda sofre para '+serve+', para tudo e olha isso.':'Eu não sabia que precisava disso até ver funcionando.',
+      nome+': o achadinho que mais me perguntaram essa semana.',
+      vend>=1000?'Mais de '+A.vendasTexto(vend)+' pessoas já compraram, e eu entendi o porquê.':(isFinite(nota)&&nota>=4.7?'Nota '+String(nota).replace('.',',')+' de 5 na Shopee. Fui ver de perto se vale.':'Fui ver de perto se isso vale a pena.')];
+    const roteiro=[
+      '0 a 3 s · Fala o gancho: "'+ganchos[0]+'" Cena: '+min+' já em uso, bem perto da câmera.',
+      '3 a 10 s · Mostra o principal: '+(serve?serve:'o uso principal do produto')+'. Câmera em movimento, um gesto de cada vez.',
+      '10 a 16 s · Um detalhe que convence: acabamento, tamanho na mão ou o antes e depois.'+(desc>=10?' Pode falar que está com desconto, sem dizer o preço.':''),
+      '16 a 20 s · Fecho falado: "Toca no carrinho laranja aqui embaixo que eu deixei o link."'];
+    const imagens=[
+      'Foto vertical 9:16, realista, de '+min+' em uso numa casa brasileira simples e bem iluminada. Mãos de uma mulher usando o produto'+(serve?' para '+serve:'')+'. Luz natural de janela, fundo levemente desfocado, jeito de foto de celular. Sem texto, sem logotipo, sem marca d\'água.',
+      'Foto vertical 9:16, close realista de '+min+' sobre uma bancada de madeira clara, mostrando acabamento e detalhes. Luz suave de lado. Sem texto e sem logotipo.',
+      'Foto vertical 9:16, realista, cena do dia a dia antes de usar '+min+': '+(serve?'a dificuldade de '+serve:'o problema que ele resolve')+'. Mesma casa e mesma pessoa da primeira foto. Sem texto.'];
+    const movimento='Anime a imagem por 5 segundos: a câmera se aproxima devagar e a mão faz o movimento de uso de forma natural. Sem cortes bruscos, sem texto na tela. Mantenha o produto igual ao da foto.';
+    const prova=[isFinite(nota)&&nota>0?'Nota '+String(nota).replace('.',',')+' na Shopee':'',vend>0?A.vendasTexto(vend)+' vendidos':''].filter(Boolean).join(' · ');
+    const legenda=ganchos[0]+'\n'+nome+(serve?' para '+serve:'')+'.'+(prova?'\n'+prova+'.':'')+'\nToca no carrinho laranja para ver o preço de hoje.\n'+A.hashtags(nome);
+    return {nome,serve,ganchos,roteiro,imagens,movimento,legenda}},
+  textoKit(p,k){return 'KIT DO VÍDEO: '+k.nome+'\n\nGANCHOS\n'+k.ganchos.map((g,i)=>(i+1)+'. '+g).join('\n')+'\n\nROTEIRO (15 a 20 s)\n'+k.roteiro.join('\n')+
+    '\n\nPEDIDOS DE IMAGEM PARA O CHATGPT (anexe antes a foto do anúncio)\n'+k.imagens.map((g,i)=>(i+1)+'. '+g).join('\n')+'\n\nMOVIMENTO NO FLOW OU NO MUSE\n'+k.movimento+'\n\nLEGENDA\n'+k.legenda+(k.link?'\n\nLINK\n'+k.link:'')},
+  subIds(quem,canal,itemId){return [quem||'angelica',canal||'shopeevideo',String(itemId||'')].map(s=>String(s).toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g,'')).filter(Boolean)},
+  resumo(conv){const prod={},sub={};let com=0;const pedidos=new Set();
+    for(const c of conv||[]){const tc=num(c.totalCommission)||0;com+=tc;const u=c.utmContent||'sem marcação';sub[u]=sub[u]||{sub:u,conversoes:0,comissao:0};sub[u].conversoes++;sub[u].comissao+=tc;
+      for(const o of c.orders||[]){pedidos.add(o.orderId);for(const it of o.items||[]){const k=String(it.itemId||it.itemName);const p=prod[k]=prod[k]||{nome:it.itemName,itemId:it.itemId,pedidos:new Set(),qtd:0,valor:0,comissao:0,cancelados:0};
+        p.pedidos.add(o.orderId);p.qtd+=num(it.qty)||0;p.valor+=num(it.actualAmount)||0;p.comissao+=num(it.itemTotalCommission)||0;if(/CANCEL/i.test(o.orderStatus||'')||/cancel/i.test(it.displayItemStatus||''))p.cancelados++}}}
+    const porProduto=Object.values(prod).map(p=>Object.assign({},p,{pedidos:p.pedidos.size,valor:r2(p.valor),comissao:r2(p.comissao)})).sort((a,b)=>b.comissao-a.comissao);
+    const porSub=Object.values(sub).map(s=>Object.assign({},s,{comissao:r2(s.comissao)})).sort((a,b)=>b.comissao-a.comissao);
+    return {porProduto,porSub,totais:{conversoes:(conv||[]).length,pedidos:pedidos.size,comissao:r2(com)}}},
+  paraFila(p,k,hojeStr){const t=A.taxa(p);return {nome:k.nome,preco:A.preco(p),taxa:isFinite(t)?r2(t*100):'',vendas:String(num(p.sales)||''),status:'Na fila',gancho:k.ganchos[0],link:p.offerLink||p.productLink||'',conferidoEm:hojeStr,notas:'Vindo da busca na API em '+fmtData(hojeStr)+'.'}}
+};
+window.A=A;
+
+/* ---------- conexão com o servidor local ---------- */
+let modo='exemplo',cfg=Object.assign({},CFG0),resultados=[],pagina=1,ultimaBusca=null,atual=null,kitAtual=null;
+const stEl=$('#st');
+async function api(rota,corpo){const r=await fetch(rota,{method:'POST',headers:{'Content-Type':'application/json','X-Achadinhos':'1'},body:JSON.stringify(corpo||{})});if(r.status===401&&rota!=='/api/sair'){location.href='/entrar';throw new Error('Entre de novo com usuário e senha.')}let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.erro||'Erro '+r.status);return j}
+async function verificar(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw 0;const j=await r.json();if(!j.logado){location.href='/entrar';return}modo=j.configurado?'api':'semChave'}catch(e){modo='exemplo'}mostrarModo()}
+function mostrarModo(){const t={api:'Conectado à Shopee',semChave:'Falta a chave da API',exemplo:'Modo exemplo'}[modo];stEl.textContent=t;stEl.classList.toggle('ok',modo==='api');
+  $('#modoAviso').innerHTML=modo==='api'?'':'<div class="aviso">'+(modo==='semChave'?'A chave da API ainda não foi configurada. Até lá, a busca mostra <b>produtos de exemplo</b>. Configure na aba <a href="#configurar">Configurar</a>.':'Esta página está aberta sem o servidor local, então mostra só <b>dados de exemplo</b>. Para usar a Shopee de verdade, abra pelo atalho <b>Abrir Achadinhos</b> no computador e entre com usuário e senha.')+'</div>';
+  const s=$('#cStatus');s.innerHTML='<h3>Situação</h3><p>'+({api:'<span class="ok">Chave configurada neste computador.</span> As buscas, os links e o relatório vêm direto da Shopee.',semChave:'Servidor local aberto, mas <b>sem chave</b>. Cole o AppID e a senha abaixo.',exemplo:'Servidor local <b>fechado</b>. Dá para testar tudo com dados de exemplo, mas para salvar a chave e buscar na Shopee abra pelo <b>Abrir Achadinhos.bat</b>.'}[modo])+'</p>';
+  $('#fChave').hidden=modo==='exemplo';$('#bSair').hidden=modo==='exemplo';$('#cApagar').hidden=modo!=='api'}
+
+/* ---------- busca ---------- */
+function filtrar(lista){const max=num($('#bMax').value),nota=num($('#bNota').value);return lista.filter(p=>(!isFinite(max)||A.preco(p)<=max)&&(!isFinite(nota)||num(p.ratingStar)>=nota))}
+function exemploBusca(f){const q=(f.busca||'').toLowerCase();let l=EXEMPLO_PRODUTOS.filter(p=>!q||p.productName.toLowerCase().includes(q));
+  const ord={comissao:(a,b)=>A.comissaoVideo(b,cfg)-A.comissaoVideo(a,cfg),vendidos:(a,b)=>b.sales-a.sales,menorPreco:(a,b)=>A.preco(a)-A.preco(b)}[f.ordem];if(ord)l=l.slice().sort(ord);return {produtos:l,pagina:{hasNextPage:false}}}
+async function buscar(mais){const f=mais?Object.assign({},ultimaBusca,{pagina:pagina+1}):{busca:$('#bTermo').value.trim(),ordem:$('#bOrdem').value,comissaoExtra:$('#bExtra').checked,pagina:1,limite:30};
+  $('#bInfo').textContent='Buscando…';
+  try{const r=modo==='api'?await api('/api/produtos',f):exemploBusca(f);ultimaBusca=f;pagina=f.pagina;resultados=mais?resultados.concat(r.produtos||[]):(r.produtos||[]);
+    $('#bMais').hidden=!(r.pagina&&r.pagina.hasNextPage);desenharLista()}
+  catch(e){$('#bInfo').innerHTML='<span class="bad">'+esc(e.message)+'</span>'}}
+function imgTag(p){return /^https:\/\//i.test(p.imageUrl||'')?'<img src="'+esc(p.imageUrl)+'" alt="" loading="lazy" referrerpolicy="no-referrer">':'<div class="sem"></div>'}
+function cartao(p,i){const cv=A.comissaoVideo(p,cfg),cl=A.comissaoLink(p),t=A.taxa(p),vale=A.valeVideo(p,cfg);
+  return '<div class="card"><div class="pc">'+imgTag(p)+'<div><h3>'+esc(p.productName)+'</h3><div class="meta"><span><b>'+brl(A.preco(p))+'</b></span>'+(p.ratingStar?'<span>nota <b>'+esc(String(p.ratingStar).replace('.',','))+'</b></span>':'')+'<span>vendas <b>'+esc(A.vendasTexto(p.sales))+'</b></span></div>'+
+  '<div class="meta"><span>no vídeo <b>'+brl(cv)+'</b></span><span>no link <b>'+brl(cl)+'</b>'+(isFinite(t)?' ('+pct(t)+')':'')+'</span></div>'+
+  '<span class="selo'+(vale?'':' fraco')+'">'+(vale?'Vale o vídeo':'Comissão baixa para vídeo')+'</span></div></div>'+
+  '<div class="acoes"><button class="sm p" data-kit="'+i+'">Montar kit do vídeo</button><button class="sm q" data-fila="'+i+'">Mandar para a fila</button>'+(/^https:\/\//i.test(p.productLink||'')?'<a class="btn sm q" href="'+esc(p.productLink)+'" target="_blank" rel="noopener">Ver na Shopee</a>':'')+'</div></div>'}
+function desenharLista(){const l=filtrar(resultados);$('#bInfo').textContent=resultados.length?l.length+' de '+resultados.length+' produtos'+(modo==='api'?'':' (exemplo)')+'. Comissão no vídeo = taxa menos '+String(cfg.desconto).replace('.',',')+' ponto.':'Nada encontrado com essa busca.';
+  $('#lista').innerHTML=l.map(p=>cartao(p,resultados.indexOf(p))).join('')}
+
+/* ---------- kit ---------- */
+function abrirKit(p,salvo){atual=p;$('#kNome').value=salvo?salvo.nome:A.nomeCurto(p.productName);$('#kServe').value=salvo?salvo.serve||'':'';kitAtual=null;$('#kitVazio').hidden=true;$('#kitBox').hidden=false;
+  $('#kitProd').innerHTML=imgTag(p)+'<div><h3>'+esc(p.productName)+'</h3><div class="meta"><span><b>'+brl(A.preco(p))+'</b></span><span>no vídeo <b>'+brl(A.comissaoVideo(p,cfg))+'</b> por venda</span><span>vendas <b>'+esc(A.vendasTexto(p.sales))+'</b></span></div></div>';
+  desenharKit(salvo&&salvo.link);location.hash='kit'}
+function bloco(t,txt,id){return '<div class="card bloco"><div class="row"><h3 style="margin:0">'+t+'</h3><button class="sm q" data-copiar="'+id+'">Copiar</button></div><pre id="'+id+'">'+esc(txt)+'</pre></div>'}
+function desenharKit(link){if(!atual)return;const k=A.kit(atual,{nome:$('#kNome').value,serve:$('#kServe').value});k.link=link||(kitAtual&&kitAtual.link)||'';kitAtual=k;
+  $('#kitBlocos').innerHTML=bloco('Ganchos (escolha um)',k.ganchos.map((g,i)=>(i+1)+'. '+g).join('\n'),'kG')+bloco('Roteiro de 15 a 20 segundos',k.roteiro.join('\n'),'kR')+
+  bloco('Pedidos de imagem para o ChatGPT',k.imagens.map((g,i)=>(i+1)+'. '+g).join('\n\n'),'kI')+'<p class="note">Antes de pedir, anexe no ChatGPT a foto do anúncio'+(/^https:\/\//i.test(atual.imageUrl||'')?' (<a href="'+esc(atual.imageUrl)+'" target="_blank" rel="noopener">abrir a foto</a>)':'')+' e peça para manter o produto igual. Assim o vídeo mostra o produto de verdade.</p>'+
+  bloco('Movimento no Flow ou no Muse',k.movimento,'kM')+bloco('Legenda',k.legenda,'kL')+
+  '<div class="card bloco"><div class="row"><h3 style="margin:0">Link de afiliado</h3>'+(k.link?'<button class="sm q" data-copiar="kLk">Copiar</button>':'<button class="sm p" id="kGerar">Gerar link</button>')+'</div>'+(k.link?'<pre id="kLk">'+esc(k.link)+'</pre>':'<p class="note">Na Shopee Vídeo o produto é vinculado direto no app. O link serve para Facebook, WhatsApp e bio.</p>')+'</div>';
+  const g=$('#kGerar');if(g)g.onclick=gerarLinkKit}
+async function gerarLinkKit(){const url=atual.productLink;if(!/^https:\/\//.test(url||'')){toast('Este produto veio sem link');return}
+  if(modo!=='api'){toast('No modo exemplo não dá para gerar link');return}
+  try{const r=await api('/api/link',{url,subIds:A.subIds('angelica','shopeevideo',atual.itemId)});desenharKit(r.link);toast('Link gerado')}catch(e){toast(e.message)}}
+function mandarFila(p,k){const chave='shopeevideo:produtos';let d={};try{d=JSON.parse(localStorage.getItem(chave)||'{}')||{}}catch(e){}
+  d['api-'+p.itemId]=A.paraFila(p,k,hoje());localStorage.setItem(chave,JSON.stringify(d));toast('Na fila da Shopee Vídeo')}
+
+/* ---------- salvos ---------- */
+function desenharSalvos(){const l=Store.todos('kits').sort((a,b)=>(b.em||'').localeCompare(a.em||''));
+  $('#salvosLista').innerHTML=l.length?'<table class="stack"><thead><tr><th>Produto</th><th class="n">No vídeo</th><th>Salvo em</th><th></th></tr></thead><tbody>'+l.map(s=>'<tr><td data-l="Produto"><b>'+esc(s.nome)+'</b><div class="note">'+esc(s.kit&&s.kit.ganchos?s.kit.ganchos[0]:'')+'</div></td><td class="n" data-l="No vídeo">'+brl(A.comissaoVideo(s.produto||{},cfg))+'</td><td data-l="Salvo em">'+fmtData((s.em||'').slice(0,10))+'</td><td><div class="row"><button class="sm q" data-abrir="'+esc(s.id)+'">Abrir</button><button class="sm q" data-ctxt="'+esc(s.id)+'">Copiar</button><button class="sm q danger" data-del="'+esc(s.id)+'">Excluir</button></div></td></tr>').join('')+'</tbody></table>':'<div class="empty"><p>Nenhum kit salvo ainda.</p></div>'}
+
+/* ---------- links ---------- */
+async function gerarLinks(e){e.preventDefault();const urls=linhas($('#lUrls').value);if(!urls.length){toast('Cole pelo menos um link');return}
+  if(modo!=='api'){$('#lRes').innerHTML='<p class="note wa">Para gerar links de verdade, abra pelo servidor local com a chave configurada.</p>';return}
+  const out=[];for(const u of urls.slice(0,20)){const m=u.match(/i\.(\d+)\.(\d+)/);try{const r=await api('/api/link',{url:u,subIds:A.subIds($('#lQuem').value,$('#lCanal').value,m?m[2]:'')});out.push({u,l:r.link})}catch(er){out.push({u,erro:er.message})}}
+  $('#lRes').innerHTML='<table class="stack"><thead><tr><th>Produto</th><th>Link curto</th></tr></thead><tbody>'+out.map(x=>'<tr><td data-l="Produto" style="word-break:break-all">'+esc(x.u)+'</td><td data-l="Link">'+(x.l?'<b>'+esc(x.l)+'</b>':'<span class="bad">'+esc(x.erro)+'</span>')+'</td></tr>').join('')+'</tbody></table>'+
+  (out.some(x=>x.l)?'<button class="q" id="lCopiar" style="margin-top:8px">Copiar todos os links</button>':'');const c=$('#lCopiar');if(c)c.onclick=()=>copiar(out.filter(x=>x.l).map(x=>x.l).join('\n'))}
+
+/* ---------- resultados ---------- */
+async function resultadosShopee(){const dias=$('#rDias').value;$('#rKp').innerHTML='<p class="mut">Buscando…</p>';
+  try{const conv=modo==='api'?(await api('/api/relatorio',{dias})).conversoes:EXEMPLO_RELATORIO;const r=A.resumo(conv);
+    $('#rKp').innerHTML=[['Conversões',r.totais.conversoes],['Pedidos',r.totais.pedidos],['Comissão estimada',brl(r.totais.comissao)]].map(([a,b])=>'<div class="card"><div class="lab">'+a+(modo==='api'?'':' (exemplo)')+'</div><div style="font-size:24px;font-weight:800">'+b+'</div></div>').join('');
+    $('#rProd').innerHTML=r.porProduto.length?'<table class="stack"><thead><tr><th>Produto</th><th class="n">Pedidos</th><th class="n">Itens</th><th class="n">Vendido</th><th class="n">Comissão</th></tr></thead><tbody>'+r.porProduto.map(p=>'<tr><td data-l="Produto">'+esc(p.nome)+(p.cancelados?' <span class="chip">'+p.cancelados+' cancelado'+(p.cancelados>1?'s':'')+'</span>':'')+'</td><td class="n" data-l="Pedidos">'+p.pedidos+'</td><td class="n" data-l="Itens">'+p.qtd+'</td><td class="n" data-l="Vendido">'+brl(p.valor)+'</td><td class="n" data-l="Comissão"><b>'+brl(p.comissao)+'</b></td></tr>').join('')+'</tbody></table>':'<p class="mut">Nenhuma venda no período.</p>';
+    $('#rSub').innerHTML=r.porSub.length?'<table class="stack"><thead><tr><th>Marcação</th><th class="n">Conversões</th><th class="n">Comissão</th></tr></thead><tbody>'+r.porSub.map(s=>'<tr><td data-l="Marcação">'+esc(s.sub)+'</td><td class="n" data-l="Conversões">'+s.conversoes+'</td><td class="n" data-l="Comissão">'+brl(s.comissao)+'</td></tr>').join('')+'</tbody></table>':''}
+  catch(e){$('#rKp').innerHTML='<p class="bad">'+esc(e.message)+'</p>'}}
+
+/* ---------- eventos ---------- */
+$('#fBusca').onsubmit=e=>{e.preventDefault();buscar(false)};$('#bMais').onclick=()=>buscar(true);
+$('#bMax').oninput=desenharLista;$('#bNota').onchange=desenharLista;
+$('#fKit').addEventListener('input',()=>desenharKit());
+$('#kSalvar').onclick=()=>{if(!atual||!kitAtual)return;Store.salvar('kits','k-'+atual.itemId,{nome:kitAtual.nome,serve:kitAtual.serve,link:kitAtual.link||'',kit:kitAtual,produto:atual,em:new Date().toISOString()});toast('Kit salvo')};
+$('#kCopiarTudo').onclick=()=>{if(kitAtual)copiar(A.textoKit(atual,kitAtual))};
+$('#kFila').onclick=()=>{if(atual&&kitAtual)mandarFila(atual,kitAtual)};
+$('#fLinks').onsubmit=gerarLinks;$('#rBuscar').onclick=resultadosShopee;
+$('#fChave').onsubmit=async e=>{e.preventDefault();try{await api('/api/chave',{appId:$('#cApp').value.trim(),senha:$('#cSenha').value.trim()});$('#cSenha').value='';$('#cApp').value='';toast('Chave salva neste computador');await verificar()}catch(er){toast(er.message)}};
+$('#cApagar').onclick=()=>confirmar('Apagar a chave da API deste computador?',async()=>{try{await api('/api/chave/apagar',{});toast('Chave apagada');await verificar()}catch(er){toast(er.message)}});
+$('#fRegras').onsubmit=e=>{e.preventDefault();const d=num($('#cDesc').value),m=num($('#cMin').value);Store.salvar('config','main',{desconto:isFinite(d)&&d>=0?d:CFG0.desconto,minimo:isFinite(m)&&m>=0?m:CFG0.minimo});toast('Regras salvas')};
+$('#bSair').onclick=async()=>{try{await api('/api/sair',{})}catch(e){}location.href='/entrar'};
+$('#sBackup').onclick=()=>copiar(Store.backup());
+$('#sRest').onclick=()=>{try{const n=Store.restaurar($('#sBkT').value);toast(n+' itens restaurados');$('#sBkT').value=''}catch(er){toast('Não reconheci esse backup')}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-kit],[data-fila],[data-copiar],[data-abrir],[data-ctxt],[data-del]');if(!t)return;const d=t.dataset;
+  if(d.kit!=null)abrirKit(resultados[+d.kit]);
+  else if(d.fila!=null){const p=resultados[+d.fila];mandarFila(p,A.kit(p))}
+  else if(d.copiar){const el=$('#'+d.copiar);if(el)copiar(el.textContent)}
+  else if(d.abrir){const s=Store.um('kits',d.abrir);if(s)abrirKit(s.produto,s)}
+  else if(d.ctxt){const s=Store.um('kits',d.ctxt);if(s)copiar(A.textoKit(s.produto,Object.assign({},s.kit,{link:s.link})))}
+  else if(d.del){const s=Store.um('kits',d.del);confirmar('Excluir o kit de "'+(s?s.nome:'')+'"?',()=>{Store.apagar('kits',d.del);toast('Excluído')})}});
+function render(){cfg=Object.assign({},CFG0,Store.um('config','main')||{});$('#cDesc').value=String(cfg.desconto).replace('.',',');$('#cMin').value=String(cfg.minimo).replace('.',',');desenharSalvos();if(resultados.length)desenharLista()}
+Store.start('achadinhos',['kits','config'],render,()=>{});
+rotas('buscar');
+window.__pronto=verificar();
+}
+</script>
+</body>
+</html>

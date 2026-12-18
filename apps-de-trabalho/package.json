@@ -2,10 +2,12 @@
   "name": "apps-de-trabalho",
   "version": "1.0.0",
   "private": true,
-  "description": "Estúdio de conteúdo, Shopee Vídeo e Calculadora de preço",
+  "description": "Estúdio de conteúdo, Shopee Vídeo, Achadinhos da Shopee e Calculadora de preço",
   "scripts": {
     "build": "python3 build.py",
-    "test": "node testes/precos.test.js && node testes/shopee.test.js && node testes/estudio.test.js"
+    "test": "node testes/precos.test.js && node testes/shopee.test.js && node testes/estudio.test.js && node testes/achadinhos.test.js && node testes/servidor.test.js",
+    "achadinhos": "node servidor-local.js",
+    "esqueci-a-senha": "node servidor-local.js --apagar-login"
   },
   "devDependencies": { "jsdom": "^24.1.3" }
 }
