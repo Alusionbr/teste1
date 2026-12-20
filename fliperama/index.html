@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060919">
+  <meta name="description" content="Fliperama Neon: cinco jogos de arcade que rodam no navegador, no celular ou no computador. Sem anúncios, sem cadastro, recordes guardados no aparelho.">
+  <title>Fliperama Neon</title>
+  <link rel="icon" href="./icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icone-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./comum/fliperama.css">
+  <link rel="stylesheet" href="./entrada.css">
+</head>
+<body>
+  <div class="entrada">
+    <header class="entrada-topo">
+      <a class="fp-voltar" href="../">‹ Ferramentas</a>
+      <button id="btnSom" class="fp-icone" type="button">🔊</button>
+    </header>
+
+    <section class="marquise">
+      <p class="sobretitulo">Cinco jogos · celular e computador · sem anúncios</p>
+      <h1>FLIPERAMA <em>NEON</em></h1>
+      <p class="chamada">Escolha uma máquina e bata o seu recorde. Tudo roda aqui no navegador e os recordes ficam guardados neste aparelho.</p>
+      <p id="totalRecordes" class="total"></p>
+    </section>
+
+    <main id="maquinas" class="maquinas" aria-label="Jogos do fliperama"></main>
+
+    <section class="rodape-entrada">
+      <p><b>Instale no celular:</b> no menu do navegador, toque em “Adicionar à tela inicial”. Depois o fliperama abre como um app e funciona até sem internet.</p>
+      <button id="btnZerar" class="zerar" type="button">Apagar recordes deste aparelho</button>
+    </section>
+  </div>
+
+  <script src="./comum/fliperama.js"></script>
+  <script src="./entrada.js"></script>
+</body>
+</html>

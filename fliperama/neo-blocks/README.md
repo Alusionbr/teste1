@@ -1,8 +1,10 @@
-# Neo Blocks — protótipo jogável
+# Neo Blocks — máquina 01 do Fliperama Neon
 
 Jogo arcade 2D inspirado no gênero de encaixe de blocos. Projeto original, executado 100% no navegador, sem dependências, login ou servidor.
 
-**Jogar:** https://alusionbr.github.io/teste1/neo-blocks/
+**Jogar:** https://alusionbr.github.io/teste1/fliperama/neo-blocks/
+
+Faz parte do [Fliperama Neon](../README.md). O endereço antigo `/neo-blocks/` continua funcionando e leva para o fliperama.
 
 ## Controles
 - **Celular:** botões na interface para esquerda, direita, girar, acelerar queda, soltar e HOLD (reservar).
@@ -28,7 +30,7 @@ Jogo arcade 2D inspirado no gênero de encaixe de blocos. Projeto original, exec
 - style.css: visual neon responsivo;
 - game.js: regras, renderização canvas, teclado, toque e armazenamento local.
 
-O jogo não utiliza recursos de rede nem bibliotecas externas. Publicado como pasta isolada para não modificar outros aplicativos do monorepo. Se a página ainda não estiver disponível, verifique o término da implantação automática do GitHub Pages.
+O jogo não utiliza recursos de rede nem bibliotecas externas. Fica na pasta `fliperama/neo-blocks/` e usa o ícone, o manifesto e o modo sem internet do fliperama. Se a página ainda não estiver disponível, verifique o término da implantação automática do GitHub Pages.
 
 ## Próximos passos
 - Mais efeitos e artes de partículas, temas e skins;

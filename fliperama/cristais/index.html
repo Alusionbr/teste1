@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060919">
+  <meta name="description" content="Chuva de Cristais: alinhe três cristais iguais na coluna que cai e encadeie combinações. Jogo do Fliperama Neon, no celular ou no computador.">
+  <title>Chuva de Cristais — Fliperama</title>
+  <link rel="icon" href="../icone.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../comum/fliperama.css">
+</head>
+<body>
+  <div class="fp-app" style="--proporcao:0.627">
+    <header class="fp-topo">
+      <a class="fp-voltar" href="../">‹ Fliperama</a>
+      <h1>Chuva de <em>Cristais</em></h1>
+      <div class="fp-acoes">
+        <button id="btnSom" class="fp-icone" type="button">🔊</button>
+        <button id="btnAjuda" class="fp-icone" type="button" aria-label="Como jogar">?</button>
+      </div>
+    </header>
+
+    <nav class="fp-modos" aria-label="Modos de jogo">
+      <button class="fp-modo" type="button" data-modo="classico">Clássico</button>
+      <button class="fp-modo" type="button" data-modo="turbo">Turbo</button>
+    </nav>
+    <p id="modoDescricao" class="fp-descricao"></p>
+
+    <div class="fp-placar">
+      <div><span>Pontos</span><strong id="pontos">0</strong></div>
+      <div><span>Recorde</span><strong id="recorde">0</strong></div>
+      <div><span>Nível</span><strong id="nivel">1</strong></div>
+    </div>
+
+    <div class="fp-tela">
+      <canvas id="tela" role="img" aria-label="Poço de 6 colunas onde caem os cristais"></canvas>
+      <div id="aviso" class="fp-aviso" aria-live="polite"></div>
+      <div id="painel" class="fp-painel">
+        <div>
+          <small id="painelEtiqueta">Chuva de Cristais</small>
+          <h2 id="painelTitulo">Pronto?</h2>
+          <p id="painelTexto"></p>
+          <button id="painelBotao" class="fp-primario" type="button">▶ Começar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fp-controles" style="grid-template-columns:repeat(5,1fr)" aria-label="Controles por toque">
+      <button type="button" data-acao="esquerda" data-repete="sim" aria-label="Mover para a esquerda">◀</button>
+      <button type="button" data-acao="girar" aria-label="Girar as cores">⟳</button>
+      <button type="button" data-acao="direita" data-repete="sim" aria-label="Mover para a direita">▶</button>
+      <button type="button" data-acao="baixo" aria-label="Descer mais rápido (segure)">▼</button>
+      <button type="button" data-acao="soltar" class="quente" aria-label="Soltar de uma vez">⤓</button>
+    </div>
+
+    <div class="fp-barra">
+      <button id="btnPausa" type="button">Ⅱ Pausar</button>
+      <button id="btnReiniciar" type="button">↻ Nova partida</button>
+    </div>
+    <p class="fp-dica so-teclado"><kbd>←</kbd><kbd>→</kbd> movem · <kbd>↑</kbd> gira · <kbd>↓</kbd> acelera · <kbd>Espaço</kbd> solta · <kbd>P</kbd> pausa</p>
+  </div>
+
+  <dialog id="ajuda" class="fp-ajuda">
+    <h2>Como jogar</h2>
+    <p>Cai uma coluna com três cristais. Girar troca a ordem das cores. Quando três ou mais cristais iguais ficam em linha, deitados, em pé ou na diagonal, eles quebram e o que está em cima desce. Se isso formar outra linha, vira cadeia e vale mais.</p>
+    <ul>
+      <li><b>Celular:</b> deslize para os lados para mover, para cima ou toque para girar, para baixo para soltar. Os botões abaixo do campo fazem o mesmo.</li>
+      <li><b>Computador:</b> setas para mover, ↑ gira, ↓ acelera, Espaço solta. P pausa.</li>
+      <li><b>Coringa ✦:</b> a partir do nível 2 pode aparecer. Ao pousar, quebra todos os cristais da cor que estiver embaixo dele.</li>
+      <li>Cada cor tem um formato diferente, para facilitar a leitura.</li>
+    </ul>
+    <p>O recorde de cada modo fica guardado neste aparelho.</p>
+    <button class="fp-primario" type="button" data-fechar>Entendi</button>
+  </dialog>
+
+  <script src="../comum/fliperama.js"></script>
+  <script src="./nucleo.js"></script>
+  <script src="./jogo.js"></script>
+</body>
+</html>

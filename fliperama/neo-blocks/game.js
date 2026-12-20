@@ -189,7 +189,7 @@
     combo++;score+=([0,100,300,500,800][n]||800)*level+combo*50*level;
     lines+=n;const previousLevel=level;level=1+Math.floor(lines/10);
     if(mode==="lab")energy=Math.min(100,energy+n*25);
-    inform(n===4?"TETRIS! +"+(800*level):n>=2?"COMBO DE "+n+" LINHAS!":"LINHA ELIMINADA!");
+    inform(n===4?"QUÁDRUPLA! +"+(800*level):n>=2?"COMBO DE "+n+" LINHAS!":"LINHA ELIMINADA!");
     el("flash").classList.add("on");setTimeout(()=>el("flash").classList.remove("on"),45);
     beep(n===4?850:600,.18,"triangle",.06);beep(n===4?1270:880,.16,"triangle",.033,.09,1.04);if(level>previousLevel){beep(1046,.26,"sine",.055,.15,1.25);}
     if(mode==="puzzle"&&lines>=4){finish(true,"AS QUATRO LINHAS FORAM ELIMINADAS!");}
