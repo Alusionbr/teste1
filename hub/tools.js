@@ -64,6 +64,13 @@ const HUB_TOOLS = [
     href: "./file360/",
     tags: ["arquivos", "conversão", "privacidade", "local"],
     status: "ativo"
+  },
+  {
+    name: "Apps de trabalho",
+    tagline: "Estúdio de conteúdo das páginas, painel da Shopee Vídeo e calculadora de preço dos kits.",
+    href: "./apps-de-trabalho/",
+    tags: ["conteúdo", "Shopee", "preço", "offline"],
+    status: "ativo"
   }
 ];
 
