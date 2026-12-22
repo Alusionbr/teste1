@@ -129,3 +129,10 @@ Os testes automatizados usam players simulados. Nenhum item acima está validado
 - [ ] Vídeo bloqueado: pula em 30 s; mexer no controle remoto da TV recomeça a contagem.
 - [ ] Deixar a playlist acabar e pedir uma música pelo celular: a festa continua sozinha.
 - [ ] Dois celulares: um envia uma playlist, o outro pede uma música; as pessoas se revezam. Desligar o rodízio e conferir a ordem de chegada.
+
+## Navegar sem sair da sala (1.0.25)
+
+- [ ] Controle → 🎤 Meu app: a barra da sala aparece em todas as abas e acompanha a música da TV. ⏯ e ⏭ respeitam as permissões.
+- [ ] Recarregar o app: continua na sala. **Controle** volta sem pedir código nem nome. **Sair** tira a barra e ela não volta.
+- [ ] Enviar uma playlist, desligar o Wi-Fi no meio e ligar de novo: o segundo toque envia só as que faltaram.
+- [ ] Na TV (tela da festa) a barra nunca aparece.

@@ -3,7 +3,7 @@
  * Desenho das telas (listas e formulários). Sem regra de negócio: lê o
  * estado e escreve HTML. Os eventos ficam em ui.js.
  */
-function renderTudo(){renderPlaylist();renderBiblioteca();renderFamilia();renderAjustes()}
+function renderTudo(){renderPlaylist();renderBiblioteca();renderFamilia();renderAjustes();Convidado.render()}
 
 function selosMusica(m){
   const s=[];

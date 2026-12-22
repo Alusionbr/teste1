@@ -337,3 +337,29 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 /* contagem de "a festa segue sozinha" (aplausos e erro do vídeo) */
 .avanco{display:flex;align-items:center;justify-content:center;gap:.7em;margin:.2em 0;font-size:1.1em;font-weight:700;color:var(--ouro)}
 .avanco[hidden]{display:none}
+
+/* barra da sala: o app inteiro sem sair da festa (convidado.js) */
+#barraSala{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;align-items:center;gap:.45em;padding:.55em max(.8em,env(safe-area-inset-left)) calc(.55em + env(safe-area-inset-bottom));background:var(--cartao);border-top:1px solid var(--rosa);box-shadow:0 -8px 24px rgba(0,0,0,.35)}
+#barraSala[hidden]{display:none}
+#barraSala .bsInfo{flex:1;min-width:0}
+#barraSala .bsInfo small,#barraSala .bsInfo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#barraSala .bsInfo small{color:var(--suave)}
+#barraSala button,#barraSala .botao{padding:.5em .7em;white-space:nowrap;flex:none}
+body.naSala main{padding-bottom:9em}
+body.naSala #aviso{bottom:calc(84px + env(safe-area-inset-bottom))}
+body.naSala.comPalco #aviso{bottom:auto}
+.enviarSala button{width:100%}
+.topoDireita{display:flex;align-items:center;gap:.5em;white-space:nowrap}
+.topoDireita .botao{text-decoration:none}
+@media(max-width:560px){
+  #barraSala{flex-wrap:wrap}
+  #barraSala .bsInfo{flex:1 0 100%;display:flex;gap:.6em;align-items:baseline}
+  #barraSala .bsInfo b{flex:1}
+  #barraSala #bsAbrir{flex:1}
+  body.naSala main{padding-bottom:11em}
+  body.naSala #aviso{bottom:calc(116px + env(safe-area-inset-bottom))}
+  body.naSala.comPalco #aviso{bottom:auto}
+  .controle .topo{padding-left:.7em;padding-right:.7em}
+  .controle .marca{font-size:1em}
+  .controle .topoDireita .chip{padding:.35em .6em;font-size:.85em}
+}

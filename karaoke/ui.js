@@ -628,7 +628,8 @@ document.addEventListener("visibilitychange",()=>{
     if(e&&e.usage!=null)$("armazenamentoInfo").textContent=`Usando ${(e.usage/1048576).toFixed(1)} MB neste aparelho.`;
   }).catch(()=>{});
   KStore.pedirPersistencia();
-  SalaHost.retomar();
+  await SalaHost.retomar();   // se este aparelho é a tela, a barra de convidado não aparece
+  Convidado.iniciar();
 })();
 
 /* ------------------------------------------- convite de transferência da sala */

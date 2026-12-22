@@ -19,6 +19,8 @@ Karaokê da família em JavaScript puro (sem bibliotecas, sem build), PWA que fu
 | `biblioteca.js` / `playlists.js` / `familia.js` | músicas, playlists, cantores e rodízio |
 | `letras.js` | LRCLIB → lyrics.ovh, `acharLetra`, `buscarLetras`, oEmbed |
 | `busca-youtube.js` | busca de vídeos (chave oficial → serviços Piped), **pontuação e escolha automática** (`pontuarVideo`, `resolverPlayback`), `lerListaDeMusicas` |
+| `sala-cliente.js` | quem está na sala sem ser a tela: `CT`, consulta, permissões, `comando`, `enviarPedidos` (controle e app) |
+| `convidado.js` | barra da sala dentro do app e envio de playlist para a festa |
 | `auto-adicionar.js` | "Adicionar pelo nome" na tela: vídeo + letra + playlist, trocar, tirar |
 | `verificar-youtube.js` | `YouTubeBase`: confere se um vídeo toca fora do YouTube |
 | `fontes.js`, `fonte-youtube.js`, `fonte-spotify.js` | interface comum de playback (protocolo `postMessage` falado à mão) |
@@ -37,6 +39,7 @@ A versão é única: `APP_VERSION` (`core.js`) = `VERSION` (`sw.js`) = `data-ver
 
 | Versão | O que entrou |
 |---|---|
+| 1.0.25 | **Navegar sem sair da sala.** `sala-cliente.js` (consulta, permissões, comandos e envio em lista) saiu de `controle.js` e serve às duas páginas. `convidado.js` põe a barra da sala em todas as abas do app (música atual, ⏯ ⏭, Controle, Sair) e **Enviar esta playlist para a sala**: até 30 por vez, um pedido por vez, guardando em `karaoke:convidado:envio` o que já foi aceito. A sala fica em `karaoke:convidado`; quem é a tela da festa nunca vê a barra. |
 | 1.0.24 | **A festa não para.** Aplausos seguem sozinhos (`prefs.avancoAuto`, 10 s) e erro de playback pula em 30 s (`Avanco`, `iniciarAvanco` em `palco.js`; nunca no Cantar sozinho). Começar abre o palco na hora: música sem vídeo é procurada na vez dela (`procurarVideoDaVez`) e as próximas em segundo plano (`prepararRestoDaFesta`); troca a regra da 1.0.23 de esperar a playlist inteira. Pedido novo ou Começar no "Fim da playlist" retoma (`retomarFesta`). **Fila em rodízio** por pessoa (`posicaoNoRodizio`, puro; `item.pedidoPor`; `prefs.rodizio`). Busca: saíram três serviços mortos (521, 502, 410) e entrou `pipedapi.ducks.party`; `tests/busca-real.js` mede quais estão vivos. Estado da sala republicado a cada 30 s em vez de 10 s, e na hora quando a música pula ou chega um celular. Erro repetido pelo player não reinicia a contagem. |
 | 1.0.23 | Fluxo rápido: celular prepara/salva o melhor vídeo e envia playlist inteira; lote de até 30; envio parcial conserva pendências. Pedidos de biblioteca sem fonte e busca pela letra escolhem vídeo automaticamente. Adição rápida não cria letra sem playback na fila. Listas antigas são preparadas antes de abrir palco; modo de áudio por fora exige escolha explícita (`audioExterno`). Setas navegam, Enter ativa botões; fontes/ajustes avançados recolhidos. `browser-fluxo.js` na CI cobre escolha→pedido→fonte YouTube e navegação. |
 | 1.0.21 | Revisão da recuperação: avanço do relógio de outra mídia renova o prazo de resposta sem mexer no relógio da letra; silêncio/relógio congelado continuam com limite. Mensagens só de volume/metadados não limpam a proteção de término de outra mídia. |
@@ -85,6 +88,7 @@ node --test karaoke/tests/*.test.js              # unidade/contrato (≈70 teste
 node karaoke/tests/browser-uso.js                # 38 cenários de uso real (Playwright, rede simulada)
 node karaoke/tests/browser-fluxo.js              # preparar, enviar e navegar por setas
 node karaoke/tests/browser-festa.js              # a festa anda sozinha (cenários independentes, em paralelo)
+node karaoke/tests/browser-convidado.js          # app dentro da sala (TV e celular separados)
 node karaoke/tests/busca-real.js                 # internet real: serviços de busca vivos
 node karaoke/tests/browser-smoke.js              # caminho feliz em 3 tamanhos de tela + Supabase real
 node karaoke/tests/sala-real.js                  # sala e transferência contra o Supabase real (se mexer no SQL)

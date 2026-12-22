@@ -387,7 +387,7 @@ const SalaHost=(()=>{
     if(transferenciaPendente){$("salaTransferenciaPedido").textContent=`${transferenciaPendente.nome} quer usar outro aparelho como tela principal.`;$("salaTransferenciaStatus").textContent="A fila e a música atual serão transferidas; a tela nova pedirá um toque para continuar."}
     $("salaAssumirArea").hidden=!!sala;
     if(sala)$("salaAssumirStatus").textContent="";
-    atualizarSelo();
+    atualizarSelo();Convidado.render();
   }
   function renderPermissoes(){
     const p=prefs().permissoes;
