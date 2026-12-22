@@ -284,4 +284,3 @@ psql -q -f karaoke/supabase/teste_sala.sql
 Teste da opção de sessão: `node karaoke/tests/browser-sessao.js` (Playwright/Chromium; servidor local na porta 8767 ou `KARAOKE_URL`). Verifica uso sem conta, origens e outra mídia em progresso por mais de 12 segundos com player simulado; não valida login/cookies/Premium reais.
 
 Teste de arquivo local (requer Playwright, Chromium e ffmpeg, com servidor local aberto): `node karaoke/tests/browser-arquivo.js`. Gera um vídeo sintético temporário e verifica upload, reprodução offline, letra, pausa, busca e encerramento.
-

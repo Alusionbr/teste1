@@ -405,4 +405,3 @@ body.naSala.comPalco #aviso{bottom:auto}
 .projetoRodape{color:var(--suave);font-size:14px;text-align:center;padding:36px 0 10px}
 .projetoRodape a{color:var(--ciano)}
 @media(max-width:480px){.projetoTopo{align-items:flex-start;flex-direction:column}.projetoAbertura{padding-top:18px}.projetoLead{font-size:18px}}
-
