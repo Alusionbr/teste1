@@ -161,7 +161,7 @@ const SalaHost=(()=>{
       agora:P.aberto&&P.musica?{musicaId:P.musica.id,title:P.musica.title,artist:P.musica.artist,quem:P.modo==="festa"||P.modo==="solo"?rotuloPalco(P.item):"",donos:donosDaMusica().map(c=>c.nome),cor:a?a.cor:"",offset:Number(P.musica.offset)||0,fonte:P.musica.playback?P.musica.playback.tipo:"relogio"}:null,
       indice:P.aberto&&P.modo==="festa"?P.indice:-1,
       fila:(p?p.itens:[]).map(i=>{const m=acharMusica(i.musicaId),c=acharCantor(i.cantorA);return m?{id:i.id,title:m.title,artist:m.artist,quem:rotuloCantores(i),cantores:[i.cantorA,i.cantorB].filter(Boolean),cor:c?c.cor:""}:null}).filter(Boolean),
-      musicas:[...K.dados.musicas].sort((x,y)=>fold(x.title).localeCompare(fold(y.title))).slice(0,500).map(m=>({id:m.id,title:m.title,artist:m.artist,letra:temSincronia(m)?2:temLetra(m)?1:0,pb:m.playback?m.playback.tipo:""})),
+      musicas:[...K.dados.musicas].sort((x,y)=>fold(x.title).localeCompare(fold(y.title))).slice(0,500).map(m=>({id:m.id,title:m.title,artist:m.artist,letra:temSincronia(m)?2:temLetra(m)?1:0,pb:m.playback?m.playback.tipo:"",...(m.letraDe?{ld:m.letraDe}:{}),...(m.offset?{of:m.offset}:{})})),
       cantores:K.dados.cantores.map(c=>({id:c.id,nome:c.nome,emoji:c.emoji,cor:c.cor})),
       fundo:fundoEfetivo(),
       permissoes:prefs().permissoes,
@@ -264,8 +264,8 @@ const SalaHost=(()=>{
       }
       case "pedir":{
         if(d.modo==="letra"){alternarLetra();return true}
-        if(d.modo==="editar")return false;   // edição pelo celular: ainda não existe (1.0.20)
         const m=acharMusica(d.musicaId);if(!m)return false;
+        if(d.modo==="editar")return editarPeloCelular(m,d,quem);
         if(d.modo==="playback")return trocarPlayback(m,d.playback,quem)==="mudou";
         // Pedidos de versões antigas também entram no fim, inclusive os modos "agora" e "seguir".
         const pb=normalizarPlayback(d.playback);
@@ -348,9 +348,27 @@ const SalaHost=(()=>{
       const aj=ajustarLetraAoVideo(x,atual.playback&&atual.playback.duracao||0);
       if(!aj)return;
       editarMusica(id,{synced:aj.synced,lyrics:aj.lyrics,duration:atual.duration||x.duration,...(!atual.artist&&x.artist?{artist:x.artist}:{})});
+      atualizarMusicaDaVez(id);
       await salvarEstado();
       if(typeof renderTudo==="function")renderTudo();
     }).catch(()=>{});
+  }
+  // Edição pelo celular (só com a permissão "editar"): título, artista, qual letra e ajuste.
+  // A tela mostra quem mudou o quê, com Desfazer por 10 s. A letra em si só se edita na tela.
+  const NOME_CAMPO={title:"título",artist:"artista",letraDe:"letra no palco",offset:"ajuste da letra"};
+  function editarPeloCelular(m,d,quem){
+    const campos={};
+    if(typeof d.title==="string"&&d.title.trim())campos.title=texto(d.title,160).trim();
+    if(typeof d.artist==="string")campos.artist=texto(d.artist,160).trim();
+    if(["","app","video"].includes(d.letraDe))campos.letraDe=d.letraDe;
+    if(typeof d.offset==="number"&&Number.isFinite(d.offset))campos.offset=Math.round(clamp(d.offset,-60,60)*100)/100;
+    const antes={};
+    for(const k of Object.keys(campos))if(campos[k]===(m[k]??""))delete campos[k];else antes[k]=m[k];
+    const nomes=Object.keys(campos).map(k=>NOME_CAMPO[k]);
+    if(!nomes.length)return false;
+    editarMusica(m.id,campos);atualizarMusicaDaVez(m.id);
+    notify(`✏️ ${quem} mudou ${nomes.join(", ")} de “${m.title}”.`,true,{label:"↶ Desfazer",segundos:10,run(){editarMusica(m.id,antes);atualizarMusicaDaVez(m.id);salvarEstado()}});
+    return true;
   }
   // Celular põe ou troca o playback (YouTube/Spotify). Arquivo é só da tela: o áudio
   // mora neste aparelho e um toque no celular o desligaria da música.
@@ -367,7 +385,7 @@ const SalaHost=(()=>{
     if(P.aberto&&P.musica&&P.musica.id===m.id&&(P.fase==="vez"||
       (P.fase==="cantando"&&(estavaSemPlayback||!$("palcoErro").hidden)))){
       carregarIndice(P.indice,{comecarJa:P.fase!=="vez"});
-    }
+    }else playbackDaVezMudou(m.id);   // tocando: guarda e oferece "Aplicar agora"
     return "mudou";
   }
 
@@ -387,7 +405,7 @@ const SalaHost=(()=>{
     if(transferenciaPendente){$("salaTransferenciaPedido").textContent=`${transferenciaPendente.nome} quer usar outro aparelho como tela principal.`;$("salaTransferenciaStatus").textContent="A fila e a música atual serão transferidas; a tela nova pedirá um toque para continuar."}
     $("salaAssumirArea").hidden=!!sala;
     if(sala)$("salaAssumirStatus").textContent="";
-    atualizarSelo();Convidado.render();
+    atualizarSelo();Convidado.render();atualizarQrPalco();
   }
   function renderPermissoes(){
     const p=prefs().permissoes;

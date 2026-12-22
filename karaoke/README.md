@@ -18,6 +18,8 @@ O botão 🎬 no palco percorre os quatro fundos a partir do que aparece na tela
 3. **Playlist** — adicione as músicas. O app sugere o próximo cantor (rodízio: quem cantou menos vai primeiro). Marque **Dueto** para dois cantores.
 4. **▶ Começar karaokê** — tela cheia com “Agora é a vez de…”, contagem, letra no estilo karaokê e, no fim, o **aplausômetro** (mede o barulho da plateia pelo microfone; não mede afinação e não grava nada).
 
+   **Corrigir sem parar a festa:** ✏️ no palco (ou a tecla E) edita a música que está tocando: título, artista, letra e ajuste mudam na hora. Vídeo novo vale na próxima vez, ou toque em **Aplicar agora**. Quem o anfitrião liberar edita pelo celular, e a tela mostra **Desfazer** por 10 s. Com a sala aberta, o QR code aparece na vez, nos aplausos e no fim.
+
    **A festa anda sozinha:** depois dos aplausos a próxima começa em 10 s (mude em Ajustes → Palco → Depois dos aplausos; **⏸ Esperar** segura). Vídeo que falha é pulado em 30 s se ninguém mexer. Música sem vídeo é procurada na vez dela e não impede a festa de começar. Se a playlist acabar, um pedido novo retoma a festa. No Cantar sozinho nada avança por conta própria.
 
 ### Usar a conta do YouTube no navegador da tela

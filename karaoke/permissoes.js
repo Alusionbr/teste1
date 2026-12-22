@@ -100,7 +100,7 @@ const TEXTO_ACAO={
 };
 const ROTULO_ACAO={
   pedir:"Pedir músicas",fila:"Mexer na fila (subir, tirar, tocar agora)",pular:"Pular ou voltar a música",
-  tocar:"Pausar, volume e letra",playback:"Trocar o playback de uma música",editar:"Editar músicas (título, artista)"
+  tocar:"Pausar, volume e letra",playback:"Trocar o playback de uma música",editar:"Editar músicas (título, artista, letra no palco, ajuste)"
 };
 function textoDaRecusa(perm,acao,nome){
   if(estaBloqueado(perm,nome))return "O anfitrião silenciou este aparelho.";

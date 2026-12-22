@@ -146,6 +146,7 @@ function render(){
   if(!podePular)faltam.push("pular a música");
   if(!podeTocar)faltam.push("pausar ou ajustar");
   if(!pode("playback"))faltam.push("trocar playback");
+  $("ctEditarAgora").hidden=!a||!pode("editar");
   $("ctOrdemFila").hidden=!faltam.length;
   $("ctOrdemFila").textContent=faltam.length?`O anfitrião não liberou para você: ${faltam.join(", ")}.`:"";
   document.querySelector('[data-cmd="anterior"]').disabled=!podePular;
@@ -231,9 +232,31 @@ function abrirPainelMusica(m,soPlayback){
   $("ctPnPedido").hidden=CT.painel.soPlayback;
   atualizarPainel();
   $("ctPnTroca").open=!!soPlayback;
+  preencherEdicao(m.id);
   if(!$("ctMusicaPainel").open)$("ctMusicaPainel").showModal();
   if(!soPlayback&&!playbackDaMusica(m.id))prepararPainel(m,CT.painel);
 }
+// Editar: a tela aplica na hora, sem parar a música, e pode desfazer.
+function preencherEdicao(id){
+  const m=CT.estado&&CT.estado.musicas.find(x=>x.id===id);
+  $("ctPnEditar").hidden=!m||!pode("editar");$("ctPnEditar").open=false;
+  if(!m)return;
+  $("ctEdTitulo").value=m.title;$("ctEdArtista").value=m.artist||"";$("ctEdLetraDe").value=m.ld||"";$("ctEdOffset").value=String(m.of||0);
+}
+$("ctPnFormEditar").addEventListener("submit",async e=>{
+  e.preventDefault();const p=CT.painel;if(!p)return;
+  const btn=e.submitter;if(btn)btn.disabled=true;
+  try{
+    if(await comando("pedir",{modo:"editar",musicaId:p.id,title:$("ctEdTitulo").value.trim(),artist:$("ctEdArtista").value.trim(),letraDe:$("ctEdLetraDe").value,offset:Number($("ctEdOffset").value)||0})){
+      $("ctMusicaPainel").close();notify("Mudança enviada. A tela atualiza em instantes. ✏️",true);
+    }
+  }finally{if(btn)btn.disabled=false}
+});
+$("ctEditarAgora").addEventListener("click",()=>{
+  const a=CT.estado&&CT.estado.agora;if(!a)return;
+  abrirPainelMusica({id:a.musicaId,title:a.title,artist:a.artist},true);
+  $("ctPnTroca").open=false;$("ctPnEditar").open=true;
+});
 function playbackDaMusica(id){
   const e=CT.estado;if(!e)return"";
   const m=e.musicas.find(x=>x.id===id);

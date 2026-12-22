@@ -100,6 +100,51 @@ function pararTudo(){
   [FonteArquivo,FonteYouTube,FonteSpotify,FonteRelogio].forEach(f=>{if(f!==P.fonte)try{f.parar()}catch{}});
 }
 
+/* ---------------------------------------- editar com a música tocando */
+// P.musica é a música como está TOCANDO: o playback dela só muda quando a música é carregada
+// de novo. O resto (título, letra, ajuste) pode mudar na hora, sem encostar no player.
+const comPlaybackDaVez=m=>m&&P.musica?{...m,playback:P.musica.playback}:m;
+const mesmoPlayback=(a,b)=>(a?`${a.tipo}|${a.id}|${a.tipo==="arquivo"?a.titulo:""}`:"")===(b?`${b.tipo}|${b.id}|${b.tipo==="arquivo"?b.titulo:""}`:"");
+function atualizarMusicaDaVez(id){
+  if(!P.aberto||!P.musica||P.musica.id!==id||P.fase==="gravando")return;
+  const nova=comPlaybackDaVez(acharMusica(id));if(!nova)return;
+  const outraLetra=letraDaMusica(nova)!==letraDaMusica(P.musica);
+  P.musica=nova;
+  if(outraLetra){P.letra=lerLetra(letraDaMusica(nova));prepararLetra()}
+  aplicarPrefsPalco();desenharCabecalho();
+  if(P.fase==="vez"&&!P.procurando)$("vezMusica").textContent=`${nova.title}${nova.artist?" — "+nova.artist:""}`;
+  avisarSala();
+}
+// Playback novo da música da vez. Parada ou com erro: troca já. Tocando: a música segue com o
+// playback de agora e o novo vale na próxima vez, ou em "Aplicar agora" (recomeça a música).
+function playbackDaVezMudou(id){
+  if(!P.aberto||!P.musica||P.musica.id!==id||P.fase==="gravando")return;
+  const nova=acharMusica(id);
+  if(!nova||mesmoPlayback(nova.playback,P.musica.playback))return;
+  const recarregar=()=>carregarIndice(P.indice,{comecarJa:P.fase!=="vez"});
+  if(P.fase==="vez"||P.fase==="cantando"&&(!$("palcoErro").hidden||P.fonte===FonteRelogio)){recarregar();return}
+  if(P.fase!=="cantando")return;
+  const item=P.item;
+  notify("Playback novo guardado: vale na próxima vez que esta música tocar.",true,{label:"▶ Aplicar agora",segundos:20,run:()=>{if(P.aberto&&P.item===item&&P.fase==="cantando")recarregar()}});
+}
+
+/* ------------------------------------------------- a seguir e QR da sala */
+const SEGUIR_S=20;
+function atualizarSeguir(t){
+  const el=$("palcoSeguir"),dur=P.fonte.duracao()||0,prox=P.itens[P.indice+1],m=prox&&acharMusica(prox.musicaId);
+  const mostrar=P.modo==="festa"&&P.fase==="cantando"&&!!m&&dur>60&&dur-t<=SEGUIR_S&&dur-t>0&&!(P.fonte===FonteYouTube&&FonteYouTube.emAnuncio);
+  const txt=mostrar?`A seguir: ${P.solo?"":rotuloCantores(prox)+" · "}${m.title}`:"";
+  if(el.textContent!==txt){el.textContent=txt;el.hidden=!txt}
+}
+// Nas telas de espera, quem chegou agora aponta a câmera e entra na sala.
+let qrDoPalco="";
+function atualizarQrPalco(){
+  const link=SalaHost.link(),mostrar=!!link&&P.aberto&&P.modo==="festa"&&["vez","nota","fim"].includes(P.fase);
+  $("palcoQR").hidden=!mostrar;
+  if(!mostrar||qrDoPalco===link)return;
+  try{QR.desenhar($("palcoQRCanvas"),link);$("palcoQRCodigo").textContent=SalaHost.sala.codigo;qrDoPalco=link}catch(e){console.error(e);$("palcoQR").hidden=true}
+}
+
 /* ------------------------------------------------------- avanço automático */
 // Conta e segue para a próxima. Mexer na tela recomeça a contagem do erro (alguém está
 // resolvendo); diálogo aberto segura. "Esperar" cancela.
@@ -345,7 +390,7 @@ function retomarFesta(){
 function mostrarNota(){
   P.fase="nota";
   const{a}=cantoresDoItem(P.item);
-  $("notaTitulo").textContent=P.solo?"👏 Mandou bem!":`Aplausos para ${rotuloCantores(P.item)}!`;
+  $("notaTitulo").textContent=P.solo?"👏 Mandou bem!":a?`Aplausos para ${rotuloCantores(P.item)}!`:"👏 Aplausos!";
   $("notaTitulo").style.color=a?a.cor:"";
   $("notaResultado").textContent="";
   $("notaDeNovo").hidden=!P.solo;
@@ -543,6 +588,7 @@ function tick(){
   const f=P.fonte;if(!f||!P.musica)return;
   const t=f.tempo();
   atualizarBarra(t);
+  atualizarSeguir(t);
   atualizarSinal();
   avisarDuracao(f);
   if(P.fase==="gravando"){Sincronia.tick(t);return}
@@ -557,7 +603,7 @@ function tick(){
 function ajustarOffset(delta){
   if(!P.musica)return;
   const v=Math.round(((Number(P.musica.offset)||0)+delta)*100)/100;
-  P.musica=editarMusica(P.musica.id,{offset:v})||P.musica;
+  P.musica=comPlaybackDaVez(editarMusica(P.musica.id,{offset:v}))||P.musica;
   salvarLogo();
   atualizarOffset();
   P.idx=-2;
@@ -571,7 +617,7 @@ function alternarLetra(){
   // Música de YouTube com letra própria: a escolha fica guardada na música.
   if(m&&m.playback&&m.playback.tipo==="youtube"&&temLetra(m)){
     const paraApp=fundoEfetivo()==="tela";
-    P.musica=editarMusica(m.id,{letraDe:paraApp?"app":"video"});
+    P.musica=comPlaybackDaVez(editarMusica(m.id,{letraDe:paraApp?"app":"video"}));
     aplicarPrefsPalco();salvarLogo();avisarSala();
     notify(paraApp?"Letra sincronizada do app ligada nesta música (fica guardada).":"Só o vídeo: a letra é a do próprio vídeo (fica guardado nesta música).",true);
     return;
@@ -589,7 +635,7 @@ function trocarFundo(){
   pr.fundo=ordem[(ordem.indexOf(atual)+1)%ordem.length];
   const m=P.musica;
   if(m&&m.playback&&m.playback.tipo==="youtube"&&temLetra(m)&&m.letraDe){
-    P.musica=editarMusica(m.id,{letraDe:pr.fundo==="tela"?"video":"app"});
+    P.musica=comPlaybackDaVez(editarMusica(m.id,{letraDe:pr.fundo==="tela"?"video":"app"}));
   }
   aplicarPrefsPalco();salvarLogo();avisarSala();
   notify({opaco:"Só som: vídeo escondido atrás da letra.",escuro:"Vídeo escurecido atrás da letra.",video:"Vídeo aparecendo atrás da letra.",tela:"Só o vídeo do YouTube: a letra é a do próprio vídeo."}[pr.fundo],true);
@@ -616,10 +662,10 @@ function comandoPalco(tipo,dados={}){
   return true;
 }
 
-function avisarSala(extra){if(typeof SalaHost!=="undefined")SalaHost.mudou(extra)}
+function avisarSala(extra){if(typeof SalaHost!=="undefined"){SalaHost.mudou(extra);atualizarQrPalco()}}
 
 document.addEventListener("keydown",e=>{
-  if(!P.aberto||$("dlgSala").open)return;
+  if(!P.aberto||document.querySelector("dialog[open]"))return;
   if(e.defaultPrevented)return;
   if(e.target?.closest("button,a[href],summary")&&["Enter"," "].includes(e.key))return;
   if(e.target&&/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)&&e.target.type!=="range")return;
@@ -632,6 +678,7 @@ document.addEventListener("keydown",e=>{
   else if(k==="Escape"&&!document.fullscreenElement){fecharPalco()}
   else if(k==="f"){telaCheia()}
   else if(k==="l"){alternarLetra()}
+  else if(k==="e"&&P.fase!=="gravando"){e.preventDefault();abrirEditor(P.musica.id)}
   else if(k==="["){ajustarOffset(-0.25)}
   else if(k==="]"){ajustarOffset(0.25)}
   else if(k==="Enter"&&(P.fase==="vez"||P.fase==="nota")){e.preventDefault();comandoPalco("comecar")}

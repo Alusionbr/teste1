@@ -400,7 +400,7 @@ $("mGravar").addEventListener("click",async()=>{
 function moverOffsetEditor(delta){
   const m=acharMusica(ED.id);if(!m)return;
   editarMusica(ED.id,{offset:Math.round(((Number(m.offset)||0)+delta)*100)/100});
-  salvarLogo();atualizarEditor();
+  atualizarMusicaDaVez(ED.id);salvarLogo();atualizarEditor();
 }
 $("mOffsetMenos").addEventListener("click",()=>moverOffsetEditor(-0.5));
 $("mOffsetMais").addEventListener("click",()=>moverOffsetEditor(0.5));
@@ -591,7 +591,9 @@ $("erroControlesYT").addEventListener("click",()=>{
   avisarSala();
 });
 $("erroRelogio").addEventListener("click",seguirSemPlayback);
-$("erroOutro").addEventListener("click",()=>{const id=P.musica&&P.musica.id;fecharPalco();if(id)abrirEditor(id)});
+// O editor abre por cima do palco: a festa continua. Ao fechar, o playback novo entra ou avisa.
+["erroOutro","palcoEditar"].forEach(id=>$(id).addEventListener("click",()=>{if(P.musica)abrirEditor(P.musica.id,id==="erroOutro"?"youtube":undefined)}));
+$("dlgMusica").addEventListener("close",()=>playbackDaVezMudou(ED.id));
 $("gravarMarcar").addEventListener("click",Sincronia.marcar);
 $("gravarPausa").addEventListener("click",Sincronia.pausa);
 $("gravarDesfazer").addEventListener("click",Sincronia.desfazer);

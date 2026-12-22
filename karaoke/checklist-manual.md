@@ -136,3 +136,11 @@ Os testes automatizados usam players simulados. Nenhum item acima está validado
 - [ ] Recarregar o app: continua na sala. **Controle** volta sem pedir código nem nome. **Sair** tira a barra e ela não volta.
 - [ ] Enviar uma playlist, desligar o Wi-Fi no meio e ligar de novo: o segundo toque envia só as que faltaram.
 - [ ] Na TV (tela da festa) a barra nunca aparece.
+
+## Editar com a música tocando (1.0.26)
+
+- [ ] ✏️ no palco: mudar título e letra com o vídeo tocando. O som não para e a letra nova aparece.
+- [ ] Trocar o vídeo no meio da música: ela continua; **Aplicar agora** recomeça com o vídeo novo.
+- [ ] Vídeo bloqueado → Trocar playback: o editor abre por cima e a música volta ao fechar.
+- [ ] Celular sem permissão não mostra ✏️. Com "Editar músicas" liberado, muda na TV e **Desfazer** devolve.
+- [ ] Últimos 20 s: "A seguir" no canto, sem cobrir a letra. Ler o QR do palco com o celular do outro lado da sala.

@@ -117,6 +117,7 @@ function abrirEditor(id,aba){
   $("mLinkDetalhes").open=false;
   trocarAbaPlayback(aba||(m.playback?m.playback.tipo:"youtube"));
   atualizarEditor();
+  $("dlgMusica").classList.toggle("noPalco",P.aberto);   // gravar, ensaiar e apagar fechariam a festa
   if(!$("dlgMusica").open)$("dlgMusica").showModal();
 }
 function atualizarEditor(){
@@ -153,7 +154,9 @@ function salvarEditor(){
     campos.synced=texto;
     if(!m.lyrics||temSincronia(m)&&m.synced!==texto)campos.lyrics=versosDaLetra(texto).map(v=>v.texto).join("\n");
   }else{campos.synced="";campos.lyrics=texto}
-  return editarMusica(ED.id,campos);
+  const salva=editarMusica(ED.id,campos);
+  atualizarMusicaDaVez(ED.id);
+  return salva;
 }
 
 /* ------------------------------------------------- adicionar à playlist */
