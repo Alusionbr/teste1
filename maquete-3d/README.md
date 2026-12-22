@@ -6,4 +6,10 @@ Estudo preliminar com a casa no mesmo nível da parte plana da garagem. A maquet
 
 ![Maquete do térreo com a casa, a garagem e o quintal](terreo.png)
 
+## Editar e salvar
+
+1. Abra **Editar projeto** e escolha um elemento da maquete.
+2. Ajuste a posição, o giro, a largura ou o comprimento.
+3. Use **Salvar neste navegador** para recuperar as alterações ao reabrir a página. Use **Baixar projeto (.json)** para guardar uma cópia e **Abrir projeto (.json)** para continuar em outro navegador.
+
 Depois de extrair o ZIP, abra **Maquete 3D da casa.html** no navegador. As proporções e os demais desníveis seguem aproximados.
