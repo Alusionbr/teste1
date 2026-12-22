@@ -1,38 +1,9 @@
 "use strict";
 /*
- * Controle pelo celular. Lê o estado que a tela da festa publica e manda
- * comandos (karaoke_comando). Não guarda playlist nem letra: só o código da
- * sala, o nome e o emoji de quem está segurando o celular.
+ * Controle pelo celular: desenha o estado da sala e liga os botões. A consulta, as
+ * permissões e o envio de comandos ficam em sala-cliente.js (dividido com o app).
  */
-const CT={painel:null,codigo:"",eu:null,versao:-1,estado:null,recebidoEm:0,timer:0,aba:"fila",resultados:[],escolhida:null,telaViva:true,falhas:0};
-const CHAVE_EU="karaoke:controle:eu";
-
-function lerEu(){try{const e=JSON.parse(localStorage.getItem(CHAVE_EU)||"null");return e&&e.nome?e:null}catch{return null}}
-function gravarEu(e){try{localStorage.setItem(CHAVE_EU,JSON.stringify(e))}catch{}}
-
 function mostrar(secao){["ctEntrar","ctQuem","ctPainel"].forEach(id=>{$(id).hidden=id!==secao})}
-
-/* ------------------------------------------------------------ permissões */
-// O anfitrião (tela) define o que cada celular pode; a tela confere de novo ao receber.
-// Aqui só desligamos os botões e avisamos antes de mandar um comando que seria recusado.
-function permissoesDaSala(){
-  const e=CT.estado;
-  return e&&e.permissoes?e.permissoes:normalizarPermissoes(null,{pularFila:!!(e&&e.pularFila)});
-}
-function donosAgora(){const a=CT.estado&&CT.estado.agora;return a&&a.donos||[]}
-function pode(acao){
-  if(!CT.estado)return true;   // sem estado ainda: a tela decide
-  return podeFazer(permissoesDaSala(),acao,{nome:CT.eu?CT.eu.nome:"",donos:donosAgora()});
-}
-async function comando(tipo,dados={}){
-  const acao=acaoDoComando(tipo,dados,{fase:CT.estado?CT.estado.fase:""});
-  if(acao&&!pode(acao)){notify("🔒 "+textoDaRecusa(permissoesDaSala(),acao,CT.eu?CT.eu.nome:""));return false}
-  try{
-    await salaRpc("karaoke_comando",{p_codigo:CT.codigo,p_device:idDoAparelho(),p_nome:CT.eu?CT.eu.nome:"",p_tipo:tipo,p_dados:dados});
-    if(navigator.vibrate)navigator.vibrate(20);
-    return true;
-  }catch(e){notify(e.message);return false}
-}
 
 /* ------------------------------------------------------ lista pessoal do celular */
 const CHAVE_MINHA_LISTA="karaoke:controle:minha-lista:v1";
@@ -123,11 +94,10 @@ async function enviarMinhaLista(todas){
   if(!envioMinhaPendente||envioMinhaPendente.chave!==chave)envioMinhaPendente={chave,restantes:selecionadas.slice()};
   enviandoMinhaLista=true;renderMinhaLista();let enviadas=0;
   try{
-    for(const m of envioMinhaPendente.restantes.slice()){
-      if(!m.playback?.id){envioMinhaPendente.restantes.shift();continue}
-      const ok=await comando("pedir_nova",{title:m.title,artist:m.artist,playback:m.playback,cantorId});
-      if(!ok)break;enviadas++;envioMinhaPendente.restantes.shift();SELECIONADAS.delete(m.id);
-    }
+    enviadas=await enviarPedidos(envioMinhaPendente.restantes.filter(m=>m.playback?.id),m=>({title:m.title,artist:m.artist,playback:m.playback,cantorId}),m=>{
+      envioMinhaPendente.restantes=envioMinhaPendente.restantes.filter(x=>x!==m);SELECIONADAS.delete(m.id);
+    });
+    envioMinhaPendente.restantes=envioMinhaPendente.restantes.filter(m=>m.playback?.id);
     try{localStorage.setItem(CHAVE_MINHA_SELECIONADAS,JSON.stringify([...SELECIONADAS]))}catch{}
     const faltam=envioMinhaPendente.restantes.length;
     $("ctMinhaListaStatus").textContent=faltam?`${enviadas} pedido(s) enviados. Faltam ${faltam}; toque em ${todas?"Enviar playlist":"Enviar só as músicas marcadas"} para tentar só as que faltaram.`:`${enviadas} pedido(s) enviados à festa. Quem está cantando continua normalmente.`;
@@ -140,23 +110,14 @@ $("ctMinhaListaMais").addEventListener("toggle",()=>$("ctMinhaListaItens").class
 MINHA_LISTA=lerMinhaLista();
 
 /* ------------------------------------------------------------ consultar */
-async function consultar(){
-  try{
-    const r=await salaRpc("karaoke_sala_ver",{p_codigo:CT.codigo,p_device:idDoAparelho(),p_nome:CT.eu?CT.eu.nome:"",p_versao:CT.versao});
-    CT.falhas=0;
-    if(!r||!r.existe){$("ctSalaSelo").textContent=`Sala ${CT.codigo} fechada`;$("ctTelaAviso").hidden=false;$("ctTelaAviso").textContent="Esta sala não existe mais. Leia o QR code novo na tela da festa.";return}
-    CT.telaViva=!!r.tela_viva;
-    $("ctTelaAviso").hidden=CT.telaViva;
-    if(r.estado){CT.estado=r.estado;CT.versao=r.versao;CT.recebidoEm=Date.now();render()}
-    $("ctSalaSelo").textContent=`${CT.telaViva?"🟢":"🟠"} Sala ${CT.codigo}`;
-  }catch(e){
-    CT.falhas++;
-    if(CT.falhas>=3)$("ctSalaSelo").textContent=`🔴 Sala ${CT.codigo} — sem conexão`;
-  }
+// A consulta mora em sala-cliente.js; aqui só o aviso do topo.
+function mostrarSituacao(){
+  const fechada=CT.situacao==="fechada";
+  $("ctSalaSelo").textContent=fechada?`Sala ${CT.codigo} fechada`:CT.situacao==="sem_conexao"?`🔴 Sala ${CT.codigo} — sem conexão`:`${CT.telaViva?"🟢":"🟠"} Sala ${CT.codigo}`;
+  if(CT.situacao==="sem_conexao")return;
+  $("ctTelaAviso").hidden=!fechada&&CT.telaViva;
+  $("ctTelaAviso").textContent=fechada?"Esta sala não existe mais. Leia o QR code novo na tela da festa.":"A tela da festa não está respondendo. Confira se ela está ligada e com internet.";
 }
-function iniciarConsulta(){clearInterval(CT.timer);consultar();CT.timer=setInterval(consultar,2000)}
-document.addEventListener("visibilitychange",()=>{if(!CT.codigo)return;if(document.hidden)clearInterval(CT.timer);else iniciarConsulta()});
-
 /* --------------------------------------------------------------- desenho */
 const FASES={vez:"Preparando…",cantando:"Cantando agora",nota:"Hora dos aplausos!",fim:"Fim da playlist",gravando:"Gravando sincronia",ensaio:"Ensaio"};
 function render(){
@@ -496,11 +457,13 @@ function abrirPainel(){
 }
 function entrarNaSala(codigo){
   CT.codigo=codigo;CT.eu=lerEu();
+  gravarSalaConvidado(codigo);   // o app abre com a barra desta sala
   $("ctSalaSelo").textContent=`Sala ${codigo}`;
   if(!CT.eu){renderEmojis();mostrar("ctQuem");setTimeout(()=>$("ctNome").focus(),50);return}
   abrirPainel();
 }
 
+CT.aoEstado=render;CT.aoSituacao=mostrarSituacao;
 (()=>{
   const c=(new URLSearchParams(location.search).get("sala")||"").toUpperCase();
   if(/^[A-Z0-9]{6,12}$/.test(c))entrarNaSala(c);else mostrar("ctEntrar");

@@ -127,8 +127,9 @@ Para música com letra sem tempo (ou com tempo de outra gravação): **Músicas 
 2. Nos celulares: leia o QR code (ou abra `…/karaoke/controle.html` e digite o código). Cada pessoa diz o nome e entra na família.
 3. Pelo celular dá para: tocar, pausar, pular, ajustar a letra, mudar o volume, começar a próxima, medir os aplausos, ver a fila, **pedir música** da lista salva e pedir **música nova** com o vídeo escolhido automaticamente; a busca por letra e links manuais fica em Mais opções.
 
-4. **Pedir uma música da lista**: o painel permite pôr ou trocar o playback e pedir a música.
-5. **Playback que falhou**: se o player não responder em seis segundos, o palco tenta a outra URL de incorporação e libera os controles do YouTube. Quando o player responde, mas demora a tocar, a tela mostra os controles do YouTube. Se aparecer o aviso de demora, o vídeo pode voltar sozinho. O aviso também oferece tentar novamente, abrir no YouTube, trocar o playback ou seguir sem áudio. Quem está no celular também pode usar **Trocar playback**.
+4. **Usar o app sem sair da sala:** no controle, toque em **🎤 Meu app**. Uma barra mostra a música da festa em todas as abas, com ⏯ ⏭ (se o anfitrião liberou), **Controle** para voltar e **Sair**. Na aba Playlist, **Enviar esta playlist para a sala** manda até 30 músicas por vez; se a internet falhar, o próximo toque envia só as que faltaram. Arquivo de áudio do aparelho não viaja: a tela procura um vídeo.
+5. **Pedir uma música da lista**: o painel permite pôr ou trocar o playback e pedir a música.
+6. **Playback que falhou**: se o player não responder em seis segundos, o palco tenta a outra URL de incorporação e libera os controles do YouTube. Quando o player responde, mas demora a tocar, a tela mostra os controles do YouTube. Se aparecer o aviso de demora, o vídeo pode voltar sozinho. O aviso também oferece tentar novamente, abrir no YouTube, trocar o playback ou seguir sem áudio. Quem está no celular também pode usar **Trocar playback**.
 
 Regras: qualquer celular da sala pode fazer isso e a tela avisa quem fez. Playback do tipo **arquivo** (áudio guardado na tela) não é trocado pelo celular. Tudo viaja como comando `pedir` com campos opcionais (`modo`: fila, seguir, agora, playback; `playback`), então **não existe SQL novo**: `supabase/001_sala.sql` continua igual.
 
@@ -171,6 +172,8 @@ biblioteca.js    músicas, áudio do aparelho
 playlists.js     playlists, link de compartilhamento (CompressionStream), backup
 letras.js        LRCLIB → lyrics.ovh; título por oEmbed; busca do YouTube com chave opcional
 fontes.js        interface comum de playback + relógio manual + arquivo (<audio>)
+sala-cliente.js    quem está na sala sem ser a tela: consulta, permissões e comandos (controle e app)
+convidado.js       barra da sala dentro do app e envio de playlist
 busca-youtube.js   busca de vídeos: chave oficial → serviços Piped (INSTANCIAS_BUSCA), mapeamento, cooldown e escolha automática
 auto-adicionar.js  "Adicionar pelo nome": vídeo + letra + playlist, trocar e tirar (tela)
 verificar-youtube.js PEÇAS do YouTube usadas pela tela e pelo celular: origens, erros, endereço do player e a conferência “toca fora do YouTube?”
