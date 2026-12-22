@@ -144,3 +144,17 @@ Os testes automatizados usam players simulados. Nenhum item acima está validado
 - [ ] Vídeo bloqueado → Trocar playback: o editor abre por cima e a música volta ao fechar.
 - [ ] Celular sem permissão não mostra ✏️. Com "Editar músicas" liberado, muda na TV e **Desfazer** devolve.
 - [ ] Últimos 20 s: "A seguir" no canto, sem cobrir a letra. Ler o QR do palco com o celular do outro lado da sala.
+
+## Convite público do projeto
+
+- [ ] Em TV/projetor real, escanear o QR no fim da playlist e verificar a página pública do projeto. É um QR diferente do QR de entrar na sala.
+- [ ] Confirmar que o cartão não cobre os botões da pausa e some ao começar a próxima música; não aparece durante canto/aplausos/ensaio/gravação nem ao configurar a sala.
+- [ ] Fechar pelo controle remoto: não pula a música e permanece dispensado após recarregar a mesma aba. Desligar em Ajustes remove o convite.
+- [ ] Intervalo mínimo de 15 min e duração máxima de 25 s. Testar leitura à distância com a imagem do projetor.
+- [ ] No celular, abrir a página, experimentar, compartilhar e copiar link; negar permissão de área de transferência deve oferecer seleção manual do link.
+
+## Vídeo guardado no aparelho (1.0.27)
+
+- [ ] Editar música → Arquivo sem anúncios → escolher um MP4 de karaokê (até 80 MB). Desligar a internet e cantar do começo ao fim.
+- [ ] Botão Letra liga e desliga a letra do app sem parar o vídeo; pausar, adiantar e próxima funcionam pelo celular.
+- [ ] Transferir a sala com um vídeo do aparelho na fila: a tela nova avisa que o arquivo não foi junto.

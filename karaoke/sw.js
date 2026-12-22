@@ -10,7 +10,7 @@
  * (abaixo) e os ?v= / data-version de index.html e controle.html.
  */
 "use strict";
-const VERSION = "1.0.26";
+const VERSION = "1.0.27";
 const CACHE = `karaoke-${VERSION}`;
 const SHELL = [
   "./",
@@ -40,6 +40,9 @@ const SHELL = [
   "./palco.js",
   "./sincronia.js",
   "./qr.js",
+  "./convite-projeto.js",
+  "./projeto.html",
+  "./projeto.js",
   "./sala.js",
   "./sala-cliente.js",
   "./sala-host.js",

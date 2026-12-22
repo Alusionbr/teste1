@@ -147,8 +147,8 @@ p.aviso.fixo{position:static;animation:none;padding:.7em;background:#3a2a10;bord
 #palcoFundo{position:absolute;inset:0;z-index:1}
 #ytBox,#ytBox iframe{width:100%;height:100%;border:0;display:block}
 #palcoCobertura{position:absolute;inset:0;z-index:2;background:var(--festa);transition:background .3s}
-#palco[data-fonte="youtube"][data-fundo="escuro"] #palcoCobertura{background:rgba(10,5,25,.74)}
-#palco[data-fonte="youtube"][data-fundo="video"] #palcoCobertura{background:linear-gradient(transparent 40%,rgba(10,5,25,.55))}
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="escuro"] #palcoCobertura{background:rgba(10,5,25,.74)}
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="video"] #palcoCobertura{background:linear-gradient(transparent 40%,rgba(10,5,25,.55))}
 
 #palcoTopo{position:absolute;top:0;left:0;right:0;z-index:18;display:flex;align-items:center;gap:.8em;padding:max(.7em,env(safe-area-inset-top)) 1em .5em;background:linear-gradient(rgba(0,0,0,.55),transparent)}
 #palcoTopo .cantorSelo{font-size:clamp(14px,1.6vw,24px);background:var(--cor);color:#120a26;border:0;padding:.25em .9em}
@@ -295,13 +295,13 @@ body.comPalco #aviso{bottom:auto;top:calc(72px + env(safe-area-inset-top))}
 /* ------------------------------------- "Só o vídeo do YouTube" (a letra vem no vídeo) */
 /* O vídeo ocupa o palco inteiro, sem a letra do app. Parado por 4 s tocando, somem também
    as barras de cima e de baixo: só o player fica na tela. A sala segue funcionando por trás. */
-#palco[data-fonte="youtube"][data-fundo="tela"] #palcoCobertura,
-#palco[data-fonte="youtube"][data-fundo="tela"] #palcoLetra,
-#palco[data-fonte="youtube"][data-fundo="tela"] #palcoAdiantar,
-#palco[data-fonte="youtube"][data-fundo="tela"] #palcoAtrasar,
-#palco[data-fonte="youtube"][data-fundo="tela"] #palcoOffset{display:none}
-#palco[data-fonte="youtube"][data-fundo="tela"] #palcoFundo{background:#000}
-#palco.ocioso[data-fonte="youtube"][data-fundo="tela"] #palcoTopo{opacity:0}
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoCobertura,
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoLetra,
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoAdiantar,
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoAtrasar,
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoOffset{display:none}
+#palco:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoFundo{background:#000}
+#palco.ocioso:is([data-fonte="youtube"],[data-video-local="true"])[data-fundo="tela"] #palcoTopo{opacity:0}
 #palcoTopo{transition:opacity .4s}
 
 /* Nada do player do YouTube é clicável: título, logo e "Assistir no YouTube" levariam a TV
@@ -317,6 +317,7 @@ body.liberandoYT #palco #ytBox iframe{pointer-events:auto}
 .permLinha{display:flex;gap:.6em;align-items:center;justify-content:space-between;margin:.3em 0}
 .permLinha span{flex:1 1 auto}
 #permPessoas li{display:flex;gap:.6em;align-items:center;justify-content:space-between}
+
 /* Caminho principal: preparar vídeo e enviar; ajustes ficam recolhidos. */
 .enviarPlaylist{width:100%;margin:12px 0;font-weight:700;min-height:48px}
 #ctMinhaListaItens input[type="checkbox"]{display:none}
@@ -373,3 +374,35 @@ body.naSala.comPalco #aviso{bottom:auto}
 @media(max-width:760px),(max-height:480px){#palcoQR{display:none}}
 #dlgMusica.noPalco :is(#mGravar,#mEnsaiar,#mParaFila,#mApagar){display:none}
 .linhaEditar{display:flex;align-items:center;justify-content:center;gap:.4em}
+
+/* Playback do aparelho: um só elemento mantém áudio, vídeo e relógio juntos. */
+#audioPlayer{display:none;width:100%;height:100%;object-fit:contain;background:#000}
+#palco[data-video-local="true"] #audioPlayer{display:block}
+#palco[data-fonte="arquivo"] #ytBox{display:none}
+
+/* Convite público: só no fim da playlist, à esquerda (o QR da sala fica à direita). */
+.conviteProjeto{position:absolute;left:20px;bottom:20px;z-index:16;width:212px;padding:14px;border:1px solid #655780;border-radius:16px;background:#1d1240;box-shadow:0 4px 24px #0005;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:14px}
+.conviteProjeto>button{align-self:flex-end;padding:0;min-height:28px;width:28px;font-size:14px;margin:-6px -6px 0 0}
+.conviteProjeto canvas{display:block;width:152px;height:152px;background:#fff;border-radius:4px}
+.conviteProjeto a:focus-visible{outline:3px solid var(--ciano);outline-offset:3px}
+.conviteProjeto small{color:var(--suave);font-size:11px}
+@media(max-width:899px),(max-height:599px){.conviteProjeto{display:none}}
+.paginaProjeto{background:var(--festa)}
+.projetoTopo{max-width:1040px;margin:auto;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.projetoTopo a{text-decoration:none}
+.projetoTopo .chip{border:1px solid var(--borda);color:var(--suave);font-size:12px}
+.projetoConteudo{max-width:880px;padding:0 24px 40px}
+.projetoAbertura{padding:48px 0 32px}
+.projetoSelo{color:var(--ciano);font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.12em}
+.projetoAbertura h1{font-size:clamp(36px,6vw,64px);line-height:1.08;letter-spacing:-.04em;margin:16px 0 24px}
+.projetoLead{color:var(--suave);font-size:20px;max-width:650px;line-height:1.6}
+.projetoAbertura>.botao{margin:12px 0;font-size:18px;padding:14px 22px}
+.projetoComo li{margin:12px 0}
+.projetoParticipar{padding:32px 0}
+.projetoParticipar h2{font-size:28px;line-height:1.2}
+.projetoParticipar>p{color:var(--suave);max-width:640px}
+.projetoParticipar label{margin-top:24px}
+.projetoRodape{color:var(--suave);font-size:14px;text-align:center;padding:36px 0 10px}
+.projetoRodape a{color:var(--ciano)}
+@media(max-width:480px){.projetoTopo{align-items:flex-start;flex-direction:column}.projetoAbertura{padding-top:18px}.projetoLead{font-size:18px}}
+

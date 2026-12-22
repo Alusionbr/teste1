@@ -79,7 +79,8 @@ const SalaHost=(()=>{
           clearInterval(P.contagemTimer);P.contagemTimer=0;
           P.carregando.then(()=>{if(P.aberto&&P.musica&&P.fonte){if(pacote.palco.tempo>0)P.fonte.buscar(pacote.palco.tempo);P.fase="vez";$("vezContagem").textContent="▶";}});
         }
-        notify("Sala transferida. Toque na tela para continuar a música.",true);
+        const semVideo=nova.itens.filter(i=>!acharMusica(i.musicaId)?.playback).length;
+        notify("Sala transferida. Toque na tela para continuar a música."+(semVideo?` ${contar(semVideo,"música veio","músicas vieram")} sem playback (arquivo da outra tela não vem junto): procuro o vídeo na vez dela.`:""),true);
         return true;
       }
       throw Error("A tela atual não respondeu. A sala continua no aparelho anterior.");
@@ -404,6 +405,9 @@ const SalaHost=(()=>{
     $("salaTransferenciaPendente").hidden=!transferenciaPendente;
     if(transferenciaPendente){$("salaTransferenciaPedido").textContent=`${transferenciaPendente.nome} quer usar outro aparelho como tela principal.`;$("salaTransferenciaStatus").textContent="A fila e a música atual serão transferidas; a tela nova pedirá um toque para continuar."}
     $("salaAssumirArea").hidden=!!sala;
+    const locais=new Set((playlistAtiva()?.itens||[]).map(i=>acharMusica(i.musicaId)).filter(m=>m?.playback?.tipo==="arquivo").map(m=>m.id)).size;
+    $("conviteArquivos").hidden=!locais;
+    if(locais)$("conviteArquivos").textContent=`${contar(locais,"música usa","músicas usam")} arquivo deste aparelho, que não vai junto. A tela nova procura um vídeo no YouTube; para usar o arquivo, escolha-o de novo lá.`;
     if(sala)$("salaAssumirStatus").textContent="";
     atualizarSelo();Convidado.render();atualizarQrPalco();
   }

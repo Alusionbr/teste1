@@ -6,11 +6,13 @@
  * index.html e do controle.html. Alterou qualquer arquivo, suba os três — o
  * teste de contrato (tests/contracts.test.js) falha se divergirem.
  */
-const APP_VERSION="1.0.26";
+const APP_VERSION="1.0.27";
 const LRCLIB_HEADERS={Accept:"application/json","Lrclib-Client":`KaraokeEmCasa/${APP_VERSION} (https://alusionbr.github.io/teste1/karaoke/)`};
 
 const $=id=>document.getElementById(id);
 const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
+// "1 música", "3 músicas".
+const contar=(n,um,varios)=>`${n} ${n===1?um:varios}`;
 
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 // Compara textos ignorando acento, maiúscula e pontuação.

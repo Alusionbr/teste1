@@ -22,6 +22,12 @@ O botão 🎬 no palco percorre os quatro fundos a partir do que aparece na tela
 
    **A festa anda sozinha:** depois dos aplausos a próxima começa em 10 s (mude em Ajustes → Palco → Depois dos aplausos; **⏸ Esperar** segura). Vídeo que falha é pulado em 30 s se ninguém mexer. Música sem vídeo é procurada na vez dela e não impede a festa de começar. Se a playlist acabar, um pedido novo retoma a festa. No Cantar sozinho nada avança por conta própria.
 
+### Conhecer, testar e compartilhar o projeto
+
+O QR **“Gostou da festa?”** aparece só em telas grandes (a partir de 900×600), no fim de uma playlist, do lado esquerdo (o QR da sala fica à direita). Fica por até 25 segundos e só volta depois de 15 minutos. Nunca aparece durante canto, contagem, aplausos, ensaio, gravação, Cantar sozinho ou erro. Fechar o convite o dispensa até encerrar a sessão do navegador; em **Ajustes → Conheça o projeto**, é possível desligar ou reativar.
+
+O destino é a página pública `projeto.html`, com apresentação, botão para experimentar, compartilhamento/cópia do link e sugestões via GitHub. O QR não carrega código de sala nem dados da família. Não há pedido de dinheiro ou funcionalidade de pagamento nesta etapa. A página e os scripts entram no cache offline do app.
+
 ### Usar a conta do YouTube no navegador da tela
 
 Em **Ajustes → Conta do YouTube**, habilite **Usar minha sessão do YouTube neste navegador** e abra o YouTube para entrar na conta. Faça isso no mesmo navegador e aparelho que exibe o palco. A mudança vale na próxima música, sem interromper a atual.
@@ -29,6 +35,12 @@ Em **Ajustes → Conta do YouTube**, habilite **Usar minha sessão do YouTube ne
 O player passa a usar `youtube.com`, com cookies, em vez do modo de privacidade `youtube-nocookie.com`. A recuperação de falhas preserva essa escolha. Com YouTube Premium ativo e cookies permitidos, o YouTube pode reconhecer o benefício sem anúncios ([ajuda oficial](https://support.google.com/youtube/answer/7437519?hl=pt-BR)). Conta gratuita continua com anúncios; login no app da TV ou no celular não conecta o navegador da tela. O karaokê não recebe credenciais nem confirma login ou assinatura. Desligar a opção volta a priorizar o modo de privacidade na próxima música, mas não desloga do YouTube. Sem a opção, a recuperação continua podendo tentar o domínio padrão, como nas versões anteriores.
 
 Esta opção não é um bloqueador. Navegadores de TVs/projetores podem não reconhecer a sessão. Se o YouTube não reconhecer o Premium, confira conta/cookies ou use um arquivo local de áudio. O site não consegue instalar um bloqueador automaticamente nesses aparelhos.
+
+### Cantar sem anúncios
+
+Em **Músicas → editar a música → Arquivo sem anúncios**, escolha um áudio (MP3/M4A…) ou vídeo de karaokê (MP4/WebM…) compatível com o navegador, até 80 MB. Use arquivos que você já tenha para reprodução. O arquivo fica no aparelho da tela e toca sem internet, mantendo fila, cantores e controles pelo celular. Para vídeo com a letra na imagem, use **Só vídeo**; o botão **Letra** alterna a letra do app sem reiniciar a reprodução.
+
+O app não desativa anúncios do player embutido do YouTube. Para reprodução dentro do app sem publicidade, use arquivos locais. Eles não acompanham backup, compartilhamento nem transferência de tela: no aparelho novo, escolha os arquivos novamente. O navegador pode limitar o armazenamento; guarde uma cópia dos originais.
 
 ### Usar como lista compartilhada de faixas (vídeo do YouTube com a letra)
 
@@ -204,7 +216,7 @@ tempoDaLetra = fonte.tempo() − musica.offset − prefs.audioDelay/1000
 
 ### Protocolos dos players (conferidos no código oficial)
 
-- **YouTube** (`www-widgetapi.js`): envia `JSON {event:"listening"|"command", func, args, id:1, channel:"widget"}` com `targetOrigin` `https://www.youtube-nocookie.com`; recebe `infoDelivery` (`playerState`, `currentTime`, `duration`), `onReady` e `onError` (101/150 = dono bloqueou tocar fora do YouTube). **Um iframe para a sessão inteira** (iOS só deixa tocar por comando um player que já recebeu toque). Anúncio é detectado pela duração diferente e congela a letra.
+- **YouTube** (`www-widgetapi.js`): envia `JSON {event:"listening"|"command", func, args, id:1, channel:"widget"}` com `targetOrigin` `https://www.youtube-nocookie.com`; recebe `infoDelivery` (`playerState`, `currentTime`, `duration`), `onReady` e `onError` (101/150 = dono bloqueou tocar fora do YouTube). **Um iframe para a sessão inteira** (iOS só deixa tocar por comando um player que já recebeu toque). Mensagens que identificam outro vídeo são ignoradas; um fim sem identidade logo após outra mídia não encerra a música. A API não identifica todos os anúncios.
 - **Spotify** (`iframe_api` do `embed-cdn.spotifycdn.com`, lido em 20/11/2026): mensagens são **objetos**; recebe `{type:"ready"}` (responder `{command:"load_complete_ack"}`) e `{type:"playback_update", payload:{isPaused, isBuffering, position, duration}}` em ms; envia `{command:"play"|"pause"|"resume"|"toggle"}` e `{command:"seek", timestamp:segundos}`.
 - Nunca carregar o script oficial de nenhum dos dois: quebraria o offline e a regra “sem biblioteca”. Bug de sincronia se resolve em `tempo()`/`aplicar()`, não adicionando o script.
 - Toda mensagem recebida confere `e.origin` **e** `e.source === iframe.contentWindow`.
@@ -270,3 +282,6 @@ psql -q -f karaoke/supabase/teste_sala.sql
 6. Cantar sozinho: histórico de notas por música (gráfico) e metas (“bater 80 pontos”); hoje só o recorde aparece.
 
 Teste da opção de sessão: `node karaoke/tests/browser-sessao.js` (Playwright/Chromium; servidor local na porta 8767 ou `KARAOKE_URL`). Verifica uso sem conta, origens e outra mídia em progresso por mais de 12 segundos com player simulado; não valida login/cookies/Premium reais.
+
+Teste de arquivo local (requer Playwright, Chromium e ffmpeg, com servidor local aberto): `node karaoke/tests/browser-arquivo.js`. Gera um vídeo sintético temporário e verifica upload, reprodução offline, letra, pausa, busca e encerramento.
+

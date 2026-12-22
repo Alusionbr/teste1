@@ -96,6 +96,7 @@ function renderAjustes(){
   $("prefAplausometro").checked=pr.aplausometro;
   $("prefAvanco").value=[0,5,10,20,30].includes(pr.avancoAuto)?String(pr.avancoAuto):"10";
   $("prefYoutubeSessao").checked=pr.youtubeSessao;
+  $("prefConviteProjeto").checked=pr.conviteProjeto;
   $("atrasoOut").textContent=pr.audioDelay+" ms";
   if(document.activeElement!==$("prefKeyYT"))$("prefKeyYT").value=pr.keyYT;
   $("versaoApp").textContent="v"+APP_VERSION;

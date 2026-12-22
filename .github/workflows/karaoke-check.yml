@@ -27,6 +27,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/karaoke-navegador" playwright@1.58.2
           "$RUNNER_TEMP/karaoke-navegador/node_modules/.bin/playwright" install --with-deps chromium
+          command -v ffmpeg >/dev/null || sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Testar o palco e o controle no navegador
         run: |
           export NODE_PATH="$RUNNER_TEMP/karaoke-navegador/node_modules"
@@ -40,3 +41,5 @@ jobs:
           KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-festa.js
           KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-convidado.js
           KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-edicao.js
+          KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-arquivo.js
+          KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-projeto.js
