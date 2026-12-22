@@ -39,6 +39,7 @@ A versão é única: `APP_VERSION` (`core.js`) = `VERSION` (`sw.js`) = `data-ver
 
 | Versão | O que entrou |
 |---|---|
+| 1.0.27 | **Vídeo do aparelho e QR do projeto** (reaplicados dos PRs #68 e #71). MP4/WebM de até 80 MB como playback `arquivo` com `video:true` (`temVideoNoPalco`), no mesmo elemento `#audioPlayer`: sem anúncio e sem internet; não vai no backup nem na transferência, e a tela que assume a sala avisa. `convite-projeto.js` mostra o QR de `projeto.html` só no fim da playlist, à esquerda; o QR da sala fica à direita. |
 | 1.0.26 | **Editar com a música tocando.** ✏️ no palco (ou tecla E) abre o editor por cima: título, artista, letra e ajuste entram na hora (`atualizarMusicaDaVez`) sem recriar o iframe; playback novo vale na próxima vez ou em **Aplicar agora** (`playbackDaVezMudou`). Trocar playback na tela de erro não fecha mais a festa. A permissão "editar" passou a valer: celular manda `pedir` com `modo:"editar"` e a tela mostra **Desfazer** por 10 s. "A seguir" nos últimos 20 s e QR da sala nas telas de vez, aplausos e fim. |
 | 1.0.25 | **Navegar sem sair da sala.** `sala-cliente.js` (consulta, permissões, comandos e envio em lista) saiu de `controle.js` e serve às duas páginas. `convidado.js` põe a barra da sala em todas as abas do app (música atual, ⏯ ⏭, Controle, Sair) e **Enviar esta playlist para a sala**: até 30 por vez, um pedido por vez, guardando em `karaoke:convidado:envio` o que já foi aceito. A sala fica em `karaoke:convidado`; quem é a tela da festa nunca vê a barra. |
 | 1.0.24 | **A festa não para.** Aplausos seguem sozinhos (`prefs.avancoAuto`, 10 s) e erro de playback pula em 30 s (`Avanco`, `iniciarAvanco` em `palco.js`; nunca no Cantar sozinho). Começar abre o palco na hora: música sem vídeo é procurada na vez dela (`procurarVideoDaVez`) e as próximas em segundo plano (`prepararRestoDaFesta`); troca a regra da 1.0.23 de esperar a playlist inteira. Pedido novo ou Começar no "Fim da playlist" retoma (`retomarFesta`). **Fila em rodízio** por pessoa (`posicaoNoRodizio`, puro; `item.pedidoPor`; `prefs.rodizio`). Busca: saíram três serviços mortos (521, 502, 410) e entrou `pipedapi.ducks.party`; `tests/busca-real.js` mede quais estão vivos. Estado da sala republicado a cada 30 s em vez de 10 s, e na hora quando a música pula ou chega um celular. Erro repetido pelo player não reinicia a contagem. |
@@ -91,6 +92,8 @@ node karaoke/tests/browser-fluxo.js              # preparar, enviar e navegar po
 node karaoke/tests/browser-festa.js              # a festa anda sozinha (cenários independentes, em paralelo)
 node karaoke/tests/browser-convidado.js          # app dentro da sala (TV e celular separados)
 node karaoke/tests/browser-edicao.js             # editar com a música tocando, a seguir, QR no palco
+node karaoke/tests/browser-arquivo.js            # áudio e vídeo do aparelho, sem internet (precisa de ffmpeg)
+node karaoke/tests/browser-projeto.js            # QR e página do projeto
 node karaoke/tests/busca-real.js                 # internet real: serviços de busca vivos
 node karaoke/tests/browser-smoke.js              # caminho feliz em 3 tamanhos de tela + Supabase real
 node karaoke/tests/sala-real.js                  # sala e transferência contra o Supabase real (se mexer no SQL)

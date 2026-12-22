@@ -830,6 +830,7 @@ karaoke/
 ├── sincronia.js     gravar sincronia tocando
 ├── aplausometro.js  microfone → nota (notaDosAplausos pura)
 ├── placar.js        PURO: placar pessoal do Cantar sozinho (registrarNota, melhorNota)
+├── convite-projeto.js / projeto.html / projeto.js  QR e página pública do projeto
 ├── qr.js            QR code em JS puro (byte, nível M, v1–10)
 ├── sala-cliente.js  quem está na sala sem ser a tela: CT, consulta, permissões, comandos (controle e app)
 ├── convidado.js     barra da sala em todas as abas do app; enviar playlist para a festa
@@ -839,7 +840,7 @@ karaoke/
 ├── supabase/001_sala.sql    schema e funções da sala
 ├── supabase/teste_sala.sql  testa o SQL num Postgres comum, como anon
 └── tests/           node --test (unidade, contrato, protocolos, QR) + browser-smoke.js (Playwright)
-                     + browser-uso.js (38 cenários de uso real) + browser-fluxo.js + browser-festa.js + browser-convidado.js + browser-edicao.js
+                     + browser-uso.js (38 cenários de uso real) + browser-fluxo.js + browser-festa.js + browser-convidado.js + browser-edicao.js + browser-arquivo.js + browser-projeto.js
                      + busca-real.js (serviços de busca vivos, internet real) + sala-real.js (sala contra o Supabase real, após aplicar o SQL)
 ```
 
@@ -881,6 +882,8 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 31. **Publicar o estado da sala custa dados a todos os celulares** (cada versão nova baixa a biblioteca inteira): republicar só com novidade, salto na música, celular chegando ou a cada 30 s. A consulta vazia mantém a sala viva.
 32. **Convidado = mesma regra nas duas páginas** (`sala-cliente.js`): controle e app usam o mesmo `comando`/`pode`; não duplicar consulta nem permissão. Cada página só define `CT.aoEstado`/`CT.aoSituacao`. Aparelho que é a tela (`SalaHost.sala`) nunca é convidado. Envio em lista passa por `enviarPedidos`: um por vez, para na primeira falha, e o que já foi aceito nunca é repetido.
 33. **`P.musica` é a música como está tocando**: o `playback` dela só muda em `carregarIndice`. Quem editar a música da vez chama `atualizarMusicaDaVez(id)` (nunca recarrega o player) e, se o playback mudou, `playbackDaVezMudou(id)`. Todo `P.musica=editarMusica(...)` passa por `comPlaybackDaVez`, senão a tela acha que o vídeo novo já está tocando. Edição pelo celular muda só título, artista, `letraDe` e `offset`, sempre com Desfazer.
+34. **Vídeo do aparelho é playback `arquivo` com `video:true`**: use `temVideoNoPalco(m)` (YouTube ou vídeo local) para decidir camadas e letra, nunca `tipo==="youtube"` sozinho. O arquivo mora só na tela: não vai em backup, link nem transferência, e a interface diz isso.
+35. **Dois QR, lugares diferentes**: o da sala (`#palcoQR`, direita) aparece em vez, aplausos e fim; o do projeto (`convite-projeto.js`, esquerda) só no fim da playlist, nunca no Cantar sozinho, e nunca leva código de sala.
 
 ## Modelo de dados
 
@@ -889,10 +892,10 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 { version:1, activePlaylistId,
   cantores:[{id, nome, emoji, cor}],
   musicas:[{id, title, artist, album, duration, synced, lyrics,
-            playback:{tipo:"youtube"|"spotify"|"arquivo", id, titulo}|null, letraDe:"app"|"video"|"", offset, criadaEm}],
+            playback:{tipo:"youtube"|"spotify"|"arquivo", id, titulo, duracao, video?}|null, letraDe:"app"|"video"|"", offset, criadaEm}],
   playlists:[{id, nome, itens:[{id, musicaId, cantorA, cantorB}], atualizadaEm}],
   placar:[{musicaId, nota, em}],   // Cantar sozinho: no máximo 300; o melhor de cada música nunca sai
-  prefs:{audioDelay, tamanho, fundo:"opaco"|"escuro"|"video"|"tela", contagem, aplausometro, avancoAuto, rodizio, permissoes:{nivel,acoes:{pedir,fila,pular,tocar,playback,editar},bloqueados:[]}, keyYT} }
+  prefs:{audioDelay, tamanho, fundo:"opaco"|"escuro"|"video"|"tela", contagem, aplausometro, avancoAuto, rodizio, conviteProjeto, permissoes:{nivel,acoes:{pedir,fila,pular,tocar,playback,editar},bloqueados:[]}, keyYT} }
 // gaveta "audio": Blob do playback, chave "a-<musicaId>"
 // localStorage "karaoke:sala" (tela): {codigo, token, depois}; "karaoke:controle:eu" (celular): {nome, emoji};
 // "karaoke:convidado": {codigo, em}; "karaoke:convidado:envio": {codigo, playlistId, itens já aceitos}
