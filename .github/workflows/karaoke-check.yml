@@ -39,3 +39,4 @@ jobs:
           KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-fluxo.js
           KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-festa.js
           KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-convidado.js
+          KARAOKE_URL=http://127.0.0.1:8765/ node karaoke/tests/browser-edicao.js

@@ -6,7 +6,7 @@
  * index.html e do controle.html. Alterou qualquer arquivo, suba os três — o
  * teste de contrato (tests/contracts.test.js) falha se divergirem.
  */
-const APP_VERSION="1.0.25";
+const APP_VERSION="1.0.26";
 const LRCLIB_HEADERS={Accept:"application/json","Lrclib-Client":`KaraokeEmCasa/${APP_VERSION} (https://alusionbr.github.io/teste1/karaoke/)`};
 
 const $=id=>document.getElementById(id);
@@ -39,7 +39,9 @@ function notify(msg,ok=false,acao=null){
   const fechar=document.createElement("button");fechar.type="button";fechar.className="fecharAviso";fechar.textContent="×";fechar.setAttribute("aria-label","Fechar aviso");fechar.onclick=()=>{host.textContent=""};
   box.append(fechar);
   host.appendChild(box);
-  if(ok&&!acao)avisoTimer=setTimeout(()=>{host.textContent=""},4000);
+  // Aviso com botão fica até alguém tocar, a menos que diga por quantos segundos vale.
+  const some=acao&&acao.segundos?acao.segundos*1000:ok&&!acao?4000:0;
+  if(some)avisoTimer=setTimeout(()=>{host.textContent=""},some);
 }
 
 /* -------------------------------------------------------------------- rede */

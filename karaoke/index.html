@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Karaokê em Casa</title>
-  <script data-version="1.0.25">
+  <script data-version="1.0.26">
   // Roda no HTML novo mesmo se o service worker antigo ainda servir scripts
   // antigos: troca de versão antes de o app começar.
   (()=>{
@@ -42,7 +42,7 @@
     }).catch(stop);
   })();
   </script>
-  <link rel="stylesheet" href="./styles.css?v=1.0.25">
+  <link rel="stylesheet" href="./styles.css?v=1.0.26">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-192.png">
@@ -232,9 +232,13 @@
         <span class="separador"></span>
         <button type="button" id="palcoLetraBtn" title="Letra do app (L)">🎞 Só vídeo</button>
         <button type="button" id="palcoFundoBtn" title="Fundo da letra">🎬</button>
+        <button type="button" id="palcoEditar" title="Editar esta música (E)" aria-label="Editar esta música">✏️</button>
         <button type="button" id="palcoTelaCheia" title="Tela cheia">⛶</button>
       </div>
     </div>
+
+    <div id="palcoSeguir" role="status" hidden></div>
+    <div id="palcoQR" hidden><canvas id="palcoQRCanvas" width="222" height="222" aria-label="QR code da sala"></canvas><span>Peça sua música<b id="palcoQRCodigo"></b></span></div>
 
     <div id="palcoVez" class="sobre" hidden>
       <div class="vezRotulo">Agora é a vez de</div>
@@ -511,35 +515,35 @@
     </div>
   </dialog>
 
-  <script src="./core.js?v=1.0.25"></script>
-  <script src="./navegacao.js?v=1.0.25"></script>
-  <script src="./storage.js?v=1.0.25"></script>
-  <script src="./lrc.js?v=1.0.25"></script>
-  <script src="./links.js?v=1.0.25"></script>
-  <script src="./placar.js?v=1.0.25"></script>
-  <script src="./permissoes.js?v=1.0.25"></script>
-  <script src="./estado.js?v=1.0.25"></script>
-  <script src="./familia.js?v=1.0.25"></script>
-  <script src="./biblioteca.js?v=1.0.25"></script>
-  <script src="./playlists.js?v=1.0.25"></script>
-  <script src="./letras.js?v=1.0.25"></script>
-  <script src="./busca-youtube.js?v=1.0.25"></script>
-  <script src="./fontes.js?v=1.0.25"></script>
-  <script src="./verificar-youtube.js?v=1.0.25"></script>
-  <script src="./auto-adicionar.js?v=1.0.25"></script>
-  <script src="./diagnostico.js?v=1.0.25"></script>
-  <script src="./fonte-youtube.js?v=1.0.25"></script>
-  <script src="./fonte-spotify.js?v=1.0.25"></script>
-  <script src="./aplausometro.js?v=1.0.25"></script>
-  <script src="./palco.js?v=1.0.25"></script>
-  <script src="./sincronia.js?v=1.0.25"></script>
-  <script src="./qr.js?v=1.0.25"></script>
-  <script src="./sala.js?v=1.0.25"></script>
-  <script src="./sala-cliente.js?v=1.0.25"></script>
-  <script src="./sala-host.js?v=1.0.25"></script>
-  <script src="./telas.js?v=1.0.25"></script>
-  <script src="./convidado.js?v=1.0.25"></script>
-  <script src="./ui.js?v=1.0.25"></script>
-  <script src="./offline.js?v=1.0.25"></script>
+  <script src="./core.js?v=1.0.26"></script>
+  <script src="./navegacao.js?v=1.0.26"></script>
+  <script src="./storage.js?v=1.0.26"></script>
+  <script src="./lrc.js?v=1.0.26"></script>
+  <script src="./links.js?v=1.0.26"></script>
+  <script src="./placar.js?v=1.0.26"></script>
+  <script src="./permissoes.js?v=1.0.26"></script>
+  <script src="./estado.js?v=1.0.26"></script>
+  <script src="./familia.js?v=1.0.26"></script>
+  <script src="./biblioteca.js?v=1.0.26"></script>
+  <script src="./playlists.js?v=1.0.26"></script>
+  <script src="./letras.js?v=1.0.26"></script>
+  <script src="./busca-youtube.js?v=1.0.26"></script>
+  <script src="./fontes.js?v=1.0.26"></script>
+  <script src="./verificar-youtube.js?v=1.0.26"></script>
+  <script src="./auto-adicionar.js?v=1.0.26"></script>
+  <script src="./diagnostico.js?v=1.0.26"></script>
+  <script src="./fonte-youtube.js?v=1.0.26"></script>
+  <script src="./fonte-spotify.js?v=1.0.26"></script>
+  <script src="./aplausometro.js?v=1.0.26"></script>
+  <script src="./palco.js?v=1.0.26"></script>
+  <script src="./sincronia.js?v=1.0.26"></script>
+  <script src="./qr.js?v=1.0.26"></script>
+  <script src="./sala.js?v=1.0.26"></script>
+  <script src="./sala-cliente.js?v=1.0.26"></script>
+  <script src="./sala-host.js?v=1.0.26"></script>
+  <script src="./telas.js?v=1.0.26"></script>
+  <script src="./convidado.js?v=1.0.26"></script>
+  <script src="./ui.js?v=1.0.26"></script>
+  <script src="./offline.js?v=1.0.26"></script>
 </body>
 </html>

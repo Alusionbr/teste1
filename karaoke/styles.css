@@ -363,3 +363,13 @@ body.naSala.comPalco #aviso{bottom:auto}
   .controle .marca{font-size:1em}
   .controle .topoDireita .chip{padding:.35em .6em;font-size:.85em}
 }
+
+/* palco: próxima música nos últimos segundos, QR da sala nas telas de espera */
+#palcoSeguir{position:absolute;z-index:6;top:calc(64px + env(safe-area-inset-top));right:1em;max-width:min(60vw,760px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:rgba(10,5,25,.82);border:1px solid var(--ouro);border-radius:999px;padding:.4em 1em;font-size:clamp(14px,1.5vw,28px);font-weight:700;pointer-events:none;animation:aparece .3s}
+#palcoSeguir[hidden],#palcoQR[hidden]{display:none}
+#palcoQR{position:absolute;z-index:16;right:1.2em;bottom:1.2em;display:flex;flex-direction:column;align-items:center;gap:.3em;text-align:center;font-size:clamp(12px,1.1vw,20px);color:var(--suave);pointer-events:none}
+#palcoQR canvas{width:clamp(110px,11vw,220px);height:auto;border-radius:10px;image-rendering:pixelated}
+#palcoQR b{display:block;color:var(--ouro);font-size:1.3em;letter-spacing:.12em}
+@media(max-width:760px),(max-height:480px){#palcoQR{display:none}}
+#dlgMusica.noPalco :is(#mGravar,#mEnsaiar,#mParaFila,#mApagar){display:none}
+.linhaEditar{display:flex;align-items:center;justify-content:center;gap:.4em}

@@ -839,7 +839,7 @@ karaoke/
 ├── supabase/001_sala.sql    schema e funções da sala
 ├── supabase/teste_sala.sql  testa o SQL num Postgres comum, como anon
 └── tests/           node --test (unidade, contrato, protocolos, QR) + browser-smoke.js (Playwright)
-                     + browser-uso.js (38 cenários de uso real) + browser-fluxo.js + browser-festa.js + browser-convidado.js
+                     + browser-uso.js (38 cenários de uso real) + browser-fluxo.js + browser-festa.js + browser-convidado.js + browser-edicao.js
                      + busca-real.js (serviços de busca vivos, internet real) + sala-real.js (sala contra o Supabase real, após aplicar o SQL)
 ```
 
@@ -880,6 +880,7 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 30. **Fila em rodízio** (`posicaoNoRodizio`, `familia.js`, pura): decide só onde entra o pedido **novo**; não reordena o que existe nem toca em nada até `P.indice`. Dono do item = cantor ou `pedidoPor`. `pedidoPor` vai na troca de tela, nunca no link compartilhado.
 31. **Publicar o estado da sala custa dados a todos os celulares** (cada versão nova baixa a biblioteca inteira): republicar só com novidade, salto na música, celular chegando ou a cada 30 s. A consulta vazia mantém a sala viva.
 32. **Convidado = mesma regra nas duas páginas** (`sala-cliente.js`): controle e app usam o mesmo `comando`/`pode`; não duplicar consulta nem permissão. Cada página só define `CT.aoEstado`/`CT.aoSituacao`. Aparelho que é a tela (`SalaHost.sala`) nunca é convidado. Envio em lista passa por `enviarPedidos`: um por vez, para na primeira falha, e o que já foi aceito nunca é repetido.
+33. **`P.musica` é a música como está tocando**: o `playback` dela só muda em `carregarIndice`. Quem editar a música da vez chama `atualizarMusicaDaVez(id)` (nunca recarrega o player) e, se o playback mudou, `playbackDaVezMudou(id)`. Todo `P.musica=editarMusica(...)` passa por `comPlaybackDaVez`, senão a tela acha que o vídeo novo já está tocando. Edição pelo celular muda só título, artista, `letraDe` e `offset`, sempre com Desfazer.
 
 ## Modelo de dados
 
