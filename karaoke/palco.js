@@ -8,13 +8,16 @@
  * "solo" (uma música só, com nota e placar). P.solo vale também para a playlist
  * tocada em "Cantar sozinho" (modo "festa"): sem cantor, "Você" no lugar.
  *
+ * A festa anda sozinha: aplausos e erro de playback têm contagem (Avanço) e ninguém
+ * precisa ir até a TV. No "Cantar sozinho" não: ali quem decide é quem canta.
+ *
  * Um requestAnimationFrame só desenha tudo (letra, barra, sinal). O relógio
  * vem SEMPRE da fonte de playback:
  *   tempoDaLetra = fonte.tempo() − musica.offset − prefs.audioDelay
  */
 const P={aberto:false,modo:"festa",solo:false,fundoComLetra:"escuro",itens:[],playlistId:"",indice:0,item:null,musica:null,
   letra:{sincronizada:false,linhas:[]},fonte:null,fase:"",raf:0,idx:-2,carregado:false,carregando:null,
-  contagemTimer:0,ultimaBarra:-1,arrastando:false,spans:[],notaTimer:0,duracaoAvisada:""};
+  contagemTimer:0,ultimaBarra:-1,arrastando:false,spans:[],notaTimer:0,procurando:false,comecarAoAchar:false,duracaoAvisada:""};
 
 const prefs=()=>K.dados.prefs;
 const temPalco=()=>P.aberto;
@@ -90,12 +93,42 @@ const soVideoAgora=()=>!!(P.musica&&P.musica.playback&&P.musica.playback.tipo===
 YouTubeBase.definirOcupado(()=>P.aberto&&P.fase==="cantando"&&!!P.fonte&&P.fonte!==FonteRelogio&&P.fonte.tocando());
 
 function pararTudo(){
-  clearInterval(P.contagemTimer);clearTimeout(P.notaTimer);
+  clearInterval(P.contagemTimer);cancelarAvanco();
   if(typeof Aplausometro!=="undefined")Aplausometro.parar();
   try{P.fonte&&P.fonte.parar()}catch{}
   // Fonte que não é a atual também para: YouTube e áudio podem ter ficado de outra música.
   [FonteArquivo,FonteYouTube,FonteSpotify,FonteRelogio].forEach(f=>{if(f!==P.fonte)try{f.parar()}catch{}});
 }
+
+/* ------------------------------------------------------- avanço automático */
+// Conta e segue para a próxima. Mexer na tela recomeça a contagem do erro (alguém está
+// resolvendo); diálogo aberto segura. "Esperar" cancela.
+const ERRO_AVANCO_S=30;
+const Avanco={id:"",total:0,resta:0,frase:""};
+function mostrarAvanco(){
+  const caixa=$(Avanco.id);if(!caixa)return;
+  caixa.hidden=false;caixa.querySelector("span").textContent=`${Avanco.frase} em ${Avanco.resta} s`;
+}
+function iniciarAvanco(id,segundos,frase){
+  cancelarAvanco();
+  if(P.modo!=="festa"||P.solo||!(segundos>0))return;
+  Object.assign(Avanco,{id,total:segundos,resta:segundos,frase});
+  mostrarAvanco();
+  P.notaTimer=setInterval(()=>{
+    if(document.querySelector("dialog[open]"))return;
+    Avanco.resta--;
+    if(Avanco.resta<=0){cancelarAvanco();proxima();return}
+    mostrarAvanco();
+  },1000);
+}
+function cancelarAvanco(){
+  clearInterval(P.notaTimer);P.notaTimer=0;
+  ["notaAvanco","erroAvanco"].forEach(id=>{$(id).hidden=true});
+}
+// Na janela e na captura: navegacao.js para as setas do controle remoto antes do documento.
+["pointerdown","keydown"].forEach(t=>window.addEventListener(t,()=>{
+  if(P.notaTimer&&Avanco.id==="erroAvanco"){Avanco.resta=Avanco.total;mostrarAvanco()}
+},{capture:true,passive:true}));
 
 function esconderSobreposicoes(){
   ["palcoVez","palcoNota","palcoFim","palcoLiberar","palcoErro"].forEach(id=>{$(id).hidden=true});
@@ -104,7 +137,7 @@ function esconderSobreposicoes(){
 
 /* ------------------------------------------------------------ trocar música */
 function carregarIndice(i,{comecarJa=false}={}){
-  pararTudo();esconderSobreposicoes();
+  pararTudo();esconderSobreposicoes();P.procurando=false;
   if(i>=P.itens.length){mostrarFim();return}
   if(i<0)i=0;
   P.indice=i;P.item=P.itens[i];P.musica=acharMusica(P.item.musicaId);
@@ -114,15 +147,37 @@ function carregarIndice(i,{comecarJa=false}={}){
   P.idx=-2;P.ultimaBarra=-1;P.duracaoAvisada="";
   P.fonte=fonteDaMusica(P.musica);
   P.carregado=false;
+  if(P.modo==="festa"&&faltaPlayback(P.musica)){procurarVideoDaVez(comecarJa);return}
   const fonte=P.fonte;
   P.carregando=fonte.carregar(P.musica).then(()=>{if(P.fonte===fonte)P.carregado=true}).catch(e=>{if(P.fonte===fonte)mostrarErro(e.message||String(e))});
   desenharCabecalho();
   prepararLetra();
   atualizarBotaoTocar();
   avisarSala();
+  prepararRestoDaFesta();
   if(P.modo==="gravar"){P.fase="gravando";Sincronia.iniciar();return}
   if((P.modo==="festa"||P.modo==="solo")&&prefs().contagem>0&&!comecarJa)mostrarVez();
   else comecar();
+}
+
+// Chegou a vez de uma música sem playback: procura o vídeo na hora. Não achou → mesma tela
+// de erro das outras falhas, que segue sozinha. Nunca começa muda pelo relógio.
+function procurarVideoDaVez(comecarJa){
+  const item=P.item,m=P.musica;
+  P.fase="vez";P.procurando=true;P.comecarAoAchar=comecarJa;P.carregando=new Promise(()=>{});
+  desenharCabecalho();prepararLetra();atualizarBotaoTocar();
+  $("vezCantor").textContent=P.solo?"🎤 Prepare-se!":rotuloCantores(item);
+  const{a}=cantoresDoItem(item);$("vezCantor").style.color=a?a.cor:"";
+  $("vezMusica").textContent=`Procurando o vídeo de “${m.title}”…`;
+  $("vezContagem").textContent="🔎";$("palcoVez").hidden=false;
+  avisarSala();
+  const aindaEsta=()=>P.aberto&&P.item===item&&P.procurando;
+  prepararVideoDaMusica(m.id).then(()=>{if(aindaEsta())carregarIndice(P.indice,{comecarJa:P.comecarAoAchar})},e=>{
+    if(!aindaEsta())return;
+    P.procurando=false;$("palcoVez").hidden=true;P.fase="cantando";
+    P.carregando=Promise.resolve();
+    mostrarErro(`Não achei um vídeo para “${m.title}”. ${e.message||""}`.trim());
+  });
 }
 
 function proxima(){
@@ -166,6 +221,7 @@ function mostrarVez(){
   avisarSala();
 }
 function comecar(){
+  if(P.procurando){P.comecarAoAchar=true;return notify("Começa assim que eu achar o vídeo desta música.",true)}
   clearInterval(P.contagemTimer);
   $("palcoVez").hidden=true;
   P.fase="cantando";
@@ -205,7 +261,7 @@ function aoEventoFonte(tipo,d){
   }else if(tipo==="previa"){
     notify("O Spotify está tocando só a prévia de 30 s. Entre na sua conta do Spotify neste navegador para ouvir a música inteira.");
   }else if(tipo==="retomou"&&P.fonte===FonteYouTube&&!$("erroTentar").hidden){
-    $("palcoErro").hidden=true;
+    $("palcoErro").hidden=true;cancelarAvanco();
     $("palcoLiberar").hidden=true;
     document.body.classList.remove("liberandoYT");
     atualizarBotaoTocar();
@@ -241,9 +297,13 @@ function mostrarLiberar(tipo,controles=false){
 }
 function mostrarErro(msg,tentarNovamente=false){
   if(!P.aberto)return;
+  // O player pode repetir o mesmo erro (até em resposta à pausa abaixo): sem isto a contagem
+  // recomeçaria a cada repetição e a festa nunca seguiria.
+  if(!$("palcoErro").hidden&&$("erroTexto").textContent===msg)return;
   if(!tentarNovamente)try{P.fonte&&P.fonte.pausar()}catch{}
   $("erroTexto").textContent=msg;
-  $("erroOutro").hidden=!(P.musica&&P.musica.playback);
+  $("erroOutro").hidden=!P.musica;
+  $("erroOutro").textContent=P.musica&&P.musica.playback?"🔧 Trocar playback":"🔧 Escolher playback";
   $("erroTentar").hidden=!tentarNovamente||P.fonte!==FonteYouTube;
   $("erroControlesYT").hidden=!(tentarNovamente&&P.fonte===FonteYouTube&&FonteYouTube.pronto);
   const video=P.musica?.playback?.tipo==="youtube"&&lerLinkYouTube(P.musica.playback.id);
@@ -251,12 +311,13 @@ function mostrarErro(msg,tentarNovamente=false){
   if(video)$("erroYouTube").href=`https://www.youtube.com/watch?v=${video}`;
   else $("erroYouTube").removeAttribute("href");
   $("palcoErro").hidden=false;
+  iniciarAvanco("erroAvanco",ERRO_AVANCO_S,"Pulando para a próxima");
   $("palcoLiberar").hidden=true;document.body.classList.remove("liberandoYT","liberandoSP");
   avisarSala();
 }
 function tentarPlayback(){
   if(!P.aberto||P.fonte!==FonteYouTube||$("erroTentar").hidden)return;
-  $("palcoErro").hidden=true;
+  $("palcoErro").hidden=true;cancelarAvanco();
   FonteYouTube.recarregar();
   atualizarBotaoTocar();
   avisarSala();
@@ -265,7 +326,7 @@ function tentarPlayback(){
 // A letra continua de onde estava (ex.: a prévia do Spotify acabou aos 30 s),
 // em vez de recomeçar do zero.
 function seguirSemPlayback(){
-  $("palcoErro").hidden=true;
+  $("palcoErro").hidden=true;cancelarAvanco();
   let desde=0;
   try{desde=P.fonte?P.fonte.tempo():0}catch{}
   try{P.fonte&&P.fonte.parar()}catch{}
@@ -276,6 +337,11 @@ function seguirSemPlayback(){
 }
 
 /* ------------------------------------------------------------ nota e fim */
+// Acabou a playlist e chegou música nova (ou pediram Começar): segue do que falta tocar;
+// sem nada novo, recomeça.
+function retomarFesta(){
+  carregarIndice(P.indice+1<P.itens.length?P.indice+1:0);
+}
 function mostrarNota(){
   P.fase="nota";
   const{a}=cantoresDoItem(P.item);
@@ -291,10 +357,12 @@ function mostrarNota(){
   const prox=P.itens[P.indice+1],pm=prox&&acharMusica(prox.musicaId);
   $("notaProximoInfo").textContent=pm?`Próximo: ${P.solo?"":rotuloCantores(prox)+" — "}${pm.title}`:(P.modo==="solo"?"":"Esta foi a última da playlist.");
   $("palcoNota").hidden=false;
+  iniciarAvanco("notaAvanco",prefs().avancoAuto,pm?"Próxima":"Fim da playlist");
   avisarSala();
 }
 async function medirAplausos(){
-  const btn=$("notaMedir");btn.disabled=true;
+  const btn=$("notaMedir"),item=P.item;btn.disabled=true;
+  cancelarAvanco();
   $("notaResultado").textContent="Aplaudam! 👏👏👏";
   try{
     const r=await Aplausometro.medir(5,nivel=>{$("notaBarra").style.width=Math.round(nivel*100)+"%"});
@@ -305,7 +373,11 @@ async function medirAplausos(){
     avisarSala({nota:r.nota});
   }catch(e){
     $("notaResultado").textContent=e.message||"Não consegui usar o microfone.";
-  }finally{btn.disabled=false}
+  }finally{
+    btn.disabled=false;
+    // Depois da nota (ou do microfone negado) a festa volta a andar sozinha.
+    if(P.aberto&&P.fase==="nota"&&P.item===item)iniciarAvanco("notaAvanco",prefs().avancoAuto,P.itens[P.indice+1]?"Próxima":"Fim da playlist");
+  }
 }
 // Linha do recorde na tela de nota (só no "Cantar sozinho"). g = resultado de
 // registrarNota; null mostra o recorde que já existe (ou nada).
@@ -534,7 +606,7 @@ function comandoPalco(tipo,dados={}){
     case "alternar":alternar();break;
     case "proxima":if(P.fase==="nota"||P.fase==="vez"||P.fase==="cantando")proxima();break;
     case "anterior":anterior();break;
-    case "comecar":if(P.fase==="vez")comecar();else if(P.fase==="nota")proxima();break;
+    case "comecar":if(P.fase==="vez")comecar();else if(P.fase==="nota")proxima();else if(P.fase==="fim"&&P.modo==="festa")retomarFesta();break;
     case "adiantar":ajustarOffset(-0.25);break;
     case "atrasar":ajustarOffset(0.25);break;
     case "volume":P.fonte&&P.fonte.volume(Number(dados.v));break;

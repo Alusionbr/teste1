@@ -11,10 +11,13 @@
  * sobreviver a um recarregar de página no meio da festa.
  */
 const SalaHost=(()=>{
-  const CHAVE="karaoke:sala",INTERVALO=1500,BATIMENTO=10000;
+  const CHAVE="karaoke:sala",INTERVALO=1500;
+  // Sem novidade, o estado inteiro só é republicado a cada 30 s: cada publicação faz todos os
+  // celulares baixarem a biblioteca de novo. A consulta vazia de 1,5 s já mantém a sala viva.
+  const BATIMENTO=30000,SALTO_S=3;
   const CONVITE_MS=5*60*1000;
   let convite=null;   // {segredo, expira}: transferência iniciada por ESTA tela (QR/link)
-  let sala=null,timer=0,ocupado=false,ultimoTxt="",ultimoEnvio=0,aparelhos=0,falhas=0,notaRecente=null,transferenciaPendente=null,transferenciaStatus=null,transferindo=false;
+  let sala=null,timer=0,ocupado=false,ultimoTxt="",ultimoEnvio=0,relogioEnviado=null,aparelhos=0,falhas=0,notaRecente=null,transferenciaPendente=null,transferenciaStatus=null,transferindo=false;
 
   const pausa=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   const b64url={
@@ -91,7 +94,7 @@ const SalaHost=(()=>{
     try{
       const p=playlistAlvo()||playlistAtiva();
       if(!p||!p.itens.length)throw Error("Adicione uma música à fila antes de transferir a sala.");
-      const pacote={v:1,playlist:pacotePlaylist(p,true),prefs:{...K.dados.prefs,keyYT:""},palco:P.aberto&&P.modo==="festa"?{aberto:true,modo:"festa",indice:P.indice,tempo:Math.max(0,Math.floor(P.fonte?.tempo?.()||0))}:null};
+      const pacote={v:1,playlist:pacotePlaylist(p,true,true),prefs:{...K.dados.prefs,keyYT:""},palco:P.aberto&&P.modo==="festa"?{aberto:true,modo:"festa",indice:P.indice,tempo:Math.max(0,Math.floor(P.fonte?.tempo?.()||0))}:null};
       const envelope=await cifrarPacote(pacote,pedido.chave);
       const estado={...montarEstado(),transferencia:{id:pedido.id,depois:Number(s.depois)||0,envelope}};
       if(new TextEncoder().encode(JSON.stringify(estado)).length>195000)throw Error("A fila tem letras demais para transferir de uma vez. Reduza a fila e tente de novo.");
@@ -177,11 +180,14 @@ const SalaHost=(()=>{
       const estado=montarEstado();
       const{tempo,...semTempo}=estado;
       const txt=JSON.stringify(semTempo);
-      const enviar=txt!==ultimoTxt||Date.now()-ultimoEnvio>BATIMENTO;
+      // O celular calcula a posição sozinho; republica se a música pulou (barra, recomeço, travada).
+      const esperado=relogioEnviado?relogioEnviado.tempo+(relogioEnviado.tocando?(Date.now()-ultimoEnvio)/1000:0):tempo;
+      const enviar=txt!==ultimoTxt||Math.abs(tempo-esperado)>SALTO_S||Date.now()-ultimoEnvio>BATIMENTO;
       const r=await salaRpc("karaoke_host_sync",{p_codigo:sala.codigo,p_token:sala.token,p_estado:enviar?{...estado,em:Date.now()}:null,p_depois:sala.depois||0});
-      if(enviar){ultimoTxt=txt;ultimoEnvio=Date.now()}
+      if(enviar){ultimoTxt=txt;ultimoEnvio=Date.now();relogioEnviado={tempo,tocando:estado.tocando}}
       falhas=0;
-      aparelhos=Number(r&&r.aparelhos)||0;
+      const antes=aparelhos;aparelhos=Number(r&&r.aparelhos)||0;
+      if(aparelhos>antes)ultimoTxt="";   // celular que chegou recebe a posição de agora
       const comandos=(r&&r.comandos)||[];
       if(comandos.length){
         sala.depois=comandos[comandos.length-1].id;gravar();
@@ -319,7 +325,15 @@ const SalaHost=(()=>{
     const a=acharCantor(d.cantorId)?d.cantorId:"";
     const b=acharCantor(d.cantorB)?d.cantorB:"";
     const item=adicionarItem(p,m.id,a,b);
+    if(!item)return null;
+    if(quem&&quem!=="Alguém")item.pedidoPor=quem;
+    const naFesta=P.aberto&&P.modo==="festa";
+    if(prefs().rodizio){
+      const outros=p.itens.slice(0,-1),pos=posicaoNoRodizio(outros,naFesta?P.indice+1:0,donoDoItem(item),donoDoItem);
+      if(pos<outros.length){p.itens.pop();p.itens.splice(pos,0,item)}   // no lugar: o palco usa este array
+    }
     notify(`🎤 ${quem} pediu “${m.title}”${a?` para ${nomeCantor(a)}`:""}.`,true);
+    if(naFesta&&P.fase==="fim")retomarFesta();   // a playlist tinha acabado: a festa continua
     return item;
   }
   // Música pedida pelo celular costuma vir só com o vídeo: a tela procura a letra do app
@@ -368,7 +382,7 @@ const SalaHost=(()=>{
       $("salaLink").textContent=link();
       try{QR.desenhar($("salaQR"),link())}catch(e){console.error(e)}
     }
-    renderPermissoes();
+    renderPermissoes();$("prefRodizio").checked=prefs().rodizio;
     $("salaTransferenciaPendente").hidden=!transferenciaPendente;
     if(transferenciaPendente){$("salaTransferenciaPedido").textContent=`${transferenciaPendente.nome} quer usar outro aparelho como tela principal.`;$("salaTransferenciaStatus").textContent="A fila e a música atual serão transferidas; a tela nova pedirá um toque para continuar."}
     $("salaAssumirArea").hidden=!!sala;

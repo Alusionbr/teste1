@@ -45,7 +45,8 @@ function garantirPlaylist(){return playlistAtiva()||criarPlaylist("Festa da fam�
  * Compressão pela API nativa do navegador (CompressionStream), sem biblioteca.
  */
 const LINK_LONGO=8000;
-function pacotePlaylist(p,comLetras){
+// comPedidos: leva quem pediu cada música (só na troca de tela; nunca no link compartilhado).
+function pacotePlaylist(p,comLetras,comPedidos=false){
   const cantorIds=[...new Set(p.itens.flatMap(i=>[i.cantorA,i.cantorB]).filter(Boolean))];
   const musicaIds=[...new Set(p.itens.map(i=>i.musicaId))];
   return{v:1,nome:p.nome,
@@ -53,7 +54,7 @@ function pacotePlaylist(p,comLetras){
     musicas:musicaIds.map(acharMusica).filter(Boolean).map(m=>({title:m.title,artist:m.artist,album:m.album,duration:m.duration,offset:m.offset,
       playback:m.playback&&m.playback.tipo!=="arquivo"?m.playback:null,
       ...(comLetras?{synced:m.synced,lyrics:m.lyrics}:{})})),
-    itens:p.itens.map(i=>({m:musicaIds.indexOf(i.musicaId),a:cantorIds.indexOf(i.cantorA),b:cantorIds.indexOf(i.cantorB)}))};
+    itens:p.itens.map(i=>({m:musicaIds.indexOf(i.musicaId),a:cantorIds.indexOf(i.cantorA),b:cantorIds.indexOf(i.cantorB),...(comPedidos&&i.pedidoPor?{p:i.pedidoPor}:{})}))};
 }
 const b64url={
   de:bytes=>{let s="";bytes.forEach(b=>{s+=String.fromCharCode(b)});return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"")},
@@ -89,7 +90,7 @@ function importarPacote(d){
     return criarMusica({title:m.title,artist:m.artist,album:m.album,duration:m.duration,offset:m.offset,playback:m.playback,synced:m.synced||"",lyrics:m.lyrics||""});
   });
   const p=criarPlaylist(d.nome||"Playlist recebida");
-  d.itens.forEach(i=>{const m=musicas[i.m];if(m)adicionarItem(p,m.id,cantores[i.a]?.id,cantores[i.b]?.id)});
+  d.itens.forEach(i=>{const m=musicas[i.m];if(!m)return;const it=adicionarItem(p,m.id,cantores[i.a]?.id,cantores[i.b]?.id);if(it&&i.p)it.pedidoPor=String(i.p).slice(0,24)});
   return p;
 }
 

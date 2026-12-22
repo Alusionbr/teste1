@@ -1,7 +1,7 @@
 "use strict";
 const test=require("node:test");
 const assert=require("node:assert/strict");
-const {proximoCantor}=require("../familia.js");
+const {proximoCantor,posicaoNoRodizio}=require("../familia.js");
 const {normalizarDados}=require("../estado.js");
 const c=[{id:"vo"},{id:"pai"},{id:"ana"}];
 
@@ -48,4 +48,33 @@ test("sessão do YouTube é opt-in: sem conta por padrão e só booleano true ha
     assert.equal(normalizarDados({prefs:{youtubeSessao}}).prefs.youtubeSessao,false);
   }
   assert.equal(normalizarDados({prefs:{youtubeSessao:true}}).prefs.youtubeSessao,true);
+});
+
+// Fila como texto: cada letra é o dono de um item ("." = música da tela, sem cantor).
+const enfileirarTodos=(fila,pedidos,inicio=0)=>{
+  const f=[...fila];
+  for(const d of pedidos)f.splice(posicaoNoRodizio(f,inicio,d,x=>x),0,d);
+  return f.join("");
+};
+test("fila em rodízio: bloco de 30 não empurra os outros para o fim",()=>{
+  const f=enfileirarTodos("","A".repeat(30)+"BBC");
+  assert.equal(f.length,33);
+  assert.equal(f.slice(0,5),"ABCAB");
+  assert.equal(f.slice(5),"A".repeat(28));
+});
+test("fila em rodízio: músicas da tela sem cantor contam como uma pessoa só",()=>{
+  assert.equal(enfileirarTodos("....","AB"),".AB...");
+});
+test("fila em rodízio: nada antes do início muda e pedidos da mesma pessoa ficam na ordem",()=>{
+  assert.equal(enfileirarTodos("AAA","B",3),"AAAB");
+  const f=["a1","a2","b1"];const p=posicaoNoRodizio(f,0,"b",x=>x[0]);
+  assert.equal(p,3,"b2 não passa na frente de b1");
+});
+test("item guarda quem pediu; preferências novas têm padrão e limites",()=>{
+  const d=normalizarDados({musicas:[{id:"m1",title:"A"}],playlists:[{id:"p1",itens:[{id:"i1",musicaId:"m1",pedidoPor:"Tia Carla"}]}]});
+  assert.equal(d.playlists[0].itens[0].pedidoPor,"Tia Carla");
+  assert.equal(d.prefs.avancoAuto,10);assert.equal(d.prefs.rodizio,true);
+  const e=normalizarDados({prefs:{avancoAuto:0,rodizio:false}}).prefs;
+  assert.equal(e.avancoAuto,0);assert.equal(e.rodizio,false);
+  assert.equal(normalizarDados({prefs:{avancoAuto:999}}).prefs.avancoAuto,60);
 });

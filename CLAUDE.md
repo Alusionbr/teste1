@@ -837,7 +837,8 @@ karaoke/
 ├── supabase/001_sala.sql    schema e funções da sala
 ├── supabase/teste_sala.sql  testa o SQL num Postgres comum, como anon
 └── tests/           node --test (unidade, contrato, protocolos, QR) + browser-smoke.js (Playwright)
-                     + browser-uso.js (38 cenários de uso real) + sala-real.js (sala contra o Supabase real, após aplicar o SQL)
+                     + browser-uso.js (38 cenários de uso real) + browser-fluxo.js + browser-festa.js
+                     + busca-real.js (serviços de busca vivos, internet real) + sala-real.js (sala contra o Supabase real, após aplicar o SQL)
 ```
 
 Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `SHELL` do `sw.js`.
@@ -873,6 +874,9 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 26. **Letra sincronizada só da mesma gravação** (`ajustarLetraAoVideo`, `lrc.js`, ±8 s; `playback.duracao` guarda a duração do vídeo): senão vira texto sem tempo. **Letra em dobro**: com a letra do app ligada, as legendas do YouTube são descarregadas (`FonteYouTube.legendas(false)`); `prefs.fundoV12` devolveu o padrão "só o vídeo" uma única vez.
 27. **Permissões da sala** (`permissoes.js`, puro; `prefs.permissoes`): o anfitrião define, por ação (`pedir`, `fila`, `pular`, `tocar`, `playback`, `editar`), `todos`/`cantor`/`anfitriao`, além de silenciar nomes. **A tela decide**: `sala-host.js` consulta `podeFazer` em `aplicar()` para todo comando (exceto `entrar` com `transferir`, que tem aprovação própria); o celular só desliga botões e avisa antes de enviar (`pode`, `comando`). Mapa comando → ação só em `acaoDoComando`; comando novo precisa entrar ali. A identidade é o nome do celular (família, não segurança). `prefs.pularFila` morreu: é migrado em `normalizarPermissoes`.
 28. **Convite de transferência** (`SalaHost.criarConvite`, `sala.js: linkAssumir/lerLinkAssumir`): segredo de 5 min, uso único, vai no `#` do link/QR (não passa pelo servidor do site) e dentro de `dados.transferir.convite`; a tela só aprova sozinha se for igual ao que ela gerou e não venceu, senão cai na aprovação manual. Sem SQL novo.
+29. **A festa anda sozinha** (`palco.js`): toda tela que espera alguém na festa tem contagem (`iniciarAvanco`: aplausos `prefs.avancoAuto`, erro 30 s) e **⏸ Esperar**; diálogo aberto segura. Nunca no Cantar sozinho. Uma música sem vídeo não segura as outras: `carregarIndice` chama `procurarVideoDaVez`, e se não achar mostra erro e pula; **nunca** começa muda pelo relógio, a menos que a família tenha marcado `audioExterno`. Tela nova de espera segue a mesma regra.
+30. **Fila em rodízio** (`posicaoNoRodizio`, `familia.js`, pura): decide só onde entra o pedido **novo**; não reordena o que existe nem toca em nada até `P.indice`. Dono do item = cantor ou `pedidoPor`. `pedidoPor` vai na troca de tela, nunca no link compartilhado.
+31. **Publicar o estado da sala custa dados a todos os celulares** (cada versão nova baixa a biblioteca inteira): republicar só com novidade, salto na música, celular chegando ou a cada 30 s. A consulta vazia mantém a sala viva.
 
 ## Modelo de dados
 
@@ -884,7 +888,7 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
             playback:{tipo:"youtube"|"spotify"|"arquivo", id, titulo}|null, letraDe:"app"|"video"|"", offset, criadaEm}],
   playlists:[{id, nome, itens:[{id, musicaId, cantorA, cantorB}], atualizadaEm}],
   placar:[{musicaId, nota, em}],   // Cantar sozinho: no máximo 300; o melhor de cada música nunca sai
-  prefs:{audioDelay, tamanho, fundo:"opaco"|"escuro"|"video"|"tela", contagem, aplausometro, permissoes:{nivel,acoes:{pedir,fila,pular,tocar,playback,editar},bloqueados:[]}, keyYT} }
+  prefs:{audioDelay, tamanho, fundo:"opaco"|"escuro"|"video"|"tela", contagem, aplausometro, avancoAuto, rodizio, permissoes:{nivel,acoes:{pedir,fila,pular,tocar,playback,editar},bloqueados:[]}, keyYT} }
 // gaveta "audio": Blob do playback, chave "a-<musicaId>"
 // localStorage "karaoke:sala" (tela): {codigo, token, depois}; "karaoke:controle:eu" (celular): {nome, emoji}
 ```

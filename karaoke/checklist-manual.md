@@ -98,7 +98,7 @@ Rodar antes de publicar. Servir por HTTP (`python3 -m http.server 8765 -d karaok
 
 - [ ] Salvar um playback sem tocar. Em outra sala, procurar pelo mesmo título e artista, pedir o vídeo salvo e repetir a música.
 
-- [ ] Sem sala aberta, buscar e salvar músicas no controle do celular. Selecionar algumas, entrar numa sala e enviar. Confirmar que entram no fim da fila sem interromper a música atual.
+- [ ] Sem sala aberta, buscar e salvar músicas no controle do celular. Selecionar algumas, entrar numa sala e enviar. Confirmar que entram na fila sem interromper a música atual.
 - [ ] Enviar música nova com playback e confirmar que o ID do vídeo é salvo no catálogo compartilhado.
 
 ## Sessão opcional e revisão antes de publicar
@@ -117,7 +117,15 @@ Os testes automatizados usam players simulados. Nenhum item acima está validado
 
 - [ ] Celular: digitar música/artista → Preparar música → Enviar playlist à festa, com vídeo já escolhido e sem marcar checkboxes.
 - [ ] Colar várias músicas, preparar e enviar de uma vez. Linhas sem vídeo não aparecem como prontas.
-- [ ] Música antiga sem playback: preparar automaticamente ao enviar ou começar a playlist. Falha não abre palco sem áudio.
+- [ ] Música antiga sem playback: preparar automaticamente ao enviar ou começar a playlist. Falha avisa no palco e pula sozinha; nunca canta sem áudio.
 - [ ] Cortar rede durante envio: tentar novamente só as faixas pendentes daquela tentativa; não interrompe quem canta.
 - [ ] TV real: setas movem foco, Enter confirma, inclusive em diálogos; não mudam de faixa. Setas de edição em texto/volume/progresso continuam nativas.
 - [ ] Mais opções conserva troca manual de vídeo, letra, dueto e modo explícito de áudio externo.
+
+## A festa não para (1.0.24)
+
+- [ ] Fim da música: contagem de 10 s e a próxima começa. ⏸ Esperar segura. Medir aplausos para a contagem e ela volta depois da nota.
+- [ ] Playlist com uma música sem vídeo no meio: a festa começa na hora e a música sem vídeo é achada ou pulada com aviso.
+- [ ] Vídeo bloqueado: pula em 30 s; mexer no controle remoto da TV recomeça a contagem.
+- [ ] Deixar a playlist acabar e pedir uma música pelo celular: a festa continua sozinha.
+- [ ] Dois celulares: um envia uma playlist, o outro pede uma música; as pessoas se revezam. Desligar o rodízio e conferir a ordem de chegada.

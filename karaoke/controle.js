@@ -169,8 +169,8 @@ function render(){
   $("ctMusica").textContent=a?a.title:(e.fila.length?`${e.fila.length} música(s) na fila`:"Fila vazia — peça uma música!");
   $("ctArtista").textContent=a?a.artist:e.playlist;
   $("ctTocar").textContent=e.tocando?"⏸":"▶";
-  $("ctComecar").hidden=!(!e.palco&&e.fila.length||e.fase==="vez"||e.fase==="nota");
-  $("ctComecar").textContent=e.fase==="nota"?"▶ Próxima":"▶ Começar";
+  $("ctComecar").hidden=!(!e.palco&&e.fila.length||["vez","nota"].includes(e.fase)||e.fase==="fim"&&e.palco==="festa");
+  $("ctComecar").textContent=e.fase==="nota"?"▶ Próxima":e.fase==="fim"?"↺ Tocar de novo":"▶ Começar";
   $("ctAplausos").hidden=e.fase!=="nota";
   $("ctOffset").textContent=a?`${a.offset>0?"+":""}${(a.offset||0).toFixed(2).replace(".",",")} s`:"";
   if(e.nota!=null&&e.fase==="nota")$("ctFase").textContent=`👏 Nota: ${e.nota} pontos!`;
@@ -326,7 +326,7 @@ async function enviarPainel(modo){
     $("ctPnStatus").textContent="Enviando…";
     if(!await comando("pedir",dados)){$("ctPnStatus").textContent="Não consegui enviar. Tente de novo.";return}
     $("ctMusicaPainel").close();
-    notify(modo==="fila"?"Pedido enviado para o fim da fila. 🎤":"Playback enviado. A tela atualiza em instantes. 🎧",true);
+    notify(modo==="fila"?"Pedido enviado! 🎤":"Playback enviado. A tela atualiza em instantes. 🎧",true);
   }finally{botoes.forEach(b=>{b.disabled=false})}
 }
 $("ctMusicas").addEventListener("click",e=>{

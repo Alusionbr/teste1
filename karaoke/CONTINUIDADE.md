@@ -37,6 +37,7 @@ A versão é única: `APP_VERSION` (`core.js`) = `VERSION` (`sw.js`) = `data-ver
 
 | Versão | O que entrou |
 |---|---|
+| 1.0.24 | **A festa não para.** Aplausos seguem sozinhos (`prefs.avancoAuto`, 10 s) e erro de playback pula em 30 s (`Avanco`, `iniciarAvanco` em `palco.js`; nunca no Cantar sozinho). Começar abre o palco na hora: música sem vídeo é procurada na vez dela (`procurarVideoDaVez`) e as próximas em segundo plano (`prepararRestoDaFesta`); troca a regra da 1.0.23 de esperar a playlist inteira. Pedido novo ou Começar no "Fim da playlist" retoma (`retomarFesta`). **Fila em rodízio** por pessoa (`posicaoNoRodizio`, puro; `item.pedidoPor`; `prefs.rodizio`). Busca: saíram três serviços mortos (521, 502, 410) e entrou `pipedapi.ducks.party`; `tests/busca-real.js` mede quais estão vivos. Estado da sala republicado a cada 30 s em vez de 10 s, e na hora quando a música pula ou chega um celular. Erro repetido pelo player não reinicia a contagem. |
 | 1.0.23 | Fluxo rápido: celular prepara/salva o melhor vídeo e envia playlist inteira; lote de até 30; envio parcial conserva pendências. Pedidos de biblioteca sem fonte e busca pela letra escolhem vídeo automaticamente. Adição rápida não cria letra sem playback na fila. Listas antigas são preparadas antes de abrir palco; modo de áudio por fora exige escolha explícita (`audioExterno`). Setas navegam, Enter ativa botões; fontes/ajustes avançados recolhidos. `browser-fluxo.js` na CI cobre escolha→pedido→fonte YouTube e navegação. |
 | 1.0.21 | Revisão da recuperação: avanço do relógio de outra mídia renova o prazo de resposta sem mexer no relógio da letra; silêncio/relógio congelado continuam com limite. Mensagens só de volume/metadados não limpam a proteção de término de outra mídia. |
 | 1.0.20 | Sessão opcional do YouTube no navegador da tela (`prefs.youtubeSessao`, padrão desligado): player em youtube.com, recuperação conserva origem, mudança só na próxima carga. Login externo no YouTube; app não recebe credenciais nem verifica Premium. Fim sem identidade após outra mídia identificada não encerra a fila. |
@@ -68,7 +69,7 @@ Os PRs/commits têm o detalhe (`git log -- karaoke/`). O PR #64 reúne 1.0.3 a 1
 3. **Trocar a camada da letra nunca recria o iframe** (o vídeo soluçaria). Só CSS (`#palco[data-fundo=…]`). Durante a reprodução normal, o player do YouTube fica sem interação por toque. Na recuperação, os controles nativos ficam acessíveis.
 4. **Resultado de busca Piped não garante que o vídeo toca embutido.** Quem escolhe confere com `YouTubeBase.verificar` (player invisível, ~1,5 s). Com a chave oficial a busca já filtra (`videoEmbeddable=true`).
 5. **Escolha automática nunca esconde a dúvida**: toda música adicionada pelo nome volta com "Trocar vídeo" e "Tirar"; pontuação baixa vira "confira se é este mesmo".
-6. **Ordem da fila**: a tela aplica a preferência `pularFila`, desligada por padrão. Sugestões sempre entram no fim. A permissão governa os atalhos que mudam a ordem, e a reprodução fica disponível a todos.
+6. **Ordem da fila**: pedidos entram em rodízio por pessoa (`posicaoNoRodizio`); só a posição do item novo é decidida, nunca a ordem existente nem a música atual. `prefs.rodizio=false` volta à ordem de chegada. As permissões governam quem pode pular ou reordenar.
 7. **Letra por música** (`letraDe`): a preferência do aparelho (`prefs.fundo`) é só a base e nunca muda por causa de uma música (`fundoEfetivo()`).
 8. **Acervo da família mora no aparelho** (backup/link compartilhado). **Não commitar letras no repositório**: o site é público e letra é obra protegida.
 9. **Sem dado de exemplo** na biblioteca.
@@ -81,7 +82,10 @@ Servidor local (porta 8765) e, a partir da raiz do repositório:
 ```bash
 python3 -m http.server 8765 -d karaoke &        # em segundo plano
 node --test karaoke/tests/*.test.js              # unidade/contrato (≈70 testes, sem rede)
-node karaoke/tests/browser-uso.js                # 33 cenários de uso real (Playwright, rede simulada)
+node karaoke/tests/browser-uso.js                # 38 cenários de uso real (Playwright, rede simulada)
+node karaoke/tests/browser-fluxo.js              # preparar, enviar e navegar por setas
+node karaoke/tests/browser-festa.js              # a festa anda sozinha (cenários independentes, em paralelo)
+node karaoke/tests/busca-real.js                 # internet real: serviços de busca vivos
 node karaoke/tests/browser-smoke.js              # caminho feliz em 3 tamanhos de tela + Supabase real
 node karaoke/tests/sala-real.js                  # sala e transferência contra o Supabase real (se mexer no SQL)
 ```
@@ -101,7 +105,7 @@ node karaoke/tests/sala-real.js                  # sala e transferência contra 
 ## 7. Pendências e ideias de melhoria (por onde começar a varredura)
 
 Fragilidades conhecidas:
-- **Serviços Piped públicos** (`INSTANCIAS_BUSCA`): podem cair ou sair do ar; hoje a reserva é link colado ou a chave grátis do YouTube. Vale reavaliar a lista e a ordem periodicamente (`curl -D- "<base>/search?q=teste&filter=videos"` precisa devolver `access-control-allow-origin`).
+- **Serviços Piped públicos** (`INSTANCIAS_BUSCA`): podem cair ou sair do ar; hoje a reserva é link colado ou a chave grátis do YouTube. Vale reavaliar a lista e a ordem periodicamente com `node karaoke/tests/busca-real.js [candidatos]`. Em 22/12/2026 só dois serviços respondiam.
 - **Pontuação dos vídeos** (`pontuarVideo`): pesos e listas de palavras são heurística; ajustar com exemplos reais de erro (o teste `busca.test.js` é o lugar para fixar cada caso).
 - **Trava por nome**: dois celulares com o mesmo nome se confundem; nome sem cantor correspondente na tela não tem dono. Ideia: identificar por `idDoAparelho()` e associar ao cantor.
 - Letra buscada automaticamente (celular e lote) pode ser de outra gravação; a sincronia só é confiável com duração parecida.
@@ -128,6 +132,8 @@ Ideias sem dono:
 - Teste de uso: digitar um texto como "link inválido" agora vira busca (use `https://exemplo.com/video`).
 - Em testes, `deepEqual` entre contextos do `vm` falha por referência; compare `length` ou JSON.
 - Clicar num botão que some logo depois (ex.: "Tirar") pode dar timeout; espere a contagem diminuir antes do próximo clique.
+- `navegacao.js` para as setas na captura do documento: quem precisa ouvi-las (contagem do erro) escuta na `window`, em captura.
+- "Nova música" leva o foco ao primeiro campo 50 ms depois de abrir; o teste espera esse foco antes de digitar (era a causa provável de falha intermitente na CI: a música nascia com outro nome).
 - Esquecer de subir a versão nos quatro lugares deixa o aparelho preso na versão antiga.
 
 ## 11. Diagnóstico (1.0.18)

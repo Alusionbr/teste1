@@ -8,9 +8,9 @@
  *     musicas:[{id, title, artist, album, duration, synced, lyrics,
  *               playback:{tipo:"youtube"|"spotify"|"arquivo", id, titulo}|null,
  *               offset, criadaEm}],
- *     playlists:[{id, nome, itens:[{id, musicaId, cantorA, cantorB}], atualizadaEm}],
+ *     playlists:[{id, nome, itens:[{id, musicaId, cantorA, cantorB, pedidoPor?}], atualizadaEm}],
  *     placar:[{musicaId, nota, em}],   // notas do "Cantar sozinho" (placar.js)
- *     prefs:{audioDelay, tamanho, fundo, fundoV12, contagem, aplausometro, permissoes:{nivel,acoes,bloqueados}, keyYT} }
+ *     prefs:{audioDelay, tamanho, fundo, fundoV12, contagem, aplausometro, avancoAuto, rodizio, permissoes:{nivel,acoes,bloqueados}, keyYT} }
  *
  * A música mora na biblioteca e a playlist só aponta para ela: a sincronia
  * gravada e o ajuste da letra valem em todas as playlists.
@@ -21,7 +21,7 @@
  */
 // permissoes.js (puro) normaliza as permissões da sala; no Node ele vem por require.
 const permissoesDe=typeof normalizarPermissoes==="function"?normalizarPermissoes:require("./permissoes.js").normalizarPermissoes;
-const PREFS_PADRAO={audioDelay:0,tamanho:100,fundo:"tela",fundoV12:true,contagem:5,aplausometro:true,permissoes:permissoesDe(null),youtubeSessao:false,keyYT:""};
+const PREFS_PADRAO={audioDelay:0,tamanho:100,fundo:"tela",fundoV12:true,contagem:5,aplausometro:true,avancoAuto:10,rodizio:true,permissoes:permissoesDe(null),youtubeSessao:false,keyYT:""};
 const FUNDOS=["opaco","escuro","video","tela"];   // "tela": só o vídeo do YouTube, com a letra do próprio vídeo
 const TIPOS_PLAYBACK=["youtube","spotify","arquivo"];
 
@@ -52,7 +52,8 @@ function normalizarMusica(m){
 function normalizarPlaylist(p,musicaIds,cantorIds){
   if(!p||!idOk(p.id))return null;
   const itens=(Array.isArray(p.itens)?p.itens:[]).filter(i=>i&&idOk(i.id)&&musicaIds.has(i.musicaId)).map(i=>({
-    id:i.id,musicaId:i.musicaId,cantorA:cantorIds.has(i.cantorA)?i.cantorA:"",cantorB:cantorIds.has(i.cantorB)&&i.cantorB!==i.cantorA?i.cantorB:""
+    id:i.id,musicaId:i.musicaId,cantorA:cantorIds.has(i.cantorA)?i.cantorA:"",cantorB:cantorIds.has(i.cantorB)&&i.cantorB!==i.cantorA?i.cantorB:"",
+    ...(i.pedidoPor?{pedidoPor:txt(i.pedidoPor,24)}:{})
   }));
   return{id:p.id,nome:txt(p.nome,60).trim()||"Playlist",itens,atualizadaEm:num(p.atualizadaEm,0,9e15,Date.now())};
 }
@@ -72,7 +73,7 @@ function normalizarDados(d){
   // (em dobro). O padrão "só o vídeo" volta uma única vez; depois vale a escolha de cada um.
   const fundo=pr.fundoV12?(FUNDOS.includes(pr.fundo)?pr.fundo:PREFS_PADRAO.fundo):PREFS_PADRAO.fundo;
   out.prefs={audioDelay:num(pr.audioDelay,0,800,0),tamanho:num(pr.tamanho,60,180,100),fundo,fundoV12:true,
-    contagem:num(pr.contagem,0,15,5),aplausometro:pr.aplausometro!==false,permissoes:permissoesDe(pr.permissoes,{pularFila:pr.pularFila}),youtubeSessao:pr.youtubeSessao===true,keyYT:txt(pr.keyYT,80).trim()};
+    contagem:num(pr.contagem,0,15,5),aplausometro:pr.aplausometro!==false,avancoAuto:num(pr.avancoAuto,0,60,10),rodizio:pr.rodizio!==false,permissoes:permissoesDe(pr.permissoes,{pularFila:pr.pularFila}),youtubeSessao:pr.youtubeSessao===true,keyYT:txt(pr.keyYT,80).trim()};
   return out;
 }
 
