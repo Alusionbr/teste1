@@ -16,13 +16,12 @@
  * resultado confere com YouTubeBase.verificar (ver ui.js e controle.js).
  *
  * Trocar ou acrescentar um serviço = editar só INSTANCIAS_BUSCA (precisa
- * devolver JSON com `access-control-allow-origin`; confira com curl -D-).
+ * devolver JSON com `access-control-allow-origin`). `node karaoke/tests/busca-real.js`
+ * mede os da lista e os candidatos que você passar.
  */
 const INSTANCIAS_BUSCA=[
   "https://api.piped.private.coffee",
-  "https://pipedapi.kavin.rocks",
-  "https://pipedapi.leptons.xyz",
-  "https://pipedapi.adminforge.de"
+  "https://pipedapi.ducks.party"
 ];
 const BUSCA_TEMPO_MS=6000,BUSCA_MAX_PARALELO=4,BUSCA_MAX_RESULTADOS=12;
 

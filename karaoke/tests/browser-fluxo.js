@@ -97,8 +97,10 @@ addEventListener('message',e=>{let m;try{m=JSON.parse(e.data)}catch{return}
    fecharPalco();const p=criarPlaylist('Lista sem vídeo');const m=criarMusica({title:'Falhou',lyrics:'Teste'});
    adicionarItem(p,m.id,'','');window.resolverPlayback=async()=>{throw Error('sem vídeo')};renderTudo();trocarAba('playlist');
   });
-  await host.click('#btnComecar');await host.waitForFunction(()=>!preparandoFesta);
-  assert.equal(await host.evaluate(()=>P.aberto),false,'não inicia uma lista sem áudio por engano');
+  // Sem vídeo, o palco abre e avisa (nunca toca muda pelo relógio); browser-festa.js cobre o resto.
+  await host.click('#btnComecar');await host.waitForSelector('#palcoErro:not([hidden])');
+  assert.equal(await host.evaluate(()=>P.fonte.tocando()),false,'não canta sem áudio por engano');
+  await host.evaluate(()=>fecharPalco());
   // Adicionar uma música antiga à playlist também escolhe vídeo sem etapa manual.
   await host.evaluate(()=>{
    window.resolverPlayback=async()=>({video:{id:'VIDEOBBBB02',titulo:'Vídeo pronto',duracao:180},alternativas:[]});

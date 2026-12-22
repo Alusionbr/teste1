@@ -80,9 +80,14 @@ async function cenario(nome,fn,{encadeado=false}={}){
     try{console.log("    estado do palco:",JSON.stringify(await page.evaluate(()=>({aberto:P.aberto,fase:P.fase,modo:P.modo,musica:P.musica&&P.musica.title,pb:P.musica&&P.musica.playback&&P.musica.playback.id,fonte:P.fonte&&P.fonte.constructor===Object?(P.fonte===FonteYouTube?"youtube":P.fonte===FonteRelogio?"relogio":"outra"):"",erro:document.querySelector("#palcoErro").hidden?"":document.querySelector("#erroTexto").textContent}))))}catch{}
   }
 }
+// Cenário que precisa de uma música a cria se o cenário anterior falhou antes de criá-la.
+const garantirMusica=(titulo,letra)=>page.evaluate(async([t,l])=>{if(!K.dados.musicas.some(m=>m.title===t)){criarMusica({title:t,lyrics:l,duration:4});await salvarEstado()}renderTudo()},[titulo,letra]);
 const aba=a=>page.click(`[data-aba="${a}"]`);
 async function novaManual(titulo,letra,dur){
   await aba("musicas");await page.click("#btnNovaMusica");
+  // O diálogo leva o foco ao primeiro campo 50 ms depois de abrir. Digitar antes disso, numa
+  // máquina lenta, manda o texto para o campo errado e a música nasce com outro nome.
+  await page.waitForFunction(()=>document.activeElement&&document.activeElement.id==="novaLinkYT");
   await page.click("#novaAvancado summary");
   await page.fill("#buscaLetra",titulo);await page.click("#btnMusicaManual");
   await page.waitForSelector("#dlgMusica[open]");
@@ -106,7 +111,7 @@ async function novaManual(titulo,letra,dur){
     {url:"/watch?v=BLOQUEADO01",type:"stream",title:"Clipe oficial (bloqueado)",uploaderName:"Gravadora",duration:250,isShort:false}]};
   const CORS={"access-control-allow-origin":"*","access-control-allow-headers":"*"};
   const SO_BLOQUEADO={items:[BUSCA_FALSA.items[2]]};
-  ["https://api.piped.private.coffee","https://pipedapi.kavin.rocks","https://pipedapi.leptons.xyz","https://pipedapi.adminforge.de"].forEach((base,i)=>
+  ["https://api.piped.private.coffee","https://pipedapi.ducks.party"].forEach((base,i)=>
     ctx.route(base+"/search**",r=>{
       if(i!==0)return r.fulfill({status:200,contentType:"application/json",headers:CORS,body:"{\"erro\":\"fora do ar\"}"});
       const q=(new URL(r.request().url()).searchParams.get("q")||"").toLowerCase();
@@ -341,6 +346,7 @@ async function novaManual(titulo,letra,dur){
   });
 
   await cenario("cantar sozinho (playlist): ignora os cantores marcados e segue para a próxima",async()=>{
+    await garantirMusica("Solo Um","um\ndois");await garantirMusica("Solo Dois","tres\nquatro");
     await aba("playlist");await page.click("#btnNovaPlaylist");await page.waitForTimeout(200);
     for(const nome of ["Solo Um","Solo Dois"]){
       await aba("musicas");
@@ -362,6 +368,8 @@ async function novaManual(titulo,letra,dur){
 
   await cenario("placar entra no backup e Apagar meu placar zera",async()=>{
     await limpar();
+    await garantirMusica("Solo Um","um\ndois");
+    await page.evaluate(()=>{const m=K.dados.musicas.find(x=>x.title==="Solo Um");while(K.dados.placar.length<2)registrarNota(K.dados,m.id,50)});
     ok((await page.evaluate(()=>JSON.parse(backupJSON()).placar.length))>=2,"placar fora do backup");
     await aba("ajustes");await page.click("#btnLimparPlacar");
     await page.waitForFunction(()=>K.dados.placar.length===0);
@@ -425,6 +433,7 @@ async function novaManual(titulo,letra,dur){
     await page.click('#novaVideos [data-video="BUSCAAAAAA1"]');
     await page.waitForSelector("#dlgNovaMusica",{state:"hidden",timeout:12000});
     ok(await page.evaluate(()=>K.dados.musicas.some(m=>m.playback&&m.playback.id==="BUSCAAAAAA1"&&m.title==="Evidências (Playback Karaokê)")),"a música do resultado não foi criada");
+    await garantirMusica("Solo Dois","tres\nquatro");
     // editor: música sem playback já abre com os vídeos listados, sem pedir link nem buscar
     await aba("musicas");
     await page.locator("#bibliotecaLista li").filter({hasText:"Solo Dois"}).locator('[data-acao="editar"]').click();
@@ -439,6 +448,7 @@ async function novaManual(titulo,letra,dur){
   });
 
   await cenario("editor: duração parecida vem primeiro; se a busca cair, o link e o atalho externo aparecem",async()=>{
+    await garantirMusica("Solo Um","um\ndois");
     // duração da letra 3:35 (215 s): o vídeo de 215 s ganha o selo e vai para o topo
     await page.evaluate(()=>{const m=K.dados.musicas.find(x=>x.title==="Solo Um");editarMusica(m.id,{duration:230,playback:null});salvarEstado()});
     await aba("musicas");
@@ -448,7 +458,7 @@ async function novaManual(titulo,letra,dur){
     ok((await page.locator("#mVideos [data-video]").first().getAttribute("data-video"))==="BUSCAAAAAA2","o vídeo de duração parecida deveria vir primeiro");
     await page.evaluate(()=>document.querySelector("#dlgMusica").close());
     // busca fora do ar: nenhuma instância responde
-    const bases=["https://api.piped.private.coffee","https://pipedapi.kavin.rocks","https://pipedapi.leptons.xyz","https://pipedapi.adminforge.de"];
+    const bases=["https://api.piped.private.coffee","https://pipedapi.ducks.party"];
     for(const b of bases)await page.route(b+"/search**",r=>r.abort());
     await page.locator("#bibliotecaLista li").filter({hasText:"Solo Um"}).locator('[data-acao="editar"]').click();
     await page.waitForFunction(()=>/não respondeu agora/.test(document.querySelector("#mVideos").textContent),null,{timeout:15000});
@@ -507,8 +517,8 @@ async function novaManual(titulo,letra,dur){
   await cenario("qualquer pessoa pausa e retoma, pedidos vão ao fim e a tela decide se permite pular",async()=>{
     await page.evaluate(()=>{
       const ana=criarCantor({nome:"Ana",emoji:"🎤"});
-      const m=criarMusica({title:"Música da vez",lyrics:"linha um",duration:90});
-      const outra=criarMusica({title:"Outra música",lyrics:"linha dois",duration:90});
+      const m=criarMusica({title:"Música da vez",lyrics:"linha um",audioExterno:true,duration:90});
+      const outra=criarMusica({title:"Outra música",lyrics:"linha dois",audioExterno:true,duration:90});
       const p=criarPlaylist("Fila da família");
       adicionarItem(p,m.id,ana.id,"");adicionarItem(p,outra.id,"","");
       prefs().contagem=30;prefs().permissoes=normalizarPermissoes(null);
@@ -659,7 +669,7 @@ async function novaManual(titulo,letra,dur){
   await cenario("permissões do anfitrião: níveis, só quem canta, aparelho silenciado e ajuste fino",async()=>{
     await page.evaluate(()=>{
       const ana=criarCantor({nome:"Ana Perm",emoji:"🎤"});
-      const m=criarMusica({title:"Música Perm",lyrics:"linha",duration:90}),o=criarMusica({title:"Outra Perm",lyrics:"linha",duration:90});
+      const m=criarMusica({title:"Música Perm",lyrics:"linha",audioExterno:true,duration:90}),o=criarMusica({title:"Outra Perm",lyrics:"linha",audioExterno:true,duration:90});
       const p=criarPlaylist("Permissões");adicionarItem(p,m.id,ana.id,"");adicionarItem(p,o.id,"","");
       prefs().contagem=0;window.__p=p.id;abrirPalco({playlistId:p.id,indice:0});
     });

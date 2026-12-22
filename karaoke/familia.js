@@ -45,6 +45,33 @@ function proximoCantor(cantores,itens){
   return cantores[0].id;
 }
 
+/*
+ * Fila em rodízio: onde entra um pedido NOVO para as pessoas se revezarem. A 1ª música
+ * de cada um vem antes da 2ª de qualquer um, e assim por diante; uma playlist de 30
+ * enviada por alguém não empurra os outros para o fim. Função pura.
+ *   inicio  primeiro índice que ainda não tocou (nada antes dele é mexido)
+ *   dono    de quem é o pedido novo; donoDe(item) → de quem é cada item da fila
+ * Só decide a posição do novo: a ordem que já existe (inclusive a que o anfitrião
+ * arrumou à mão) nunca muda.
+ */
+function posicaoNoRodizio(itens,inicio,dono,donoDe){
+  const de=Math.max(0,Math.min(inicio,itens.length));
+  let minhas=0,ultimaMinha=de-1;
+  for(let i=de;i<itens.length;i++)if(donoDe(itens[i])===dono){minhas++;ultimaMinha=i}
+  const conta=new Map();
+  for(let i=de;i<itens.length;i++){
+    const d=donoDe(itens[i]),volta=(conta.get(d)||0)+1;conta.set(d,volta);
+    if(volta>minhas+1&&i>ultimaMinha)return i;
+  }
+  return itens.length;
+}
+// Dono do item: quem canta ou, sem cantor, quem pediu pelo celular. Músicas da tela sem
+// cantor formam um dono só ("").
+function donoDoItem(i){
+  const c=i&&i.cantorA?acharCantor(i.cantorA):null;
+  return fold(c?c.nome:(i&&i.pedidoPor)||"");
+}
+
 function nomeCantor(id){const c=acharCantor(id);return c?`${c.emoji} ${c.nome}`:"Sem cantor"}
 
-if(typeof module!=="undefined")module.exports={proximoCantor};
+if(typeof module!=="undefined")module.exports={proximoCantor,posicaoNoRodizio};

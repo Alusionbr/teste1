@@ -51,6 +51,43 @@ async function adicionarPeloNome({titulo,artista},{comLetra=true}={}){
   return entrada;
 }
 
+/* ------------------------------------------------ preparar música sem playback */
+// Música que está na playlist mas ainda não tem com o que tocar. "Áudio por fora" é escolha
+// da família (audioExterno) e não conta.
+const faltaPlayback=m=>!!m&&!m.playback&&!m.audioExterno;
+const preparandoVideo=new Map();   // musicaId → promessa: palco e segundo plano não buscam duas vezes
+function prepararVideoDaMusica(id){
+  if(preparandoVideo.has(id))return preparandoVideo.get(id);
+  const m=acharMusica(id);
+  if(!faltaPlayback(m))return Promise.resolve();
+  const p=(async()=>{
+    const r=await resolverPlayback(`${m.title} ${m.artist}`.trim(),{chave:K.dados.prefs.keyYT,titulo:m.title,artista:m.artist,duracaoEsperada:m.duration});
+    if(faltaPlayback(acharMusica(id))){
+      editarMusica(id,{playback:{tipo:"youtube",id:r.video.id,titulo:r.video.titulo,duracao:r.video.duracao||0}});
+      await salvarEstado();
+    }
+  })().finally(()=>preparandoVideo.delete(id));
+  preparandoVideo.set(id,p);
+  return p;
+}
+// Com a festa aberta, vai preparando as próximas músicas uma por vez, sem competir com a que
+// está tocando (a conferência espera). O que falhar é tentado de novo na vez da música.
+let preparandoResto=false;
+async function prepararRestoDaFesta(){
+  if(preparandoResto)return;
+  preparandoResto=true;
+  const tentadas=new Set();
+  try{
+    while(P.aberto&&P.modo==="festa"){
+      const prox=P.itens.slice(P.indice+1).map(i=>acharMusica(i.musicaId)).find(m=>faltaPlayback(m)&&!tentadas.has(m.id));
+      if(!prox)return;
+      if(!await YouTubeBase.aguardarLivre(1500))continue;
+      tentadas.add(prox.id);
+      try{await prepararVideoDaMusica(prox.id)}catch{}
+    }
+  }finally{preparandoResto=false}
+}
+
 function htmlEntradaAuto(e){
   const m=e.musica,v=e.video;
   const letra=temSincronia(m)?`<span class="selo ok">✓ letra sincronizada</span>`:temLetra(m)?`<span class="selo meio">letra sem tempo${e.letraAjustada&&e.letraAjustada.descartouSincronia?" (gravação diferente do vídeo)":""}</span>`:`<span class="selo falta">sem letra</span>`;

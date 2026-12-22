@@ -44,29 +44,11 @@ $("btnApagarPlaylist").addEventListener("click",()=>{
   if(!confirm(`Apagar a playlist "${p.nome}"? As músicas continuam salvas em Músicas.`))return;
   removerPlaylist(p.id);salvarERender("Playlist apagada.");
 });
-let preparandoFesta=false;
-async function iniciarFestaComAudio(opcoes){
-  if(preparandoFesta)return;
+// Abre o palco na hora: música sem vídeo é preparada na vez dela (palco.js) e as próximas em
+// segundo plano (prepararRestoDaFesta). Uma música sem vídeo não segura as outras.
+function iniciarFestaComAudio(opcoes){
   const p=acharPlaylist(opcoes.playlistId);if(!p)return;
-  const ids=[...new Set(p.itens.slice(opcoes.indice||0).map(i=>i.musicaId))];
-  const faltam=ids.map(acharMusica).filter(m=>m&&!m.playback&&!m.audioExterno);
-  preparandoFesta=true;renderPlaylist();let atual=null;
-  try{
-    for(let i=0;i<faltam.length;i++){
-      atual=faltam[i];$("playlistStatus").textContent=`Preparando vídeo ${i+1} de ${faltam.length}: ${atual.title}…`;
-      const r=await resolverPlayback(`${atual.title} ${atual.artist}`.trim(),{chave:K.dados.prefs.keyYT,titulo:atual.title,artista:atual.artist,duracaoEsperada:atual.duration});
-      if(playlistAtiva()?.id!==p.id)return;
-      const salva=acharMusica(atual.id);
-      if(salva&&!salva.playback&&!salva.audioExterno)editarMusica(atual.id,{playback:{tipo:"youtube",id:r.video.id,titulo:r.video.titulo,duracao:r.video.duracao||0}});
-    }
-    if(faltam.length){await salvarEstado();notify("Vídeos preparados. Vamos cantar!",true)}
-    if(playlistAtiva()?.id===p.id){
-      const incompleta=p.itens.slice(opcoes.indice||0).some(i=>{const m=acharMusica(i.musicaId);return m&&!m.playback&&!m.audioExterno});
-      if(incompleta){$("playlistStatus").textContent="A fila mudou durante a preparação. Toque em Começar para preparar as músicas novas.";return}
-      abrirPalco(opcoes);
-    }
-  }catch(err){$("playlistStatus").textContent="Não consegui preparar todos os vídeos. Escolha outra versão para a música indicada.";notify(`A festa ainda não começou: não consegui preparar o vídeo de ${atual?.title||"uma música"}. ${err.message}`,false,atual?{label:"Escolher vídeo",run:()=>abrirEditor(atual.id)}:null)}
-  finally{preparandoFesta=false;if(P.aberto||playlistAtiva()?.id!==p.id)$("playlistStatus").textContent="";renderPlaylist()}
+  abrirPalco(opcoes);
 }
 $("btnComecar").addEventListener("click",()=>{const p=playlistAtiva();if(p)iniciarFestaComAudio({playlistId:p.id,indice:0})});
 $("btnSolo").addEventListener("click",()=>{const p=playlistAtiva();if(p)iniciarFestaComAudio({playlistId:p.id,indice:0,solo:true})});
@@ -506,6 +488,8 @@ $("cantorRemover").addEventListener("click",async()=>{
 $("prefTamanho").addEventListener("input",e=>{K.dados.prefs.tamanho=Number(e.target.value);$("tamanhoOut").textContent=e.target.value+"%";aplicarPrefsPalco();salvarLogo()});
 $("prefFundo").addEventListener("change",e=>{K.dados.prefs.fundo=e.target.value;aplicarPrefsPalco();salvarLogo()});
 $("prefContagem").addEventListener("change",e=>{K.dados.prefs.contagem=Number(e.target.value);salvarLogo()});
+$("prefAvanco").addEventListener("change",e=>{K.dados.prefs.avancoAuto=Number(e.target.value);salvarLogo()});
+$("prefRodizio").addEventListener("change",e=>{K.dados.prefs.rodizio=e.target.checked;salvarLogo();notify(e.target.checked?"Rodízio ligado: os próximos pedidos se revezam por pessoa.":"Rodízio desligado: vale a ordem de chegada.",true)});
 $("prefAplausometro").addEventListener("change",e=>{K.dados.prefs.aplausometro=e.target.checked;salvarLogo()});
 // Permissões dos celulares (painel do anfitrião no diálogo da sala).
 function salvarPermissoes(nova){K.dados.prefs.permissoes=nova;salvarLogo();SalaHost.mudou();SalaHost.renderDialogo()}
@@ -594,6 +578,7 @@ $("vezComecar").addEventListener("click",comecar);
 $("vezPular").addEventListener("click",proxima);
 $("notaMedir").addEventListener("click",medirAplausos);
 $("notaProxima").addEventListener("click",proxima);
+["notaEsperar","erroEsperar"].forEach(id=>$(id).addEventListener("click",cancelarAvanco));
 $("notaDeNovo").addEventListener("click",()=>carregarIndice(P.indice,{comecarJa:true}));
 $("fimSair").addEventListener("click",fecharPalco);
 $("fimRecomecar").addEventListener("click",()=>carregarIndice(0));
@@ -601,7 +586,7 @@ $("liberarTocar").addEventListener("click",()=>{$("palcoLiberar").hidden=true;P.
 $("erroPular").addEventListener("click",proxima);
 $("erroTentar").addEventListener("click",tentarPlayback);
 $("erroControlesYT").addEventListener("click",()=>{
-  $("palcoErro").hidden=true;
+  $("palcoErro").hidden=true;cancelarAvanco();
   mostrarLiberar("youtube",true);
   avisarSala();
 });

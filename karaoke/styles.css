@@ -334,3 +334,6 @@ button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid var
 #ctMinhaListaItens label{flex:1;min-width:0;margin:0}
 #ctMinhaListaItens small{font-size:.8em}
 #ctMinhaListaItens button{align-self:center;min-height:32px;padding:.3em .6em}
+/* contagem de "a festa segue sozinha" (aplausos e erro do vídeo) */
+.avanco{display:flex;align-items:center;justify-content:center;gap:.7em;margin:.2em 0;font-size:1.1em;font-weight:700;color:var(--ouro)}
+.avanco[hidden]{display:none}

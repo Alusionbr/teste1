@@ -18,6 +18,8 @@ O botão 🎬 no palco percorre os quatro fundos a partir do que aparece na tela
 3. **Playlist** — adicione as músicas. O app sugere o próximo cantor (rodízio: quem cantou menos vai primeiro). Marque **Dueto** para dois cantores.
 4. **▶ Começar karaokê** — tela cheia com “Agora é a vez de…”, contagem, letra no estilo karaokê e, no fim, o **aplausômetro** (mede o barulho da plateia pelo microfone; não mede afinação e não grava nada).
 
+   **A festa anda sozinha:** depois dos aplausos a próxima começa em 10 s (mude em Ajustes → Palco → Depois dos aplausos; **⏸ Esperar** segura). Vídeo que falha é pulado em 30 s se ninguém mexer. Música sem vídeo é procurada na vez dela e não impede a festa de começar. Se a playlist acabar, um pedido novo retoma a festa. No Cantar sozinho nada avança por conta própria.
+
 ### Usar a conta do YouTube no navegador da tela
 
 Em **Ajustes → Conta do YouTube**, habilite **Usar minha sessão do YouTube neste navegador** e abra o YouTube para entrar na conta. Faça isso no mesmo navegador e aparelho que exibe o palco. A mudança vale na próxima música, sem interromper a atual.
@@ -49,7 +51,7 @@ Músicas que não são do YouTube (Spotify, arquivo) continuam mostrando a letra
 ### Vários celulares: reprodução, fila e repertório de cada um
 
 - **Controles da música:** todos os celulares na sala podem tocar, pausar, ajustar o volume e mexer na letra.
-- **Ordem da fila:** toda sugestão entra no fim. Na tela principal, toque no código da sala e marque **Permitir que os celulares pulem ou mudem a ordem da fila** para liberar os atalhos da fila. A opção começa desligada. Depois dos aplausos, qualquer pessoa pode seguir para a próxima música da fila.
+- **Ordem da fila (rodízio):** os pedidos dos celulares se revezam por pessoa: a primeira música de cada um vem antes da segunda de qualquer um. Quem envia uma playlist de 30 não empurra os outros para o fim. O que o anfitrião arrumou à mão não muda. Para voltar à ordem de chegada, desmarque **Fila em rodízio** em Controle remoto. Quem pode pular ou mexer na fila continua nas permissões.
 - **Cada um com o seu repertório:** ao pedir música, o seletor "Quem vai cantar?" já vem com o seu nome; na aba Fila, **"Só as minhas músicas"** inclui seus solos e duetos, mesmo quando outro cantor tem nome parecido. No celular de quem é a vez aparece "🎤 É a sua vez! Toque em Começar".
 - **Letra por música:** em música de YouTube que tem letra, o botão 🎞/🔤 (ou a tecla L, ou o botão do celular) guarda a escolha **na música**: "a do vídeo" (padrão, só o vídeo) ou "a do app" (sincronizada). No editor, "Letra no palco (vídeo do YouTube)" faz o mesmo. A preferência de Ajustes é só a base.
 - **Letra das músicas pedidas pelo celular:** a tela procura a letra do app sozinha, em segundo plano (uma música por vez), depois de pôr a música na fila; se não achar, a música segue só com o vídeo.
@@ -77,7 +79,7 @@ Ao salvar uma música com playback do YouTube, a tela compartilha título, artis
 
 **No editor da música a busca é o caminho principal**: ao abrir uma música sem playback do YouTube (por exemplo logo depois de escolher a letra em Nova música), o app já busca `título artista playback karaokê` e lista os vídeos com miniatura, canal e duração. Os de duração parecida com a da letra (±8 s) vêm primeiro com o selo “✓ duração parecida”; tocar num confere se toca embutido e troca o playback. O campo de busca é editável. “Já tenho o link do vídeo” fica recolhido (e abre sozinho, com o atalho para o site do YouTube, se a busca cair). No celular, ✨ Música nova faz o mesmo depois de escolher a letra.
 
-A busca funciona dentro do app, na tela e no celular, **sem chave**: o navegador não consegue consultar `youtube.com/results` (sem CORS), então a busca passa por serviços públicos Piped. O app consulta até 4 ao mesmo tempo e usa a primeira resposta válida; instância que falha fica poupada por 20 s. Com uma chave da API do YouTube em Ajustes, a busca usa a oficial (só vídeos que tocam embutidos, cerca de 100 buscas por dia) e, se a chave for recusada ou a cota acabar, cai para os serviços públicos.
+A busca funciona dentro do app, na tela e no celular, **sem chave**: o navegador não consegue consultar `youtube.com/results` (sem CORS), então a busca passa por serviços públicos Piped. O app consulta todos ao mesmo tempo e usa a primeira resposta válida; instância que falha fica poupada por 20 s. Com uma chave da API do YouTube em Ajustes, a busca usa a oficial (só vídeos que tocam embutidos, cerca de 100 buscas por dia) e, se a chave for recusada ou a cota acabar, cai para os serviços públicos.
 
 - A busca ganha “karaokê playback” quando você não escreve karaokê/playback/instrumental (sem isso vêm os clipes oficiais, quase sempre bloqueados fora do YouTube).
 - Resultado de serviço público **não garante** que o vídeo toca embutido: ao escolher, o app confere (`YouTubeBase.verificar`) e recusa vídeo bloqueado.
@@ -125,7 +127,7 @@ Para música com letra sem tempo (ou com tempo de outra gravação): **Músicas 
 2. Nos celulares: leia o QR code (ou abra `…/karaoke/controle.html` e digite o código). Cada pessoa diz o nome e entra na família.
 3. Pelo celular dá para: tocar, pausar, pular, ajustar a letra, mudar o volume, começar a próxima, medir os aplausos, ver a fila, **pedir música** da lista salva e pedir **música nova** com o vídeo escolhido automaticamente; a busca por letra e links manuais fica em Mais opções.
 
-4. **Pedir uma música da lista**: o painel permite pôr ou trocar o playback e pedir a música no fim da fila.
+4. **Pedir uma música da lista**: o painel permite pôr ou trocar o playback e pedir a música.
 5. **Playback que falhou**: se o player não responder em seis segundos, o palco tenta a outra URL de incorporação e libera os controles do YouTube. Quando o player responde, mas demora a tocar, a tela mostra os controles do YouTube. Se aparecer o aviso de demora, o vídeo pode voltar sozinho. O aviso também oferece tentar novamente, abrir no YouTube, trocar o playback ou seguir sem áudio. Quem está no celular também pode usar **Trocar playback**.
 
 Regras: qualquer celular da sala pode fazer isso e a tela avisa quem fez. Playback do tipo **arquivo** (áudio guardado na tela) não é trocado pelo celular. Tudo viaja como comando `pedir` com campos opcionais (`modo`: fila, seguir, agora, playback; `playback`), então **não existe SQL novo**: `supabase/001_sala.sql` continua igual.
@@ -219,7 +221,7 @@ python3 -m http.server 8765 -d karaoke       # em outro terminal
 node karaoke/tests/browser-smoke.js [pasta]  # ponta a ponta no Chromium (Playwright)
 ```
 
-`node karaoke/tests/browser-uso.js` roda 33 cenários de **uso real** (o `browser-smoke.js` cobre o caminho feliz): ✕ em todas as telas, teclado, backup, link de compartilhar, offline, XSS, YouTube bloqueado, prévia do Spotify, celular em pé e o Cantar sozinho (nota, recorde, playlist sem cantores, backup e apagar placar). Cada cenário nasceu de um bug achado testando com YouTube e Spotify de verdade.
+`node karaoke/tests/browser-uso.js` roda 38 cenários de **uso real** (o `browser-smoke.js` cobre o caminho feliz): ✕ em todas as telas, teclado, backup, link de compartilhar, offline, XSS, YouTube bloqueado, prévia do Spotify, celular em pé e o Cantar sozinho (nota, recorde, playlist sem cantores, backup e apagar placar). Cada cenário nasceu de um bug achado testando com YouTube e Spotify de verdade.
 
 O teste de navegador simula LRCLIB, o player do YouTube (servido na origem verdadeira) e a sala do Supabase. Variáveis opcionais: `KARAOKE_VIEWPORT=1920x1080` (testa o palco em TV; `390x844` em celular em pé) e `KARAOKE_SALA_URL=http://127.0.0.1:8766` (em vez da sala em memória, usa funções SQL de verdade; veja abaixo). Roteiro manual: `checklist-manual.md`.
 

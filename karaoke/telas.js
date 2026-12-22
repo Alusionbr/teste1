@@ -30,8 +30,7 @@ function renderPlaylist(){
   sel.innerHTML=K.dados.playlists.length?K.dados.playlists.map(x=>`<option value="${x.id}"${x===p?" selected":""}>${esc(x.nome)} (${x.itens.length})</option>`).join(""):`<option value="">Nenhuma playlist ainda</option>`;
   ["btnRenomearPlaylist","btnCompartilhar","btnApagarPlaylist"].forEach(id=>{$(id).disabled=!p});
   const itens=p?p.itens:[];
-  const preparando=typeof preparandoFesta!=="undefined"&&preparandoFesta;
-  $("btnComecar").disabled=!itens.length||preparando;$("btnSolo").disabled=!itens.length||preparando;
+  $("btnComecar").disabled=!itens.length;$("btnSolo").disabled=!itens.length;
   $("filaVazia").hidden=!!itens.length;
   const dur=duracaoPlaylist(p);
   const cantores=new Set(itens.flatMap(i=>[i.cantorA,i.cantorB]).filter(Boolean));
@@ -95,6 +94,7 @@ function renderAjustes(){
   $("prefFundo").value=pr.fundo;
   $("prefContagem").value=String(pr.contagem);
   $("prefAplausometro").checked=pr.aplausometro;
+  $("prefAvanco").value=[0,5,10,20,30].includes(pr.avancoAuto)?String(pr.avancoAuto):"10";
   $("prefYoutubeSessao").checked=pr.youtubeSessao;
   $("atrasoOut").textContent=pr.audioDelay+" ms";
   if(document.activeElement!==$("prefKeyYT"))$("prefKeyYT").value=pr.keyYT;
