@@ -64,6 +64,13 @@ const HUB_TOOLS = [
     href: "./file360/",
     tags: ["arquivos", "conversão", "privacidade", "local"],
     status: "ativo"
+  },
+  {
+    name: "Maquete 3D da casa",
+    tagline: "Gire a maquete da casa e compare a hidro nos fundos com a opção no segundo andar.",
+    href: "./maquete-3d/",
+    tags: ["3D", "planta", "hidromassagem"],
+    status: "ativo"
   }
 ];
 
