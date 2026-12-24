@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findToolAction, isToolActionAvailable, TOOL_ACTIONS } from "./tool-actions.ts";
+import { findToolAction, isToolActionAvailable, isToolActionSuggested, TOOL_ACTIONS } from "./tool-actions.ts";
 
 describe("catálogo de ações", () => {
   it("mantém ids e rotas únicos", () => {
@@ -15,10 +15,15 @@ describe("catálogo de ações", () => {
     assert.equal(isToolActionAvailable(removeAudio, [{ name: "voz.mp3", type: "audio/mpeg" }]), false);
   });
 
-  it("expressa os quatro objetivos principais", () => {
-    assert.deepEqual(
-      TOOL_ACTIONS.filter((action) => action.featured).map((action) => action.name),
-      ["Reduzir tamanho", "Juntar em PDF", "Tirar o som", "Criar GIF"],
-    );
+  it("não sugere HEIC para quem já tem um JPG", () => {
+    const heic = findToolAction("heic-to-jpg")!;
+    assert.equal(isToolActionSuggested(heic, [{ name: "foto.jpg", type: "image/jpeg" }]), false);
+    assert.equal(isToolActionSuggested(heic, [{ name: "IMG_1.HEIC", type: "" }]), true);
+  });
+
+  it("destaca pelo menos um objetivo por categoria", () => {
+    const featured = TOOL_ACTIONS.filter((action) => action.featured);
+    assert.deepEqual(new Set(featured.map((action) => action.category)), new Set(["image", "pdf", "media", "archive"]));
+    assert.ok(featured.length <= 10);
   });
 });

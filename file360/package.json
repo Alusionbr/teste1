@@ -1,17 +1,20 @@
 {
   "name": "file360",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "assets": "node scripts/prepare-assets.mjs",
+    "dev": "node scripts/prepare-assets.mjs && next dev",
+    "build": "node scripts/prepare-assets.mjs && next build && node scripts/generate-sw.mjs",
     "start": "next start",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/config/tool-actions.test.ts src/lib/ranges.test.ts src/lib/files.test.ts src/lib/file-signatures.test.ts src/lib/gif-encoder.test.ts src/lib/media-dimensions.test.ts src/lib/media-limits.test.ts src/lib/opfs.test.ts src/lib/share.test.ts src/lib/streams.test.ts"
+    "test": "node --test \"src/**/*.test.ts\"",
+    "test:browser": "node tests/browser.mjs"
   },
   "dependencies": {
+    "@mediabunny/aac-encoder": "1.57.0",
     "@mediabunny/mp3-encoder": "1.57.0",
     "@zip.js/zip.js": "2.15.0",
     "gifenc": "1.0.3",

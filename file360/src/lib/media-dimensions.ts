@@ -1,3 +1,4 @@
+import { UserError } from "./errors.ts";
 export type MediaDimensions = { width: number; height: number };
 
 function evenAtLeastTwo(value: number): number {
@@ -11,7 +12,7 @@ export function fitMediaWithinLongEdge(
   maxLongEdge: number,
 ): MediaDimensions {
   if (![width, height, maxLongEdge].every((value) => Number.isFinite(value) && value > 0)) {
-    throw new Error("As dimensões da mídia são inválidas.");
+    throw new UserError("As dimensões da mídia são inválidas.");
   }
 
   const scale = Math.min(1, maxLongEdge / Math.max(width, height));

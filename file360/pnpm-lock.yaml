@@ -8,6 +8,9 @@ importers:
 
   .:
     dependencies:
+      '@mediabunny/aac-encoder':
+        specifier: 1.57.0
+        version: 1.57.0(mediabunny@1.57.0)
       '@mediabunny/mp3-encoder':
         specifier: 1.57.0
         version: 1.57.0(mediabunny@1.57.0)
@@ -383,6 +386,11 @@ packages:
 
   '@jridgewell/trace-mapping@0.3.31':
     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+
+  '@mediabunny/aac-encoder@1.57.0':
+    resolution: {integrity: sha512-wVCzHcA9JXONHpkILZ1+Ot+Gc+G34yliPIHu+rOiucgn7pru9q4nbS03kDoUOXpMvVKMZytD96Vch1TfOSelNQ==}
+    peerDependencies:
+      mediabunny: ^1.0.0
 
   '@mediabunny/mp3-encoder@1.57.0':
     resolution: {integrity: sha512-i7+bQuK4GbyXQRIPiFauO8roYO3CK1cdFBE634cWkeTRLWrlqZm5df9fQqXrYBuj5g9bTBbkdDE9Ugd//uoiFw==}
@@ -2264,6 +2272,10 @@ snapshots:
     dependencies:
       '@jridgewell/resolve-uri': 3.1.2
       '@jridgewell/sourcemap-codec': 1.6.0
+
+  '@mediabunny/aac-encoder@1.57.0(mediabunny@1.57.0)':
+    dependencies:
+      mediabunny: 1.57.0
 
   '@mediabunny/mp3-encoder@1.57.0(mediabunny@1.57.0)':
     dependencies:
