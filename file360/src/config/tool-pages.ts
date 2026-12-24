@@ -1,15 +1,11 @@
 import { TOOL_ACTIONS, type ToolAction } from "@/src/config/tool-actions";
-import type { FileCategory } from "@/src/types";
 
 export type ToolPage = {
   slug: string;
   title: string;
   heading: string;
   description: string;
-  tool: Exclude<FileCategory, "unknown">;
   actionId: string;
-  format?: string;
-  operation?: string;
 };
 
 function pageFromAction(action: ToolAction): ToolPage | null {
@@ -19,10 +15,7 @@ function pageFromAction(action: ToolAction): ToolPage | null {
     title: action.route.title,
     heading: action.route.heading,
     description: action.route.description,
-    tool: action.category,
     actionId: action.id,
-    format: action.initialConfig.format,
-    operation: action.initialConfig.operation,
   };
 }
 

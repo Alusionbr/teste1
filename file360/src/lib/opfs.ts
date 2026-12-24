@@ -1,3 +1,4 @@
+import { UserError } from "./errors.ts";
 type StorageManagerWithDirectory = StorageManager & {
   getDirectory?: () => Promise<FileSystemDirectoryHandle>;
 };
@@ -46,7 +47,7 @@ export async function canUseExpandedMediaStorage(requiredBytes = 128 * 1024 * 10
 
 export async function createTemporaryOutput(extension: string, maxBytes: number): Promise<TemporaryOutput> {
   const storage = storageManager();
-  if (!storage?.getDirectory) throw new Error("O navegador não oferece armazenamento temporário ampliado.");
+  if (!storage?.getDirectory) throw new UserError("O navegador não oferece armazenamento temporário ampliado.");
   const root = await storage.getDirectory();
   const directory = await root.getDirectoryHandle(DIRECTORY_NAME, { create: true });
   return createTemporaryOutputInDirectory(directory, extension, maxBytes);
@@ -79,7 +80,7 @@ export async function createTemporaryOutputInDirectory(
     async write(chunk) {
       largestEnd = Math.max(largestEnd, chunk.position + chunk.data.byteLength);
       if (largestEnd > maxBytes) {
-        throw new Error(`O resultado ultrapassou o limite local de ${Math.round(maxBytes / 1024 / 1024)} MB.`);
+        throw new UserError(`O resultado ultrapassou o limite local de ${Math.round(maxBytes / 1024 / 1024)} MB.`);
       }
       await fileWritable.write(chunk);
     },

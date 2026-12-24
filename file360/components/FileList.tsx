@@ -15,11 +15,13 @@ export function FileList({ files, onChange }: { files: File[]; onChange: (files:
     <div className="file-list" aria-label="Arquivos selecionados">
       {files.map((file, index) => (
         <div className="file-row" key={`${file.name}-${file.lastModified}-${index}`}>
-          <span className="file-index">{index + 1}</span>
+          {files.length > 1 && <span className="file-index">{index + 1}</span>}
           <div className="file-copy"><strong>{file.name}</strong><span>{formatBytes(file.size)}</span></div>
           <div className="file-actions">
-            <button aria-label={`Mover ${file.name} para cima`} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
-            <button aria-label={`Mover ${file.name} para baixo`} disabled={index === files.length - 1} onClick={() => move(index, 1)}>↓</button>
+            {files.length > 1 && <>
+              <button aria-label={`Mover ${file.name} para cima`} disabled={index === 0} onClick={() => move(index, -1)}>↑</button>
+              <button aria-label={`Mover ${file.name} para baixo`} disabled={index === files.length - 1} onClick={() => move(index, 1)}>↓</button>
+            </>}
             <button aria-label={`Remover ${file.name}`} onClick={() => onChange(files.filter((_, itemIndex) => itemIndex !== index))}>×</button>
           </div>
         </div>

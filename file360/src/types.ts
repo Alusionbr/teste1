@@ -5,6 +5,8 @@ export type Artifact = {
   name: string;
   blob: Blob;
   detail?: string;
+  /** Bytes do original, para mostrar quanto o resultado economizou. */
+  inputBytes?: number;
   cleanup?: () => Promise<void> | void;
 };
 

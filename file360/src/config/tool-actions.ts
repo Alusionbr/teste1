@@ -1,15 +1,22 @@
 import type { FileCategory } from "@/src/types";
+import { isArchiveFile, isAudioFile, isImageFile, isPdfFile, isVideoFile } from "../lib/files.ts";
 
 export type ToolActionConfig = {
   format?: string;
   operation?: string;
   removeAudio?: boolean;
+  /** Tamanho máximo do resultado já preenchido, em KB. */
+  targetKb?: number;
+  /** Proporção de recorte ou enquadramento; ver `ASPECTS`. */
+  aspect?: string;
+  /** Abre o editor de imagem já em um painel. */
+  panel?: "crop" | "redact" | "montage";
 };
 
 export type ToolActionAvailability = {
   minFiles?: number;
   maxFiles?: number;
-  requires?: "image" | "pdf" | "video" | "audio" | "archive";
+  requires?: "image" | "pdf" | "document" | "video" | "audio" | "media" | "archive";
 };
 
 export type ToolActionRoute = {
@@ -51,6 +58,51 @@ export const TOOL_ACTIONS: readonly ToolAction[] = [
     },
   },
   {
+    id: "image-target-size",
+    name: "Foto até 200 KB",
+    synonyms: ["foto menor", "imagem até 500 kb", "foto para formulário", "limite de tamanho", "foto para cadastro"],
+    category: "image",
+    inputTypes: ["image/*", ".heic", ".heif"],
+    initialConfig: { format: "jpeg", targetKb: 200 },
+    availability: { minFiles: 1, requires: "image" },
+    featured: true,
+  },
+  {
+    id: "crop-image",
+    name: "Recortar imagem",
+    synonyms: ["cortar foto", "foto 3x4", "foto quadrada", "tirar borda"],
+    category: "image",
+    inputTypes: ["image/*", ".heic", ".heif"],
+    initialConfig: { format: "original", panel: "crop", aspect: "free" },
+    availability: { minFiles: 1, requires: "image" },
+    route: {
+      group: "cortar",
+      slug: "imagem",
+      title: "Recortar imagem online",
+      heading: "Recorte a foto do seu jeito.",
+      description: "Recorte livre ou em proporções prontas, gire e espelhe. A prévia é exatamente o que será baixado.",
+    },
+  },
+  {
+    id: "redact-image",
+    name: "Ocultar dados",
+    synonyms: ["esconder cpf", "tapar informação", "censurar print", "borrar nome", "tarja preta", "captura de tela"],
+    category: "image",
+    inputTypes: ["image/*", ".heic", ".heif"],
+    initialConfig: { format: "original", panel: "redact" },
+    availability: { minFiles: 1, maxFiles: 1, requires: "image" },
+    featured: true,
+  },
+  {
+    id: "montage-images",
+    name: "Juntar em uma imagem",
+    synonyms: ["montagem", "colagem", "juntar prints", "unir fotos lado a lado", "antes e depois"],
+    category: "image",
+    inputTypes: ["image/*", ".heic", ".heif"],
+    initialConfig: { panel: "montage" },
+    availability: { minFiles: 2, maxFiles: 10, requires: "image" },
+  },
+  {
     id: "images-to-pdf",
     name: "Juntar em PDF",
     synonyms: ["fotos em pdf", "criar pdf", "unir imagens"],
@@ -68,21 +120,81 @@ export const TOOL_ACTIONS: readonly ToolAction[] = [
     },
   },
   {
+    id: "merge-pdf",
+    name: "Juntar PDFs",
+    synonyms: ["juntar pdf", "unir pdf", "juntar comprovantes", "pdf e foto", "vários pdfs em um", "mesclar"],
+    category: "pdf",
+    inputTypes: ["application/pdf", ".pdf", "image/*", ".heic", ".heif"],
+    initialConfig: { operation: "merge" },
+    availability: { minFiles: 2, requires: "document" },
+    route: {
+      group: "converter", slug: "juntar-pdf", title: "Juntar PDF online",
+      heading: "Vários arquivos, um PDF.", description: "Una PDFs e fotos na ordem que quiser, veja as páginas e gire ou exclua antes de baixar.",
+    },
+  },
+  {
+    id: "organize-pdf",
+    name: "Organizar páginas",
+    synonyms: ["excluir página pdf", "girar pdf", "mudar ordem", "extrair páginas", "apagar folha"],
+    category: "pdf",
+    inputTypes: ["application/pdf", ".pdf"],
+    initialConfig: { operation: "organize" },
+    availability: { minFiles: 1, requires: "pdf" },
+    featured: true,
+  },
+  {
+    id: "split-pdf",
+    name: "Separar páginas",
+    synonyms: ["dividir pdf", "um pdf por página", "desmembrar"],
+    category: "pdf",
+    inputTypes: ["application/pdf", ".pdf"],
+    initialConfig: { operation: "split" },
+    availability: { minFiles: 1, maxFiles: 1, requires: "pdf" },
+  },
+  {
     id: "remove-video-audio",
     name: "Tirar o som",
     synonyms: ["remover áudio", "vídeo sem som", "silenciar vídeo"],
     category: "media",
-    inputTypes: ["video/*", ".mkv", ".mov", ".m4v", ".avi"],
+    inputTypes: ["video/*", ".mkv", ".mov", ".m4v"],
     initialConfig: { format: "mp4", operation: "remove-audio", removeAudio: true },
     availability: { minFiles: 1, maxFiles: 1, requires: "video" },
     featured: true,
+  },
+  {
+    id: "video-target-size",
+    name: "Vídeo até 16 MB",
+    synonyms: ["vídeo para mensagem", "vídeo menor", "limite de tamanho", "enviar vídeo", "vídeo para e-mail"],
+    category: "media",
+    inputTypes: ["video/*", ".mkv", ".mov", ".m4v"],
+    initialConfig: { format: "mp4", targetKb: 16 * 1024 },
+    availability: { minFiles: 1, maxFiles: 1, requires: "video" },
+    featured: true,
+  },
+  {
+    id: "video-vertical",
+    name: "Vídeo vertical 9:16",
+    synonyms: ["vídeo para stories", "reels", "shorts", "enquadrar", "vídeo em pé", "cortar laterais"],
+    category: "media",
+    inputTypes: ["video/*", ".mkv", ".mov", ".m4v"],
+    initialConfig: { format: "mp4", aspect: "9:16" },
+    availability: { minFiles: 1, maxFiles: 1, requires: "video" },
+  },
+  {
+    id: "capture-frame",
+    name: "Foto do vídeo",
+    synonyms: ["tirar print do vídeo", "capturar quadro", "capa de vídeo", "miniatura", "frame"],
+    category: "media",
+    inputTypes: ["video/*", ".mkv", ".mov", ".m4v"],
+    initialConfig: { operation: "frame" },
+    availability: { minFiles: 1, maxFiles: 1, requires: "video" },
   },
   {
     id: "video-to-gif",
     name: "Criar GIF",
     synonyms: ["vídeo para gif", "gif animado", "fazer gif"],
     category: "media",
-    inputTypes: ["video/*", ".mkv", ".mov", ".m4v", ".avi"],
+    inputTypes: ["video/*", ".mkv", ".mov", ".m4v"],
     initialConfig: { format: "gif", operation: "gif" },
     availability: { minFiles: 1, maxFiles: 1, requires: "video" },
     featured: true,
@@ -212,20 +324,73 @@ export const TOOL_ACTIONS: readonly ToolAction[] = [
       heading: "Corte áudio com precisão.", description: "Escolha o trecho, o formato de saída e processe sem upload.",
     },
   },
+  {
+    id: "audio-volume",
+    name: "Aumentar volume",
+    synonyms: ["som baixo", "áudio mais alto", "fade", "entrada suave"],
+    category: "media",
+    inputTypes: ["audio/*", "video/*"],
+    initialConfig: { operation: "volume" },
+    availability: { minFiles: 1, maxFiles: 1, requires: "media" },
+  },
+  {
+    id: "create-zip",
+    name: "Criar ZIP",
+    synonyms: ["zipar", "compactar arquivos", "juntar arquivos", "comprimir pasta"],
+    category: "archive",
+    inputTypes: [],
+    initialConfig: { operation: "zip" },
+    availability: { minFiles: 1 },
+    featured: true,
+  },
+  {
+    id: "password-zip",
+    name: "ZIP com senha",
+    synonyms: ["proteger arquivo", "criptografar", "arquivo com senha", "enviar documento seguro"],
+    category: "archive",
+    inputTypes: [],
+    initialConfig: { operation: "password" },
+    availability: { minFiles: 1 },
+  },
+  {
+    id: "extract-zip",
+    name: "Abrir ZIP",
+    synonyms: ["extrair", "descompactar", "deszipar", "abrir gzip"],
+    category: "archive",
+    inputTypes: [".zip", ".gz", ".gzip", "application/zip", "application/gzip"],
+    initialConfig: { operation: "extract" },
+    availability: { minFiles: 1, maxFiles: 1, requires: "archive" },
+  },
 ] as const;
 
-function matchesRequirement(file: Pick<File, "name" | "type">, requirement: NonNullable<ToolActionAvailability["requires"]>): boolean {
-  if (requirement === "image") return file.type.startsWith("image/") || /\.(heic|heif)$/i.test(file.name);
-  if (requirement === "pdf") return file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-  if (requirement === "video") return file.type.startsWith("video/") || /\.(mkv|mov|m4v|avi|mp4|webm|ogv)$/i.test(file.name);
-  if (requirement === "audio") return file.type.startsWith("audio/") || /\.(mp3|wav|m4a|aac|flac|ogg|opus)$/i.test(file.name);
-  return /\.(zip|gz|gzip)$/i.test(file.name);
+type FileLike = Pick<File, "name" | "type">;
+
+function matchesRequirement(file: FileLike, requirement: NonNullable<ToolActionAvailability["requires"]>): boolean {
+  switch (requirement) {
+    case "image": return isImageFile(file);
+    case "pdf": return isPdfFile(file);
+    case "document": return isPdfFile(file) || isImageFile(file);
+    case "video": return isVideoFile(file);
+    case "audio": return isAudioFile(file);
+    case "media": return isVideoFile(file) || isAudioFile(file);
+    case "archive": return isArchiveFile(file);
+  }
 }
 
-export function isToolActionAvailable(action: ToolAction, files: readonly Pick<File, "name" | "type">[]): boolean {
+export function isToolActionAvailable(action: ToolAction, files: readonly FileLike[]): boolean {
   const { minFiles = 0, maxFiles, requires } = action.availability;
   if (files.length < minFiles || (maxFiles !== undefined && files.length > maxFiles)) return false;
   return !requires || files.every((file) => matchesRequirement(file, requires));
+}
+
+/**
+ * Além de funcionar, faz sentido oferecer? "HEIC para JPG" aceita qualquer foto,
+ * mas sugerir isso para quem já tem um JPG só atrapalha.
+ */
+export function isToolActionSuggested(action: ToolAction, files: readonly FileLike[]): boolean {
+  if (!isToolActionAvailable(action, files)) return false;
+  if (!action.inputTypes.length || action.inputTypes.some((type) => type.endsWith("/*"))) return true;
+  return files.every((file) => action.inputTypes.some((type) => (type.startsWith(".") ? file.name.toLowerCase().endsWith(type) : file.type === type)));
 }
 
 export function findToolAction(id: string | undefined): ToolAction | undefined {

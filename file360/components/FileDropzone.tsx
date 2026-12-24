@@ -1,57 +1,54 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { formatBytes } from "@/src/lib/files";
+import { useRef } from "react";
+import { formatBytes, totalBytes } from "@/src/lib/files";
 
 type Props = {
   files: File[];
-  onFiles: (files: File[]) => void;
+  onFiles: (files: File[], append: boolean) => void;
   accept?: string;
   multiple?: boolean;
+  dragging: boolean;
+  prompt?: string;
 };
 
-export function FileDropzone({ files, onFiles, accept, multiple = true }: Props) {
+export function FileDropzone({ files, onFiles, accept, multiple = true, dragging, prompt = "Arraste, cole ou escolha seus arquivos" }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [dragging, setDragging] = useState(false);
+  const append = useRef(false);
 
-  const receive = (list: FileList | null) => {
-    if (!list?.length) return;
-    onFiles([...list]);
+  const open = (add: boolean) => {
+    append.current = add;
+    inputRef.current?.click();
   };
 
+  const count = files.length;
   return (
-    <section
-      className={`dropzone ${dragging ? "is-dragging" : ""} ${files.length ? "has-files" : ""}`}
-      onDragEnter={(event) => { event.preventDefault(); setDragging(true); }}
-      onDragOver={(event) => event.preventDefault()}
-      onDragLeave={(event) => { if (event.currentTarget === event.target) setDragging(false); }}
-      onDrop={(event) => {
-        event.preventDefault();
-        setDragging(false);
-        receive(event.dataTransfer.files);
-      }}
-      aria-label="Área para selecionar arquivos"
-    >
+    <section className={`dropzone ${dragging ? "is-dragging" : ""} ${count ? "has-files" : ""}`} aria-label="Área para selecionar arquivos">
       <input
         ref={inputRef}
         className="sr-only"
         type="file"
-        accept={accept}
+        tabIndex={-1}
+        aria-label="Selecionar arquivos"
+        accept={accept || undefined}
         multiple={multiple}
         onChange={(event) => {
-          receive(event.target.files);
-          // Allow selecting the same file again after "Processar outro".
+          const list = event.target.files;
+          if (list?.length) onFiles([...list], append.current);
+          // Permite escolher o mesmo arquivo de novo depois de removê-lo.
           event.currentTarget.value = "";
+          append.current = false;
         }}
       />
       <div className="dropzone-mark" aria-hidden="true">＋</div>
       <div>
-        <strong>{files.length ? `${files.length} arquivo${files.length > 1 ? "s" : ""} selecionado${files.length > 1 ? "s" : ""}` : "Arraste seus arquivos aqui"}</strong>
-        <p>{files.length ? `${formatBytes(files.reduce((sum, file) => sum + file.size, 0))} no total` : "Eles permanecem neste dispositivo."}</p>
+        <strong>{dragging ? "Solte para usar" : count ? `${count} arquivo${count > 1 ? "s" : ""} selecionado${count > 1 ? "s" : ""}` : prompt}</strong>
+        <p>{count ? `${formatBytes(totalBytes(files))} no total` : "Eles permanecem neste dispositivo."}</p>
       </div>
-      <button className="button secondary" type="button" onClick={() => inputRef.current?.click()}>
-        {files.length ? "Trocar arquivos" : "Selecionar arquivos"}
-      </button>
+      <div className="dropzone-actions">
+        {count > 0 && multiple && <button className="button secondary" type="button" onClick={() => open(true)}>Adicionar mais</button>}
+        <button className={`button ${count ? "quiet" : "primary"}`} type="button" onClick={() => open(false)}>{count ? "Trocar" : "Selecionar arquivos"}</button>
+      </div>
     </section>
   );
 }
