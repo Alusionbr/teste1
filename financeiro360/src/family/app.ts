@@ -10,7 +10,7 @@ import "./acompanhamento.css";
 import "./estilos.css";
 import { mountMoneyRoutes, newRouteState, type MoneyRouteState } from "./money-routes.ts";
 import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
-import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
+import { assistantPlan, type Allocation, type Obligation, type Simulation } from "./assistant.ts";
 import { feedbackKinds, feedbackStatus, flushFeedbackQueue, listFeedback, sendFeedback, updateFeedback, type Feedback, type FeedbackKind, type FeedbackStatus } from "./feedback.ts";
 import { FamilyAPI } from "./api.ts";
 import { parseStatement, statementFingerprint, type StatementRow } from "./statement-import.ts";
@@ -38,6 +38,9 @@ import {
   similarEntries,
   monthName,
   invoiceMismatches,
+  activeCards,
+  negativeBalance,
+  recurringLaunched,
   type Data,
   type Entry,
   type Debt,
@@ -51,6 +54,7 @@ import {
   proximoEstilo, salvarAparencia, temaEfetivo, type Aparencia,
 } from "./estilos.ts";
 import { caminhoLinha, parteEntradas, serieSaldo } from "./detalhe-saldo.ts";
+import { isTyping, keepView } from "./tela.ts";
 import { comprasNoCartaoPorMes, comprometidoDoMes, dividasDoMes, gastosNoCartao, parcelamentosAtivos, proximasFaturas, resumoDoMes } from "./acompanhamento.ts";
 import {
   financialSeries,
@@ -400,18 +404,42 @@ function periodControls(period: "weekly" | "monthly", compact = false, target: "
   const action = target === "analysis" ? "analysis-range-period" : `${target}-period`;
   return `<div class="range-controls ${compact ? "compact" : ""}"><div class="period-switch" role="group" aria-label="Período dos gastos">${button(action, "Semana", isWeek ? "active" : "", 'data-period="weekly" aria-pressed="' + isWeek + '"')}${button(action, "Mês", !isWeek ? "active" : "", 'data-period="monthly" aria-pressed="' + !isWeek + '"')}</div><div class="range-navigation">${button(`${target}-period-shift`, "‹", "secondary", 'data-step="-1" aria-label="Período anterior"')}${button(`${target}-period-current`, isWeek ? "Esta semana" : "Este mês", "text-button")}${button(`${target}-period-shift`, "›", "secondary", 'data-step="1" aria-label="Próximo período"')}</div><strong class="range-label">${esc(rangeLabel(period))}</strong></div>`;
 }
+/** Avisa, sem bloquear, quando o saldo conhecido da conta usada fica negativo. */
+function warnNegativeBalance(accountId: string) {
+  const low = api.data ? negativeBalance(api.data, accountId) : null;
+  if (!low) return;
+  const warning = `Atenção: o saldo conhecido de ${low.account.name} ficou ${api.preferences.hide_values ? "negativo" : `em ${formatBrl(low.value)}`}. Confira se saiu mesmo dessa conta ou atualize o saldo.`;
+  pendingNotice = pendingNotice ? `${pendingNotice} ${warning}` : warning;
+}
+/** Plano do Ajudante com as dívidas que a pessoa administra. */
+const planFor = (data: Data, simulation?: Simulation) =>
+  assistantPlan({ ...data, debts: data.debts.filter(own) }, today(), simulation ? { simulation } : {});
+/** Início: mesmas regras do Ajudante, para as duas telas nunca discordarem sobre atraso. */
+function overdueInsight(data: Data) {
+  const plan = planFor(data);
+  const late = [...plan.obligations, ...plan.stale].filter((item) => item.overdue);
+  const total = late.reduce((sum, item) => sum + item.amount_cents, 0);
+  const cards = late.filter((item) => item.kind === "card").length;
+  const others = late.length - cards;
+  const parts = [cards ? `${cards} fatura${cards > 1 ? "s" : ""} de cartão` : "", others ? `${others} conta${others > 1 ? "s" : ""}` : ""].filter(Boolean).join(" e ");
+  const open = button("nav", "Conferir no Ajudante", "text-button", 'data-page="assistant"');
+  const lateCard = late.length ? `<article class="insight warning"><span>${icon("calendar")}</span><div><strong>${parts} sem pagamento registrado</strong><p>${brl(total)} já venceram. Se já pagou, é só anotar.</p>${open}</div></article>` : "";
+  const fixedCard = plan.unconfirmed.length ? `<article class="insight warning"><span>${icon("calendar")}</span><div><strong>${plan.unconfirmed.length} despesa(s) fixa(s) sem registro</strong><p>O dia passou e ninguém anotou: ${brl(plan.unconfirmed.reduce((sum, item) => sum + item.amount_cents, 0))}.</p>${open}</div></article>` : "";
+  return lateCard + fixedCard || `<article class="insight"><span>${icon("check")}</span><div><strong>Sem vencimentos atrasados</strong><p>Os registros visíveis estão em dia.</p></div></article>`;
+}
 function nextMonthEstimate(data: Data, nextMonth: string) {
   const known = monthPicture(data, nextMonth);
   const recurring = data.recurring.filter((item) => item.start_month <= nextMonth &&
-    !data.entries.some((entry) => entry.source_ref === `recurring:${item.id}:${nextMonth}`));
-  const cardInvoices = data.cards.map((card) => {
+    !recurringLaunched(data.entries, item.id, nextMonth));
+  const debts = dividasDoMes(data, data.debts.filter(own), nextMonth);
+  const cardInvoices = activeCards(data).map((card) => {
     const cycles = [nextMonth, addMonths(nextMonth, -1)].filter((cycle) =>
       (card.due_day <= card.closing_day ? addMonths(cycle, 1) : cycle) === nextMonth);
     const amount = cycles.reduce((sum, cycle) => sum + invoice(data, card, cycle).remaining, 0);
     return { card, amount };
   }).filter((item) => item.amount > 0);
-  return { total: known.due + recurring.reduce((sum, item) => sum + item.amount_cents, 0),
-    cash: known.cashDue, cards: cardInvoices, recurring };
+  return { total: known.due + recurring.reduce((sum, item) => sum + item.amount_cents, 0) + debts.dividasCents,
+    cash: known.cashDue, cards: cardInvoices, recurring, debts: debts.dividas, debtCents: debts.dividasCents };
 }
 function recentActivity() {
   const data = api.data!;
@@ -461,7 +489,6 @@ function summary() {
   const periodTotals = overviewPeriod === "weekly"
     ? financialTotalsInRange(data.entries, range.start, range.end)
     : financialTotals(data.entries, month);
-  const picture = monthPicture(data, month);
   const groups = overviewPeriod === "weekly"
     ? spendingGroupsInRange(data, range.start, range.end)
     : spendingGroups(data, month);
@@ -498,13 +525,13 @@ function summary() {
   <section class="overview-hero"><div><span class="eyebrow">${overviewPeriod === "weekly" ? "GASTOS DESTA SEMANA" : "GASTOS LANÇADOS NO MÊS"}</span><strong>${brl(periodTotals.spending)}</strong><p>Compras pelo valor total, inclusive no cartão. Pagamentos são mostrados separadamente.</p><span class="overview-trend">${trend === null ? "Sem dados para comparar com o período anterior" : `${trend > 0 ? "↑" : trend < 0 ? "↓" : "="} ${Math.abs(trend)}% ${trendLabel}`}</span></div><div class="overview-hero-art" aria-hidden="true"><span></span><span></span><span></span><span></span></div></section>
   <div class="cash-summary" aria-label="Dinheiro recebido e pago no período"><article class="cash-tile cash-received"><span>${icon("accounts")} Entrou nas contas</span><strong>${brl(periodTotals.received)}</strong><small>Receitas confirmadas</small></article><article class="cash-tile cash-paid"><span>${icon("entries")} Saiu das contas</span><strong>${brl(periodTotals.paid)}</strong><small>Pagamentos confirmados, inclusive faturas</small></article></div>
   <section class="quick-create"><div><span class="eyebrow">REGISTRE EM SEGUNDOS</span><h3>O que aconteceu agora?</h3></div><div class="quick-create-actions">${api.allowed("entries") ? (api.preferences.quick_actions.includes("expense") ? button("quick-expense", `${icon("plus")} Gasto rápido`, "primary") : "") + button("add-entry", "Mais detalhes", "secondary") + button("add-income", `${icon("accounts")} Receita`, "secondary") + button("add-payable", `${icon("calendar")} Conta a pagar`, "secondary") + button("transfer", `${icon("arrow")} Transferência`, "secondary") : ""}</div></section>${quickPanel()}
-  <div class="overview-status"><article><span>A pagar neste mês</span><strong>${brl(picture.due)}</strong><small>Contas pendentes e faturas por vencimento</small></article><article><span>Saldo conhecido em contas</span><strong>${accountBalances.length ? brl(knownBalance) : "Ainda não informado"}</strong><small>${accountBalances.length} conta(s) com saldo visível</small></article><article><span>Para conferir</span><strong>${pendingReviews}</strong><small>Lançamentos fora dos totais até confirmar</small></article></div>
+  <div class="overview-status"><article><span>A pagar neste mês</span><strong>${brl(comprometidoDoMes(data, data.debts.filter(own), month).total)}</strong><small>Contas pendentes, faturas e parcelas de dívidas</small></article><article><span>Saldo conhecido em contas</span><strong>${accountBalances.length ? brl(knownBalance) : "Ainda não informado"}</strong><small>${accountBalances.length} conta(s) com saldo visível</small></article><article><span>Para conferir</span><strong>${pendingReviews}</strong><small>Lançamentos fora dos totais até confirmar</small></article></div>
   ${data.home.budget_cents ? `<section class="budget-strip"><div><span>Orçamento do lar</span><strong>${brl(monthly.home)} de ${brl(data.home.budget_cents)}</strong></div><div class="bar"><b style="width:${householdPercent}%"></b></div><small>${householdPercent}% usado pelos gastos visíveis da casa</small></section>` : ""}
   ${urgentReminders.length ? `<section class="overview-alert"><span>${icon("reminders")}</span><div><strong>${urgentReminders.length} aviso(s) próximos</strong><p>${urgentReminders.slice(0, 2).map((item) => `${esc(item.title)} · ${reminderTiming(item.due_on!)}`).join("<br>")}</p></div>${button("nav", "Abrir calendário", "text-button", 'data-page="calendar"')}</section>` : ""}
   <div class="overview-chart">${flowChart(points, overviewPeriod === "weekly" ? "Entradas e saídas · dia a dia" : "Entradas e saídas · últimos 6 meses")}${button("nav", "Explorar semanas e meses", "text-button", 'data-page="analysis"')}</div>
   ${overviewTrack(data, month, overviewPeriod === "monthly")}
-  <section class="panel next-forecast"><div class="panel-title"><div><span class="eyebrow">PREVISÃO CONHECIDA</span><h3>Próximo mês · ${esc(nextLabel)}</h3></div><strong>${brl(estimate.total)}</strong></div><p>Contas pendentes, faturas previstas e despesas fixas ainda não geradas. Gastos variáveis que não foram lançados não entram nesta estimativa.</p><div class="forecast-sources"><span>Contas pendentes <strong>${brl(estimate.cash)}</strong></span><span>Faturas de cartão <strong>${brl(estimate.cards.reduce((sum, item) => sum + item.amount, 0))}</strong></span><span>Despesas fixas não geradas <strong>${brl(estimate.recurring.reduce((sum, item) => sum + item.amount_cents, 0))}</strong></span></div><details><summary>Ver de onde vem a previsão</summary><div class="activity-list">${estimate.cards.map(({ card, amount }) => `<p class="detail-line">${esc(card.name)} · fatura que vence no próximo mês <strong>${brl(amount)}</strong></p>`).join("")}${data.entries.filter((entry) => entry.kind === "expense" && entry.payment === "cash" && entry.status === "pending" && (entry.due_date || entry.date).startsWith(nextMonth)).map((entry) => `<p class="detail-line">${esc(entry.description)} · vence ${dateShort(entry.due_date || entry.date)} <strong>${brl(entry.amount_cents)}</strong></p>`).join("")}${estimate.recurring.map((item) => `<p class="detail-line">${esc(item.name)} · previsão dia ${item.day} <strong>${brl(item.amount_cents)}</strong></p>`).join("") || ""}</div>${estimate.total ? "" : '<p class="fine">Ainda não há contas, faturas ou despesas fixas cadastradas para esse mês.</p>'}</details></section>
-  <div class="dashboard-grid"><section class="panel" data-widget="categories"><div class="panel-title"><div><span class="eyebrow">ONDE FOI GASTO</span><h3>Principais categorias · ${overviewPeriod === "weekly" ? "semana" : "mês"}</h3></div>${button("nav", "Ver detalhes", "text-button", 'data-page="analysis"')}</div>${groups.length ? `<div class="category-chart">${categoryDonut(groups, periodTotals.spending)}${groups.slice(0, 5).map((group, index) => `<div class="category-row"><span><i style="background:var(--chart-${index % 5})"></i>${esc(group.name)}</span><strong>${brl(group.total)}</strong><div class="bar"><b style="width:${periodTotals.spending ? Math.round(group.total / periodTotals.spending * 100) : 0}%;background:var(--chart-${index % 5})"></b></div></div>`).join("")}</div>` : '<p class="fine">Sem gastos neste período. Tente outra semana ou mês.</p>'}</section><section class="panel intelligence" data-widget="insights"><div class="panel-title"><div><span class="eyebrow">PRECISA DE ATENÇÃO</span><h3>Próximos passos</h3></div></div>${monthly.overdue.length ? `<article class="insight warning"><span>${icon("calendar")}</span><div><strong>${monthly.overdue.length} conta(s) vencida(s)</strong><p>Confira ${brl(monthly.overdue.reduce((sum, item) => sum + item.amount_cents, 0))} em pendências.</p></div></article>` : `<article class="insight"><span>${icon("check")}</span><div><strong>Sem vencimentos atrasados</strong><p>Os registros visíveis estão em dia.</p></div></article>`}<article class="insight"><span>${icon("pantry")}</span><div><strong>${lowPantry.length ? `${lowPantry.length} produto(s) para repor` : "Despensa em ordem"}</strong><p>${lowPantry.length ? lowPantry.slice(0, 3).map((item) => esc(item.name)).join(", ") : "O estoque cadastrado não pede reposição agora."}</p></div></article></section><section class="panel wide-panel" data-widget="recent"><div class="panel-title"><div><span class="eyebrow">ATIVIDADE RECENTE</span><h3>O que mudou por último</h3></div>${button("nav", "Ver lançamentos", "text-button", 'data-page="entries"')}</div>${recentActivity()}</section></div><p class="fine overview-footnote">${lastUpdatedAt ? `Dados atualizados às ${lastUpdatedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. ` : ""}Os valores semanais seguem de segunda a domingo. Valores recebidos, pagos e gastos são separados; transferências não são receita nem despesa.</p>`;
+  <section class="panel next-forecast"><div class="panel-title"><div><span class="eyebrow">PREVISÃO CONHECIDA</span><h3>Próximo mês · ${esc(nextLabel)}</h3></div><strong>${brl(estimate.total)}</strong></div><p>Contas pendentes, faturas previstas, parcelas de dívidas e despesas fixas ainda não geradas. Gastos variáveis que não foram lançados não entram nesta estimativa.</p><div class="forecast-sources"><span>Contas pendentes <strong>${brl(estimate.cash)}</strong></span><span>Faturas de cartão <strong>${brl(estimate.cards.reduce((sum, item) => sum + item.amount, 0))}</strong></span><span>Parcelas de dívidas <strong>${brl(estimate.debtCents)}</strong></span><span>Despesas fixas não geradas <strong>${brl(estimate.recurring.reduce((sum, item) => sum + item.amount_cents, 0))}</strong></span></div><details><summary>Ver de onde vem a previsão</summary><div class="activity-list">${estimate.cards.map(({ card, amount }) => `<p class="detail-line">${esc(card.name)} · fatura que vence no próximo mês <strong>${brl(amount)}</strong></p>`).join("")}${data.entries.filter((entry) => entry.kind === "expense" && entry.payment === "cash" && entry.status === "pending" && (entry.due_date || entry.date).startsWith(nextMonth)).map((entry) => `<p class="detail-line">${esc(entry.description)} · vence ${dateShort(entry.due_date || entry.date)} <strong>${brl(entry.amount_cents)}</strong></p>`).join("")}${estimate.debts.map((item) => `<p class="detail-line">${esc(item.debt.name)}${item.number ? ` · parcela ${item.number} de ${item.total}` : ""} · vence ${dateShort(item.date)} <strong>${brl(item.cents)}</strong></p>`).join("")}${estimate.recurring.map((item) => `<p class="detail-line">${esc(item.name)} · previsão dia ${item.day} <strong>${brl(item.amount_cents)}</strong></p>`).join("") || ""}</div>${estimate.total ? "" : '<p class="fine">Ainda não há contas, faturas ou despesas fixas cadastradas para esse mês.</p>'}</details></section>
+  <div class="dashboard-grid"><section class="panel" data-widget="categories"><div class="panel-title"><div><span class="eyebrow">ONDE FOI GASTO</span><h3>Principais categorias · ${overviewPeriod === "weekly" ? "semana" : "mês"}</h3></div>${button("nav", "Ver detalhes", "text-button", 'data-page="analysis"')}</div>${groups.length ? `<div class="category-chart">${categoryDonut(groups, periodTotals.spending)}${groups.slice(0, 5).map((group, index) => `<div class="category-row"><span><i style="background:var(--chart-${index % 5})"></i>${esc(group.name)}</span><strong>${brl(group.total)}</strong><div class="bar"><b style="width:${periodTotals.spending ? Math.round(group.total / periodTotals.spending * 100) : 0}%;background:var(--chart-${index % 5})"></b></div></div>`).join("")}</div>` : '<p class="fine">Sem gastos neste período. Tente outra semana ou mês.</p>'}</section><section class="panel intelligence" data-widget="insights"><div class="panel-title"><div><span class="eyebrow">PRECISA DE ATENÇÃO</span><h3>Próximos passos</h3></div></div>${overdueInsight(data)}<article class="insight"><span>${icon("pantry")}</span><div><strong>${lowPantry.length ? `${lowPantry.length} produto(s) para repor` : "Despensa em ordem"}</strong><p>${lowPantry.length ? lowPantry.slice(0, 3).map((item) => esc(item.name)).join(", ") : "O estoque cadastrado não pede reposição agora."}</p></div></article></section><section class="panel wide-panel" data-widget="recent"><div class="panel-title"><div><span class="eyebrow">ATIVIDADE RECENTE</span><h3>O que mudou por último</h3></div>${button("nav", "Ver lançamentos", "text-button", 'data-page="entries"')}</div>${recentActivity()}</section></div><p class="fine overview-footnote">${lastUpdatedAt ? `Dados atualizados às ${lastUpdatedAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}. ` : ""}Os valores semanais seguem de segunda a domingo. Valores recebidos, pagos e gastos são separados; transferências não são receita nem despesa.</p>`;
 }
 function entryList(rows: Entry[]) {
   if (!rows.length) return empty("Nenhum lançamento por aqui", "add-entry");
@@ -518,8 +545,8 @@ function entryList(rows: Entry[]) {
       ? entry.first_invoice_month || invoiceMonth(entry.date, card.closing_day) : null;
     const canManage = (admin() || own(entry)) && api.allowed("entries");
     const entryActions = `${share("entries", entry)}${invoiceMonthLabel && card ? button("entry-invoice", `Ver ${invoiceTitle(card, invoiceMonthLabel).replace("Fatura", "fatura")}`, "text-button", `data-id="${entry.id}"`) : ""}${canManage && expenseNeedsBankLink(entry) ? button("link-expense-account", "Vincular conta", "text-button", `data-id="${esc(entry.id)}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
-    const state = entry.status === "pending_review" ? "Em revisão" : entry.status === "pending" ? "A pagar" : entry.payment === "card" ? "No cartão" : "Confirmado";
-    return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
+    const state = entry.status === "pending_review" ? "Em revisão" : entry.payment === "card" && entry.kind === "expense" ? "No cartão" : entry.status === "pending" ? "A pagar" : "Confirmado";
+    return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && entry.payment !== "card" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
   }).join("")}</div>`;
 }
 function flowChart(points: FlowPoint[], title: string) {
@@ -643,12 +670,21 @@ function obligationActions(item: Obligation, stale = false) {
     const can = entry && (admin() || own(entry)) && api.allowed("entries");
     return can ? `${button("edit-entry", "Pagar / editar", "secondary", `data-id="${item.entry_id}"`)}${item.overdue ? button("assistant-already-paid", "Já paguei", "text-button", `data-key="${esc(item.key)}"`) : ""}` : "";
   }
+  if (item.kind === "debt") {
+    const debt = d.debts.find((row) => row.id === item.debt_id);
+    return debt && own(debt) && api.allowed("payments") ? button("debt-payment", "Registrar pagamento", "secondary", `data-id="${debt.id}"`) : "";
+  }
+  if (item.overdue) {
+    const fixed = d.recurring.find((row) => row.id === item.recurring_id);
+    return fixed && own(fixed) && api.allowed("entries")
+      ? `${button("fixed-paid", "Já paguei", "secondary", `data-key="${esc(item.key)}"`)}${button("fixed-pending", "Ainda não paguei", "text-button", `data-key="${esc(item.key)}"`)}` : "";
+  }
   return api.allowed("entries") ? button("nav", "Despesas fixas", "text-button", 'data-page="planning"') : "";
 }
 function allocationRow(row: Allocation) {
   const item = row.obligation;
   const pct = item.amount_cents ? Math.round((row.covered / item.amount_cents) * 100) : 100;
-  const label = { card: "Fatura", bill: "Conta", fixed: "Fixa prevista" }[item.kind];
+  const label = { card: "Fatura", bill: "Conta", debt: "Parcela", fixed: "Fixa prevista" }[item.kind];
   return `<article class="aj-item ${item.overdue ? "is-late" : ""}">${dueBadge(item)}<div class="aj-body"><div class="aj-head"><div><span class="aj-tag aj-tag-${item.kind}">${label}</span><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div><strong class="aj-amount">${brl(item.amount_cents)}</strong></div><div class="aj-bar" role="img" aria-label="${pct}% coberto pelo saldo conhecido"><b style="width:${pct}%"></b></div><p class="aj-sources">${row.sources.length ? row.sources.map((source) => `<span class="aj-chip">Pagar com <strong>${esc(source.account.name)}</strong> · ${brl(source.cents)}</span>`).join("") : ""}${row.missing ? `<span class="aj-chip aj-chip-missing">Falta ${brl(row.missing)}</span>` : ""}</p><div class="aj-actions">${obligationActions(item)}</div></div></article>`;
 }
 function coverageRing(covered: number, total: number) {
@@ -659,8 +695,8 @@ function coverageRing(covered: number, total: number) {
 function assistantPage() {
   const d = api.data!;
   const simCents = parseMoney(simAmount) || 0;
-  const base = assistantPlan(d, today());
-  const plan = simCents > 0 && simAccount ? assistantPlan(d, today(), { simulation: { account_id: simAccount, cents: simCents } }) : base;
+  const base = planFor(d);
+  const plan = simCents > 0 && simAccount ? planFor(d, { account_id: simAccount, cents: simCents }) : base;
   const known = plan.accounts;
   const short = plan.missing > 0;
   const monthLabel = monthName(today().slice(0, 7));
@@ -674,10 +710,11 @@ function assistantPage() {
 <section class="aj-hero ${short ? "is-short" : "is-ok"}">${coverageRing(plan.covered, plan.totalDue)}<div class="aj-hero-numbers"><div><span>Vence até ${plan.horizon.split("-").reverse().join("/")}</span><strong>${brl(plan.totalDue)}</strong></div><div><span>Dinheiro conhecido nas contas</span><strong>${brl(plan.available)}</strong></div><div><span>${short ? "Falta" : "Sobra depois de reservar"}</span><strong class="${short ? "aj-neg" : "aj-pos"}">${brl(short ? plan.missing : plan.available - plan.covered)}</strong></div></div><div class="aj-month"><span class="eyebrow">PARA FECHAR ${esc(monthLabel.toUpperCase())}</span><p>Falta pagar <strong>${brl(plan.month.due)}</strong> até ${plan.month.end.split("-").reverse().join("/")}${plan.month.missing ? ` · sem dinheiro para <strong class="aj-neg">${brl(plan.month.missing)}</strong>` : " · coberto"}${plan.month.paid ? ` · já pago no mês: ${brl(plan.month.paid)}` : ""}</p></div></section>
 ${plan.tips.length ? `<section class="aj-tips">${plan.tips.map((tip) => `<p class="aj-tip aj-tip-${tip.tone}">${esc(tip.text)}</p>`).join("")}</section>` : ""}
 <section class="panel aj-sim"><div class="panel-title"><div><span class="eyebrow">SIMULADOR</span><h3>Entrou dinheiro?</h3></div></div><div class="aj-sim-form"><label><span>Valor (R$)</span><input name="sim_amount" inputmode="decimal" value="${esc(simAmount)}" placeholder="Ex.: 1.500,00" autocomplete="off"></label><label><span>Em qual conta?</span><select name="sim_account">${opt("", "Escolha a conta", simAccount)}${known.map(({ account }) => opt(account.id, account.name, simAccount)).join("")}${base.unknownAccounts.length ? `<optgroup label="Sem saldo informado">${base.unknownAccounts.map((account) => opt(account.id, account.name + " (saldo desconhecido)", simAccount)).join("")}</optgroup>` : ""}</select></label>${simAmount || simAccount ? button("assistant-sim-clear", "Limpar", "text-button") : ""}</div>${simResult}</section>
+${plan.unconfirmed.length ? `<section class="panel section-gap aj-unconfirmed"><div class="panel-title"><div><span class="eyebrow">DESPESAS FIXAS SEM REGISTRO</span><h3>Estas já foram pagas?</h3></div><span class="badge">${plan.unconfirmed.length}</span></div><p class="fine">O dia passou e não há lançamento. Elas não entram no total acima até você responder.</p>${plan.unconfirmed.map((item) => `<article class="aj-item">${dueBadge(item)}<div class="aj-body"><div class="aj-head"><div><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div><strong class="aj-amount">${brl(item.amount_cents)}</strong></div><div class="aj-actions">${obligationActions(item)}</div></div></article>`).join("")}</section>` : ""}
 <section class="panel section-gap"><div class="panel-title"><div><span class="eyebrow">ORDEM DE PAGAMENTO</span><h3>O que pagar primeiro</h3></div><span class="badge">${plan.allocations.length}</span></div>${plan.allocations.map(allocationRow).join("") || '<p class="fine">Nada vencendo nas próximas semanas. Bom trabalho!</p>'}</section>
 <section class="panel section-gap"><div class="panel-title"><div><span class="eyebrow">RESERVAS</span><h3>Quanto deixar em cada conta</h3></div></div>${known.length ? `<div class="aj-accounts">${known.map((item) => { const pct = item.cents > 0 ? Math.min(100, Math.round((item.reserved / item.cents) * 100)) : 0; return `<div class="aj-account"><div class="aj-head"><strong>${esc(item.account.name)}</strong><span>saldo ${brl(item.cents)}</span></div><div class="aj-bar aj-bar-reserve"><b style="width:${pct}%"></b></div><p><span>Reservar <strong>${brl(item.reserved)}</strong></span><span>Livre <strong class="${item.free > 0 ? "aj-pos" : ""}">${brl(Math.max(0, item.free))}</strong></span></p></div>`; }).join("")}</div>` : '<p class="fine">Nenhuma conta com saldo informado. Em “Contas e dívidas”, toque em “Conferir saldo” para o ajudante saber quanto dinheiro existe.</p>'}${base.unknownAccounts.length ? `<p class="fine">Sem saldo informado: ${base.unknownAccounts.map((account) => esc(account.name)).join(", ")}.</p>` : ""}</section>
 ${plan.stale.length ? `<details class="panel section-gap aj-stale"><summary>Antigas sem pagamento registrado (${plan.stale.length}) · ${brl(plan.stale.reduce((sum, item) => sum + item.amount_cents, 0))}</summary><p class="fine">Venceram há mais de 45 dias. Se já foram pagas fora do app, toque em “Já paguei” — isso registra a quitação sem mexer no saldo das contas.</p>${plan.stale.map((item) => `<article class="aj-item is-stale">${dueBadge(item)}<div class="aj-body"><div class="aj-head"><div><strong>${esc(item.title)}</strong><small>${esc(item.detail)}</small></div><strong class="aj-amount">${brl(item.amount_cents)}</strong></div><div class="aj-actions">${obligationActions(item, true)}</div></div></article>`).join("")}</details>` : ""}
-<details class="panel section-gap aj-rules"><summary>Como o ajudante decide</summary><ol><li>Faturas de cartão vencidas primeiro: atraso no cartão costuma ser o mais caro.</li><li>Depois, contas a pagar vencidas.</li><li>Em seguida, o que vence primeiro. No mesmo dia: cartão, depois boleto, depois despesa fixa prevista.</li><li>Para cada pagamento, usa a conta que paga tudo sozinha e sobra menos; se nenhuma paga sozinha, junta das maiores.</li><li>Só usa saldos informados. Contas sem saldo, compras não lançadas e juros que o app não conhece ficam de fora — por isso confira os saldos de vez em quando.</li></ol><p class="fine">Nada aqui é gravado automaticamente: o ajudante só sugere. Os pagamentos continuam sendo registrados por você.</p></details>`;
+<details class="panel section-gap aj-rules"><summary>Como o ajudante decide</summary><ol><li>Faturas de cartão vencidas primeiro: atraso no cartão costuma ser o mais caro.</li><li>Depois, contas a pagar vencidas.</li><li>Em seguida, o que vence primeiro. No mesmo dia: cartão, boleto, parcela de dívida e, por fim, despesa fixa prevista.</li><li>Para cada pagamento, usa a conta que paga tudo sozinha e sobra menos; se nenhuma paga sozinha, junta das maiores.</li><li>Só usa saldos informados. Contas sem saldo, compras não lançadas e juros que o app não conhece ficam de fora — por isso confira os saldos de vez em quando.</li></ol><p class="fine">Nada aqui é gravado automaticamente: o ajudante só sugere. Os pagamentos continuam sendo registrados por você.</p></details>`;
 }
 // ---------------------------------------------------------------------------
 // Relatos (botão flutuante) e correção de fatura com motivo.
@@ -1003,7 +1040,7 @@ function overviewTrack(data: Data, selectedMonth: string, monthly: boolean) {
     : `<p class="fine">Nenhuma compra no cartão em ${esc(nomeAtual)}.</p>`;
   const colunas = [selectedMonth, proximo].map((mes) => ({ mes, ...comprometidoDoMes(data, data.debts.filter(own), mes) })).map((item) => `<div class="track-commit"><h4>${item.mes === selectedMonth ? "Este mês" : "Próximo mês"} · ${esc(monthName(item.mes))}</h4><p class="detail-line"><span>Faturas de cartão a pagar${item.faturasParceladas ? ` <small>${brl(item.faturasParceladas)} são parcelas</small>` : ""}</span> <strong>${brl(item.faturas)}</strong></p><p class="detail-line"><span>Contas pendentes</span> <strong>${brl(item.contas)}</strong></p><p class="detail-line"><span>Parcelas de dívidas</span> <strong>${brl(item.dividas)}</strong></p><div class="track-total"><span>JÁ COMPROMETIDO</span><strong>${brl(item.total)}</strong></div></div>`).join("");
   const topo = `<div class="overview-track"><section class="panel" aria-labelledby="track-card-title"><div class="panel-title"><div><span class="eyebrow">CARTÕES DE CRÉDITO</span><h3 id="track-card-title">Gastos no cartão em ${esc(nomeAtual)}</h3></div>${button("nav", "Abrir cartões", "text-button", 'data-page="cards"')}</div>${painelCartao}</section><section class="panel" aria-labelledby="track-commit-title"><div class="panel-title"><div><span class="eyebrow">COMPROMISSOS</span><h3 id="track-commit-title">Já comprometido neste mês e no próximo</h3></div></div><div class="track-commit-grid">${colunas}</div><p class="fine">Só o que já está lançado e ainda não foi pago. Gastos que ainda vão acontecer no mês não entram.</p></section></div>`;
-  return `${topo}<div class="overview-track"><section class="panel" aria-labelledby="track-prev-title"><div class="panel-title"><div><span class="eyebrow">COMO FOI O MÊS ANTERIOR</span><h3 id="track-prev-title">${esc(nomeAnterior)}</h3></div>${monthly ? button("shift-month", "Abrir este mês", "text-button", 'data-dir="-1"') : ""}</div>${passado}</section><section class="panel" aria-labelledby="track-next-title"><div class="panel-title"><div><span class="eyebrow">DÍVIDAS DO PRÓXIMO MÊS</span><h3 id="track-next-title">${esc(nomeProximo)}</h3></div>${button("nav", "Ver cartões", "text-button", 'data-page="cards"')}</div>${futuro}<p class="fine">Faturas e parcelas de dívidas que ainda não foram pagas. A previsão abaixo já inclui as faturas, mas não as parcelas de dívidas.</p>${saldo}</section></div>`;
+  return `${topo}<div class="overview-track"><section class="panel" aria-labelledby="track-prev-title"><div class="panel-title"><div><span class="eyebrow">COMO FOI O MÊS ANTERIOR</span><h3 id="track-prev-title">${esc(nomeAnterior)}</h3></div>${monthly ? button("shift-month", "Abrir este mês", "text-button", 'data-dir="-1"') : ""}</div>${passado}</section><section class="panel" aria-labelledby="track-next-title"><div class="panel-title"><div><span class="eyebrow">DÍVIDAS DO PRÓXIMO MÊS</span><h3 id="track-next-title">${esc(nomeProximo)}</h3></div>${button("nav", "Ver cartões", "text-button", 'data-page="cards"')}</div>${futuro}<p class="fine">Faturas e parcelas de dívidas que ainda não foram pagas. A previsão abaixo já inclui essas faturas e parcelas.</p>${saldo}</section></div>`;
 }
 function loanSchedule(debt: Debt, entries: Entry[]) {
   if (!debt.installment_count || !debt.first_due_date || !debt.installment_cents) return "";
@@ -1581,6 +1618,8 @@ function render() {
       syncQuickExpense();
   }
 }
+/** Aviso de "salvo, mas a tela ainda não atualizou": sai sozinho quando a leitura voltar. */
+let outdatedNotice = "";
 async function run(work: () => Promise<unknown>, message = "") {
   if (busy) return;
   const form = root.querySelector<HTMLFormElement>("dialog form");
@@ -1597,9 +1636,14 @@ async function run(work: () => Promise<unknown>, message = "") {
     .forEach((b) => (b.disabled = true));
   try {
     pendingNotice = "";
+    api.outdated = false;
     await work();
-    if (api.data) lastUpdatedAt = new Date();
+    if (api.data && !api.outdated) lastUpdatedAt = new Date();
     notice = pendingNotice || message;
+    if (api.outdated && api.data) {
+      notice = outdatedNotice = `${notice || "Alteração salva."} Já está gravado, não precisa salvar de novo. A tela vai se atualizar assim que a internet voltar.`;
+      window.setTimeout(() => void refreshQuietly(), 5000);
+    }
     pendingNotice = "";
   } catch (e) {
     failed = true;
@@ -1922,8 +1966,24 @@ root.addEventListener("click", (event) => {
     }
     return;
   }
+  if (a === "fixed-paid" || a === "fixed-pending") {
+    const item = planFor(api.data!).unconfirmed.find((ob) => ob.key === b.dataset.key);
+    const fixed = item && api.data!.recurring.find((row) => row.id === item.recurring_id);
+    if (!item || !fixed) return;
+    const paid = a === "fixed-paid";
+    if (paid && !confirm(`Registrar “${item.title}” (${formatBrl(item.amount_cents)}) como paga em ${brDate(item.due)}?\n\nDepois, em Dinheiro, você pode vincular a conta usada ou corrigir o valor.`)) return;
+    void run(() => api.save("entries", {
+      owner_id: fixed.owner_id, shared: fixed.area !== "personal" || fixed.shared,
+      description: fixed.name, payee: null, amount_cents: fixed.amount_cents, date: item.due, due_date: item.due,
+      kind: "expense", category: fixed.category, subcategory: null, area: fixed.area,
+      status: paid ? "paid" : "pending", payment: "cash", card_id: null, account_id: null, target_account_id: null,
+      debt_id: null, debt_installment_number: null, installments: 1, invoice_month: null, first_invoice_month: null,
+      source_ref: null, recurring_id: fixed.id, recurring_month: item.due.slice(0, 7),
+    }), paid ? `“${item.title}” registrada como paga.` : `“${item.title}” entrou nas contas a pagar.`);
+    return;
+  }
   if (a === "assistant-already-paid") {
-    const plan = assistantPlan(api.data!, today());
+    const plan = planFor(api.data!);
     const item = [...plan.obligations, ...plan.stale].find((ob) => ob.key === b.dataset.key);
     if (!item) return;
     const card = item.card_id ? api.data!.cards.find((c) => c.id === item.card_id) : undefined;
@@ -2183,10 +2243,10 @@ root.addEventListener("click", (event) => {
       )
     )
       return;
-    void run(
-      () => api.save("entries", { ...e, status: "paid" }),
-      "Registro confirmado.",
-    );
+    void run(async () => {
+      await api.save("entries", { ...e, status: "paid" });
+      if (e.payment === "cash" && e.kind !== "income" && e.account_id) warnNegativeBalance(e.account_id);
+    }, "Registro confirmado.");
     return;
   }
   if (a === "toggle-member") {
@@ -2948,6 +3008,7 @@ root.addEventListener("submit", (event) => {
       });
       if (account?.balance_date && val(f, "date") <= account.balance_date)
         pendingNotice = "Gasto salvo na conta. A data já está coberta pelo saldo-base; o valor não foi descontado de novo.";
+      if (account) warnNegativeBalance(account.id);
       month = val(f, "date").slice(0, 7);
     } else if (f.getAttribute("id") === "category-preset-form") {
       const category = val(f, "category").trim();
@@ -3042,6 +3103,7 @@ root.addEventListener("submit", (event) => {
         if (cycle) pendingNotice = `Pagamento registrado na ${invoiceTitle(usedCard, cycle).replace("Fatura", "fatura")} do ${usedCard.name}.`;
         if (page === "cards" && cycle) month = cycleDueMonth(usedCard, cycle);
       }
+      if (payment === "cash" && kind !== "income") warnNegativeBalance(val(f, "account_id"));
     } else if (f.getAttribute("id") === "recurring-form")
       await api.save("recurring", {
         name: val(f, "name"),
@@ -3147,17 +3209,41 @@ if ("serviceWorker" in navigator && import.meta.env.PROD)
   void navigator.serviceWorker
     .register(`${import.meta.env.BASE_URL}sw.js`)
     .catch(() => {});
-setInterval(() => {
-  if (api.data && !api.demo && !busy && !modal)
-    void run(async () => {
-      try {
-        await api.load();
-      } catch {
-        await api.logout();
-        throw Error("Sua sessão ou seu acesso expirou. Entre novamente.");
-      }
-    });
-}, 60000);
+// ---------------------------------------------------------------------------
+// Atualização em segundo plano. Nunca trava botões e só redesenha quando os
+// dados mudaram. Se a pessoa está digitando ou salvando, a resposta é descartada
+// e a próxima rodada busca de novo. Detalhes em docs/ATUALIZACAO-SILENCIOSA.md.
+// ---------------------------------------------------------------------------
+const REFRESH_EVERY = 120000;
+let refreshing = false, lastRefreshTry = Date.now();
+const canRefresh = () => !!api.data && !api.demo && !busy && !modal && !document.hidden && !isTyping(root);
+async function refreshQuietly() {
+  if (refreshing || !canRefresh()) return;
+  refreshing = true;
+  lastRefreshTry = Date.now();
+  try {
+    const result = await api.refresh(canRefresh);
+    if (result === "expired") {
+      if (busy || modal) return;
+      await api.logout();
+      notice = "Sua sessão ou seu acesso expirou. Entre novamente.";
+      render();
+    } else if (result === "changed" || result === "same") {
+      lastUpdatedAt = new Date();
+      const clearNotice = !!outdatedNotice && notice === outdatedNotice;
+      if (clearNotice) notice = "";
+      outdatedNotice = "";
+      if (result === "changed" || clearNotice) keepView(root, render);
+    }
+  } finally {
+    refreshing = false;
+  }
+}
+setInterval(() => void refreshQuietly(), REFRESH_EVERY);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && Date.now() - lastRefreshTry > 30000) void refreshQuietly();
+});
+window.addEventListener("online", () => void refreshQuietly());
 
 // Arrastar uma compra para outro mês da faixa de faturas (computador).
 root.addEventListener("dragstart", (event) => {

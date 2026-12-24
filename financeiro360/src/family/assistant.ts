@@ -10,7 +10,7 @@
 //   a) fatura de cartão vencida  (atraso no cartão costuma ser a dívida mais cara)
 //   b) conta a pagar vencida
 //   c) o que vence primeiro
-//   d) no mesmo dia: cartão antes de boleto, boleto antes de despesa fixa prevista
+//   d) no mesmo dia: cartão, boleto, parcela de dívida e despesa fixa prevista
 //
 // Escolha da conta: a conta que paga tudo sozinha e sobra menos (evita espalhar
 // pequenos saldos); se nenhuma paga sozinha, usa as maiores primeiro.
@@ -26,13 +26,15 @@ import {
   invoiceDates,
   invoiceTitle,
   purchaseCycle,
+  recurringLaunched,
   type Account,
   type Card,
   type Data,
   type Entry,
 } from "./model.ts";
+import { parcelasEmAberto } from "./acompanhamento.ts";
 
-export type ObligationKind = "card" | "bill" | "fixed";
+export type ObligationKind = "card" | "bill" | "debt" | "fixed";
 export interface Obligation {
   key: string;
   kind: ObligationKind;
@@ -45,6 +47,8 @@ export interface Obligation {
   card_id?: string;
   cycle?: string;
   entry_id?: string;
+  debt_id?: string;
+  recurring_id?: string;
 }
 export interface Source { account: Account; cents: number }
 export interface Allocation { obligation: Obligation; sources: Source[]; covered: number; missing: number }
@@ -55,6 +59,8 @@ export interface AssistantPlan {
   horizon: string;
   obligations: Obligation[];
   stale: Obligation[];
+  /** Despesas fixas cujo dia passou sem lançamento: fora dos totais até a pessoa confirmar. */
+  unconfirmed: Obligation[];
   allocations: Allocation[];
   accounts: AccountMoney[];
   unknownAccounts: Account[];
@@ -69,7 +75,7 @@ export interface Tip { tone: "danger" | "warning" | "info" | "good"; text: strin
 
 const DAY = 86400000;
 const STALE_DAYS = 45;
-const kindOrder: Record<ObligationKind, number> = { card: 0, bill: 1, fixed: 2 };
+const kindOrder: Record<ObligationKind, number> = { card: 0, bill: 1, debt: 2, fixed: 3 };
 const br = (iso: string) => iso.split("-").reverse().join("/");
 export const daysBetween = (from: string, to: string) =>
   Math.round((Date.parse(to + "T12:00:00Z") - Date.parse(from + "T12:00:00Z")) / DAY);
@@ -94,7 +100,14 @@ export function compareObligations(a: Obligation, b: Obligation) {
 
 function cardObligations(data: Data, card: Card, date: string): Obligation[] {
   const current = purchaseCycle(card, date);
-  return cycleChoices(current, 4, 1).map((cycle) => {
+  // Volta até a primeira fatura com compra ou ajuste: fatura antiga sem pagamento não pode sumir da lista.
+  const oldest = [
+    ...data.entries.filter((entry) => entry.card_id === card.id && entry.kind === "expense" && entry.payment === "card")
+      .map((entry) => entry.first_invoice_month || purchaseCycle(card, entry.date)),
+    ...data.invoice_alignments.filter((item) => item.card_id === card.id && item.active).map((item) => item.invoice_month),
+  ].reduce((first, cycle) => cycle < first ? cycle : first, current);
+  const [y, m] = current.split("-").map(Number), [oy, om] = oldest.split("-").map(Number);
+  return cycleChoices(current, Math.max(4, (y - oy) * 12 + m - om), 1).map((cycle) => {
     const due = cycleDueDate(card, cycle);
     const remaining = invoice(data, card, cycle).remaining;
     return {
@@ -118,20 +131,27 @@ function billObligations(entries: Entry[], date: string): Obligation[] {
     });
 }
 
-function fixedObligations(data: Data, date: string, horizon: string): Obligation[] {
-  const months = [date.slice(0, 7), addMonths(date.slice(0, 7), 1)];
-  return data.recurring.flatMap((item) => months.filter((month) => item.start_month <= month &&
-    !data.entries.some((entry) => entry.source_ref === `recurring:${item.id}:${month}`))
+function debtObligations(data: Data, date: string): Obligation[] {
+  return parcelasEmAberto(data, data.debts).map((item) => ({
+    key: `debt:${item.debt.id}:${item.number ?? "unica"}`, kind: "debt" as const, title: item.debt.name,
+    detail: `${item.number ? `Parcela ${item.number} de ${item.total}` : "Dívida"} · vence ${br(item.date)}`,
+    due: item.date, days: daysBetween(date, item.date), amount_cents: item.cents, overdue: item.date < date, debt_id: item.debt.id,
+  }));
+}
+
+/** Despesas fixas ainda sem lançamento, do mês anterior ao próximo. */
+function fixedObligations(data: Data, date: string): Obligation[] {
+  const current = date.slice(0, 7);
+  return data.recurring.flatMap((item) => [addMonths(current, -1), current, addMonths(current, 1)]
+    .filter((month) => item.start_month <= month && !recurringLaunched(data.entries, item.id, month))
     .map((month) => {
       const due = recurrenceDay(month, item.day);
       return {
         key: `fixed:${item.id}:${month}`, kind: "fixed" as const, title: item.name,
-        detail: `Despesa fixa prevista · dia ${item.day}`, due, days: daysBetween(date, due),
-        amount_cents: item.amount_cents, overdue: false,
+        detail: `Despesa fixa · vence ${br(due)}`, due, days: daysBetween(date, due),
+        amount_cents: item.amount_cents, overdue: due < date, recurring_id: item.id,
       };
-    }))
-    // Fixa de dia já passado e não gerada costuma ter sido paga sem registro: não entra.
-    .filter((item) => item.due >= date && item.due <= horizon);
+    }));
 }
 
 /** Distribui o dinheiro conhecido pelas obrigações, na ordem de prioridade. */
@@ -160,10 +180,13 @@ export function assistantPlan(data: Data, date: string, options: { horizonDays?:
   const monthEnd = endOfMonth(date);
   const staleLimit = addDays(date, -STALE_DAYS);
   const visible = data.entries.filter((entry) => entry.status !== "pending_review");
+  const fixed = fixedObligations(data, date);
+  const unconfirmed = fixed.filter((item) => item.overdue).sort(compareObligations);
   const all = [
     ...data.cards.filter((card) => !card.archived_at).flatMap((card) => cardObligations({ ...data, entries: visible }, card, date)),
     ...billObligations(visible, date),
-    ...fixedObligations(data, date, horizon),
+    ...debtObligations({ ...data, entries: visible }, date),
+    ...fixed.filter((item) => !item.overdue),
   ];
   // Muito antigas e sem pagamento registrado: provavelmente pagas fora do app. Pedem confirmação.
   const stale = all.filter((item) => item.overdue && item.due < staleLimit).sort(compareObligations);
@@ -196,7 +219,7 @@ export function assistantPlan(data: Data, date: string, options: { horizonDays?:
     missing: monthAllocations.reduce((sum, item) => sum + item.missing, 0),
     end: monthEnd,
   };
-  const plan: AssistantPlan = { date, horizon, obligations, stale, allocations, accounts, unknownAccounts,
+  const plan: AssistantPlan = { date, horizon, obligations, stale, unconfirmed, allocations, accounts, unknownAccounts,
     available, totalDue, covered, missing: totalDue - covered, month, tips: [] };
   plan.tips = assistantTips(plan);
   return plan;
@@ -207,11 +230,11 @@ const money = (cents: number) => (cents / 100).toLocaleString("pt-BR", { style: 
 export function assistantTips(plan: AssistantPlan): Tip[] {
   const tips: Tip[] = [];
   const lateCards = plan.obligations.filter((item) => item.overdue && item.kind === "card");
-  const lateBills = plan.obligations.filter((item) => item.overdue && item.kind === "bill");
+  const lateBills = plan.obligations.filter((item) => item.overdue && item.kind !== "card");
   if (lateCards.length)
     tips.push({ tone: "danger", text: `${lateCards.length === 1 ? "Uma fatura de cartão está vencida" : `${lateCards.length} faturas de cartão estão vencidas`} (${money(lateCards.reduce((s, i) => s + i.amount_cents, 0))}). Cartão atrasado costuma cobrar juros e multa altos: pague primeiro. Se ela já foi paga, toque em “Já paguei”.` });
   if (lateBills.length)
-    tips.push({ tone: "warning", text: `${lateBills.length} conta(s) a pagar passaram do vencimento. Confira se já foram pagas e marque como pagas para o plano ficar certo.` });
+    tips.push({ tone: "warning", text: `${lateBills.length} conta(s) ou parcela(s) passaram do vencimento. Confira se já foram pagas e registre o pagamento para o plano ficar certo.` });
   const soon = plan.obligations.find((item) => !item.overdue && item.days <= 3);
   if (soon)
     tips.push({ tone: "warning", text: `${soon.title} vence ${soon.days === 0 ? "hoje" : soon.days === 1 ? "amanhã" : `em ${soon.days} dias`} (${money(soon.amount_cents)}).` });
@@ -225,6 +248,8 @@ export function assistantTips(plan: AssistantPlan): Tip[] {
     tips.push({ tone: "info", text: `Depois das reservas sobram ${money(free)}. Pode virar meta ou caixinha — ou adiantar a próxima fatura.` });
   if (plan.unknownAccounts.length)
     tips.push({ tone: "info", text: `${plan.unknownAccounts.length} conta(s) sem saldo informado não entram na conta. Confira o saldo em “Contas e dívidas” para o plano ficar mais preciso.` });
+  if (plan.unconfirmed.length)
+    tips.push({ tone: "warning", text: `${plan.unconfirmed.length} despesa(s) fixa(s) passaram do dia sem nenhum registro (${money(plan.unconfirmed.reduce((sum, item) => sum + item.amount_cents, 0))}). Diga abaixo se já foram pagas.` });
   if (plan.stale.length)
     tips.push({ tone: "info", text: `${plan.stale.length} fatura(s) ou conta(s) antiga(s) estão sem pagamento registrado. Confirme abaixo para elas pararem de aparecer.` });
   return tips;

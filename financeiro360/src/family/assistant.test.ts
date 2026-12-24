@@ -1,3 +1,4 @@
+import { demoData } from "./demo.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { allocate, assistantPlan, compareObligations, type Obligation } from "./assistant.ts";
@@ -63,4 +64,62 @@ test("a conta que paga sozinha e sobra menos é a escolhida", () => {
   const [result] = allocate([ob], [{ account: account("grande", 90000), cents: 90000 }, { account: account("pequena", 1200), cents: 1200 }]);
   assert.equal(result.sources[0].account.id, "pequena");
   assert.ok(compareObligations({ ...ob, overdue: true, kind: "bill" }, { ...ob, due: "2026-01-01" }) < 0);
+});
+
+const semMovimento = () => {
+  const data = demoData();
+  data.entries = []; data.recurring = []; data.debts = []; data.invoice_alignments = [];
+  return data;
+};
+const fixa = (data: ReturnType<typeof demoData>, day: number, start = "2026-12") => ({
+  id: "fixa", home_id: data.home.id, owner_id: data.home.owner_id, shared: true, name: "Aluguel",
+  amount_cents: 80000, category: "Moradia", area: "household", day, start_month: start,
+});
+const gasto = (extra: Record<string, unknown>) => ({
+  id: crypto.randomUUID(), home_id: "h", owner_id: "o", shared: true, description: "Teste", amount_cents: 10000,
+  date: "2026-12-21", due_date: null, kind: "expense", category: "Outros", area: "household", status: "paid",
+  payment: "cash", card_id: null, account_id: null, target_account_id: null, debt_id: null, installments: 1,
+  invoice_month: null, source_ref: null, ...extra,
+}) as unknown as ReturnType<typeof demoData>["entries"][number];
+
+test("despesa fixa gerada pelo banco (recurring_id) conta uma vez só", () => {
+  const data = semMovimento();
+  data.recurring = [fixa(data, 28)];
+  assert.equal(assistantPlan(data, "2026-12-24", { horizonDays: 7 }).totalDue, 80000);
+  data.entries = [gasto({ amount_cents: 80000, status: "pending", date: "2026-12-28", due_date: "2026-12-28", recurring_id: "fixa", recurring_month: "2026-12" })];
+  const plan = assistantPlan(data, "2026-12-24", { horizonDays: 7 });
+  assert.equal(plan.totalDue, 80000);
+  assert.equal(plan.obligations[0].kind, "bill");
+});
+
+test("despesa fixa cujo dia passou vira pergunta, sem entrar no total", () => {
+  const data = semMovimento();
+  data.recurring = [fixa(data, 28)];
+  const plan = assistantPlan(data, "2026-12-29", { horizonDays: 2 });
+  assert.equal(plan.totalDue, 0);
+  assert.deepEqual(plan.unconfirmed.map((item) => [item.due, item.amount_cents]), [["2026-12-28", 80000]]);
+  // Na virada do mês ela continua lá, até alguém responder.
+  assert.deepEqual(assistantPlan(data, "2027-01-02", { horizonDays: 2 }).unconfirmed.map((item) => item.due), ["2026-12-28"]);
+  data.entries = [gasto({ recurring_id: "fixa", recurring_month: "2026-12" })];
+  assert.equal(assistantPlan(data, "2026-12-29", { horizonDays: 2 }).unconfirmed.length, 0);
+});
+
+test("parcela de empréstimo entra no plano e sai quando é paga", () => {
+  const data = semMovimento();
+  data.debts = [{ id: "emp", home_id: data.home.id, owner_id: data.home.owner_id, shared: true, name: "Empréstimo", creditor: "Banco",
+    balance_cents: 100000, due_date: null, area: "household", installment_count: 2, installment_cents: 50000, first_due_date: "2027-01-05" }];
+  const plan = assistantPlan(data, "2026-12-24");
+  assert.deepEqual(plan.obligations.map((item) => [item.kind, item.due, item.amount_cents]), [["debt", "2027-01-05", 50000]]);
+  data.entries = [gasto({ kind: "debt_payment", debt_id: "emp", debt_installment_number: 1, amount_cents: 20000 })];
+  assert.equal(assistantPlan(data, "2026-12-24").totalDue, 30000);
+  data.entries.push(gasto({ kind: "debt_payment", debt_id: "emp", debt_installment_number: 1, amount_cents: 30000 }));
+  assert.equal(assistantPlan(data, "2026-12-24").totalDue, 0);
+});
+
+test("fatura muito antiga sem pagamento continua na lista de antigas", () => {
+  const data = semMovimento();
+  const card = { ...data.cards[0], closing_day: 10, due_day: 17, archived_at: null };
+  data.cards = [card];
+  data.entries = [gasto({ payment: "card", card_id: card.id, date: "2025-11-05" })];
+  assert.deepEqual(assistantPlan(data, "2026-12-24").stale.map((item) => [item.due, item.amount_cents]), [["2025-11-17", 10000]]);
 });

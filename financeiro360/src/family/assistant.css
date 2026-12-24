@@ -83,6 +83,7 @@
 .aj-amount { font-size: 18px; white-space: nowrap; }
 .aj-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; margin-right: 6px; background: var(--aj-info-soft); color: #135fe7; }
 .aj-tag-bill { background: var(--aj-soon-soft); color: var(--aj-soon); }
+.aj-tag-debt { background: var(--aj-soon-soft); color: var(--aj-soon); }
 .aj-tag-fixed { background: var(--f360-border, #e1e8f3); color: var(--f360-subtle, #60718c); }
 .aj-bar { height: 8px; border-radius: 99px; background: var(--aj-late-soft); margin: 10px 0 8px; overflow: hidden; }
 .aj-bar b { display: block; height: 100%; border-radius: inherit; background: var(--aj-ok); transition: width .5s ease; }

@@ -7,11 +7,19 @@ import {
   type Entry,
   balance,
   validateEntry,
+  normalizeCardStatus,
+  recurringLaunched,
   entryVisibleTo,
 } from "./model.ts";
 import { demoData, ADMIN, MEMBER } from "./demo.ts";
 import { defaultPreferences, normalizePreferences, type Preferences } from "./preferences.ts";
 import { invoiceMonth } from "../logic.ts";
+/** Falha de transporte (sem internet, servidor fora do ar), diferente de uma recusa do banco. */
+export function isNetworkError(error: { name?: string; message?: string; status?: number; code?: string }) {
+  if (error.name === "AuthRetryableFetchError") return true;
+  if (typeof error.status === "number" && (error.status >= 500 || error.status === 429)) return true;
+  return !error.code && /failed to fetch|fetch failed|networkerror|load failed|network request failed/i.test(error.message || "");
+}
 export class FamilyAPI {
   client: ReturnType<typeof createSupabaseClient> | null = null;
   demo = false;
@@ -22,6 +30,10 @@ export class FamilyAPI {
   preferences: Preferences = defaultPreferences();
   preferencesRevision = 0;
   privateNotes: Array<{ id: string; text: string; done_at: string | null }> = [];
+  /** A última gravação deu certo, mas a leitura seguinte falhou: a tela está atrás do banco. */
+  outdated = false;
+  private loadTurn = 0;
+  private unsent: { content: string; id: string } | null = null;
   constructor() {
     const url = import.meta.env.VITE_SUPABASE_URL,
       key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -37,6 +49,8 @@ export class FamilyAPI {
   async restore() {
     if (!this.client) return false;
     const { data, error } = await this.client.auth.getUser();
+    if (error && isNetworkError(error))
+      throw Error("Sem conexão com o banco agora. Você continua conectado neste aparelho: atualize a página quando a internet voltar.");
     if (error || !data.user) return false;
     this.userId = data.user.id;
     await this.load();
@@ -86,8 +100,16 @@ export class FamilyAPI {
     this.userId = this.userId === ADMIN ? MEMBER : ADMIN;
     return this.load();
   }
+  /** Lê tudo do banco e troca os dados da tela. */
   async load() {
-    if (this.demo) {
+    if (!this.demo) {
+      const turn = ++this.loadTurn;
+      const next = await this.fetchAll();
+      // Uma leitura mais nova já começou: esta resposta pode estar velha.
+      if (turn === this.loadTurn) this.apply(next);
+      return;
+    }
+    {
       const d = structuredClone(this.demoStore!);
       const admin = this.userId === ADMIN;
       for (const key of [
@@ -124,8 +146,59 @@ export class FamilyAPI {
       this.preferences = this.demoPreferences.get(this.userId) || defaultPreferences();
       this.preferencesRevision = 0;
       this.privateNotes = [];
-      return;
     }
+  }
+  /**
+   * Depois de gravar. Se só a leitura falhar, a gravação continua valendo: nunca
+   * vira erro de salvamento, para ninguém salvar de novo e duplicar.
+   */
+  private async reload() {
+    if (this.demo) return this.load();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    // Internet ruim não pode prender a tela: depois de 4 s segue, e a atualização vem em segundo plano.
+    const limit = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(Error("Leitura demorada")), 4000); });
+    try {
+      await Promise.race([this.load(), limit]);
+    } catch {
+      this.loadTurn++;
+      this.outdated = true;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  /**
+   * Atualização em segundo plano. `accept` é consultado depois da resposta: se a
+   * pessoa começou a digitar ou salvar nesse meio-tempo, o resultado é descartado.
+   */
+  async refresh(accept: () => boolean): Promise<"changed" | "same" | "skipped" | "offline" | "expired"> {
+    if (this.demo || !this.client || !this.data) return "skipped";
+    const turn = ++this.loadTurn;
+    try {
+      const next = await this.fetchAll();
+      if (turn !== this.loadTurn || !accept()) return "skipped";
+      const before = JSON.stringify([this.data, this.preferences, this.privateNotes]);
+      this.apply(next);
+      return before === JSON.stringify([this.data, this.preferences, this.privateNotes]) ? "same" : "changed";
+    } catch {
+      return (await this.accessLost()) ? "expired" : "offline";
+    }
+  }
+  /** Só confirma a perda de acesso com resposta clara do servidor; falha de rede não conta. */
+  private async accessLost() {
+    const { data, error } = await this.client!.auth.getUser();
+    if (error) return !isNetworkError(error);
+    const member = await this.client!.from("fin_members").select("user_id")
+      .eq("user_id", data.user.id).eq("active", true).limit(1).maybeSingle();
+    return !member.error && !member.data;
+  }
+  private apply(next: Awaited<ReturnType<FamilyAPI["fetchAll"]>>) {
+    this.preferences = next.preferences;
+    this.preferencesRevision = next.preferencesRevision;
+    this.privateNotes = next.privateNotes;
+    this.data = next.data;
+    this.outdated = false;
+  }
+  private async fetchAll() {
     if (!this.client) throw Error("Banco indisponível.");
     const mem = await this.client
       .from("fin_members")
@@ -173,6 +246,7 @@ export class FamilyAPI {
             .select("*")
             .eq("home_id", hid)
             .order("created_at", { ascending: false })
+            .order("id")
             .limit(100);
         const rows: Record<string, unknown>[] = [];
         for (let offset = 0; ; offset += 500) {
@@ -196,8 +270,7 @@ export class FamilyAPI {
       .maybeSingle();
     if (preference.error)
       throw Error("Não foi possível carregar sua aparência pessoal. Tente atualizar.");
-    this.preferences = normalizePreferences(preference.data || {});
-    this.preferencesRevision = preference.data?.revision || 0;
+    let privateNotes: FamilyAPI["privateNotes"] = [];
     // fin_inbox is private per owner via RLS; never load or display it for other members.
     if (mem.data.role === "admin") {
       const notes = await this.client.from("fin_inbox")
@@ -207,11 +280,9 @@ export class FamilyAPI {
         .order("created_at", { ascending: false })
         .limit(20);
       // An optional private note must never block access to the financial app.
-      this.privateNotes = notes.error ? [] : (notes.data || []);
-    } else {
-      this.privateNotes = [];
+      privateNotes = notes.error ? [] : (notes.data || []);
     }
-    this.data = {
+    const data = {
       home: results[0].data![0],
       members: results[1].data!,
       accounts: results[2].data!,
@@ -230,6 +301,12 @@ export class FamilyAPI {
       account_balance_checks: results[15].data!,
       category_presets: results[16].data!,
     } as Data;
+    return {
+      data,
+      privateNotes,
+      preferences: normalizePreferences(preference.data || {}),
+      preferencesRevision: (preference.data?.revision as number) || 0,
+    };
   }
   async savePreferences(next: Partial<Preferences>) {
     const settings = normalizePreferences({ ...this.preferences, ...next });
@@ -274,7 +351,7 @@ export class FamilyAPI {
         p_cutoff: cutoffOn, p_total: totalCents, p_note: note });
       if (error) throw Error(error.message);
     }
-    await this.load();
+    await this.reload();
   }
   async setAlignmentException(alignmentId: string, entryId: string, countAfter: boolean) {
     const alignment = this.data!.invoice_alignments.find((item) => item.id === alignmentId && item.active);
@@ -294,7 +371,7 @@ export class FamilyAPI {
           owner_id: alignment.owner_id, alignment_id: alignmentId, entry_id: entryId, count_after: countAfter });
       if (result.error) throw Error(result.error.message);
     }
-    await this.load();
+    await this.reload();
   }
   async mergeCards(sourceId: string, targetId: string) {
     const source = this.data!.cards.find((item) => item.id === sourceId);
@@ -313,7 +390,7 @@ export class FamilyAPI {
       const { error } = await this.client!.rpc("fin_merge_cards", { p_source: sourceId, p_target: targetId });
       if (error) throw Error(error.message);
     }
-    await this.load();
+    await this.reload();
   }
   async save(collection: keyof Data, record: Record<string, unknown>) {
     const base = collection === "pantry" || collection === "shopping"
@@ -330,6 +407,7 @@ export class FamilyAPI {
     if (collection === "entries" && this.me?.role === "member" && payload.area !== "personal")
       payload.shared = true;
     if (collection === "entries") {
+      Object.assign(payload, normalizeCardStatus(payload as unknown as Entry));
       const entry = validateEntry(payload as unknown as Entry);
       if (entry.debt_installment_number != null) {
         const debt = this.data!.debts.find((item) => item.id === entry.debt_id);
@@ -370,15 +448,29 @@ export class FamilyAPI {
       }
       if (index >= 0) list[index] = { ...list[index], ...payload };
       else list.push({ id: crypto.randomUUID(), ...payload });
-      await this.load();
+      await this.reload();
       return;
     }
-    const { error } = record.id
+    // Se a resposta de uma inclusão se perder no caminho, a nova tentativa com o mesmo
+    // conteúdo usa o mesmo id: o banco recusa a segunda cópia em vez de duplicar.
+    const content = JSON.stringify([collection, payload]);
+    const newId = this.unsent?.content === content ? this.unsent.id : crypto.randomUUID();
+    const { error, count } = record.id
       ? await this.client!.from("fin_" + collection)
-          .update(record)
+          .update(record, { count: "exact" })
           .eq("id", record.id)
           .eq("home_id", this.data!.home.id)
-      : await this.client!.from("fin_" + collection).insert(payload);
+      : { count: null, error: await this.insertOnce("fin_" + collection, { ...payload, id: newId }) };
+    if (!record.id) this.unsent = error && isNetworkError(error) ? { content, id: newId } : null;
+    if (error && isNetworkError(error))
+      throw Error("Sem conexão: não deu para confirmar se foi salvo. Tente de novo quando a internet voltar; o app não vai duplicar.");
+    if (count === 0) {
+      await this.reload();
+      const exists = (this.data![collection] as unknown as { id: string }[]).some((item) => item.id === record.id);
+      throw Error(exists
+        ? "Nada foi salvo: você não tem permissão para esta alteração."
+        : "Nada foi salvo: este registro foi excluído ou deixou de ser compartilhado com você.");
+    }
     if (error)
       throw Error(
         error.code === "42501"
@@ -387,7 +479,12 @@ export class FamilyAPI {
             ? "Este registro tem vínculos. Confira as contas, cartões e lançamentos."
             : error.message,
       );
-    await this.load();
+    await this.reload();
+  }
+  /** Inclui e trata "este id já existe" como sucesso: é a mesma inclusão, já gravada antes. */
+  private async insertOnce(table: string, row: Record<string, unknown>) {
+    const { error } = await this.client!.from(table).insert(row);
+    return error?.code === "23505" && error.message.includes(`${table}_pkey`) ? null : error;
   }
   async share(collection: keyof Data, id: string, shared: boolean) {
     if (this.me.role !== "admin") {
@@ -406,18 +503,20 @@ export class FamilyAPI {
         list.findIndex((x) => x.id === id),
         1,
       );
-      await this.load();
+      await this.reload();
       return;
     }
-    const { error } = await this.client!.from("fin_" + collection)
-      .delete()
+    const { error, count } = await this.client!.from("fin_" + collection)
+      .delete({ count: "exact" })
       .eq("id", id)
       .eq("home_id", this.data!.home.id);
     if (error)
       throw Error(
         "Não foi possível excluir. Verifique se há registros vinculados.",
       );
-    await this.load();
+    await this.reload();
+    if (count === 0 && (this.data![collection] as unknown as { id: string }[]).some((item) => item.id === id))
+      throw Error("Nada foi excluído: você não tem permissão para apagar este registro.");
   }
   async member(input: {
     email?: string;
@@ -436,7 +535,7 @@ export class FamilyAPI {
         if (input.active !== undefined) m.active = input.active;
       } else
         throw Error("Criação de conta real disponível após ativar o banco.");
-      await this.load();
+      await this.reload();
       return;
     }
     const { data, error } = await this.client!.functions.invoke(
@@ -445,7 +544,7 @@ export class FamilyAPI {
     );
     if (error || data?.error)
       throw Error(data?.error || "Não foi possível administrar o usuário.");
-    await this.load();
+    await this.reload();
   }
   async password(current: string, password: string) {
     if (password.length < 8) throw Error("Use ao menos 8 caracteres.");
@@ -465,7 +564,7 @@ export class FamilyAPI {
       throw Error(
         "Senha alterada. Entre novamente para concluir a atualização.",
       );
-    await this.load();
+    await this.reload();
   }
   async upload(
     file: File,
@@ -504,7 +603,7 @@ export class FamilyAPI {
       await this.client!.from("fin_documents").delete().eq("id", id);
       throw Error("Upload não concluído. Tente novamente.");
     }
-    await this.load();
+    await this.reload();
   }
   async download(doc: Document) {
     const { data, error } = await this.client!.storage.from(
@@ -551,7 +650,7 @@ export class FamilyAPI {
           p.updated_at = new Date().toISOString();
         }
       }
-      await this.load();
+      await this.reload();
       return;
     }
     const { error } = await this.client!.rpc("fin_complete_purchase", {
@@ -564,20 +663,20 @@ export class FamilyAPI {
       throw Error(
         "Compra não concluída. Confira as permissões e atualize a lista.",
       );
-    await this.load();
+    await this.reload();
   }
   async setBudget(budget_cents: number, name: string) {
     if (this.demo) {
       this.demoStore!.home.budget_cents = budget_cents;
       this.demoStore!.home.name = name;
-      await this.load();
+      await this.reload();
       return;
     }
     const { error } = await this.client!.from("fin_homes")
       .update({ budget_cents, name })
       .eq("id", this.data!.home.id);
     if (error) throw Error("Não foi possível salvar o planejamento.");
-    await this.load();
+    await this.reload();
   }
 
   async importEntries(rows: Partial<Entry>[]) {
@@ -593,7 +692,7 @@ export class FamilyAPI {
       this.demoStore!.entries.push(
         ...payload.map((p) => ({ ...p, id: crypto.randomUUID() })),
       );
-      await this.load();
+      await this.reload();
       return;
     }
     const r = await this.client!.from("fin_entries").insert(payload);
@@ -601,14 +700,13 @@ export class FamilyAPI {
       throw Error(
         "Importação não concluída. Nenhum registro deste lote foi adicionado.",
       );
-    await this.load();
+    await this.reload();
   }
   async planMonth(month: string) {
     if (this.demo) {
       const d = this.demoStore!;
       for (const r of d.recurring.filter((r) => r.start_month <= month)) {
-        const key = `recurring:${r.id}:${month}`;
-        if (d.entries.some((e) => e.source_ref === key)) continue;
+        if (recurringLaunched(d.entries, r.id, month)) continue;
         const last = new Date(
           Number(month.slice(0, 4)),
           Number(month.slice(5)),
@@ -632,7 +730,9 @@ export class FamilyAPI {
           debt_id: null,
           installments: 1,
           invoice_month: null,
-          source_ref: key,
+          source_ref: null,
+          recurring_id: r.id,
+          recurring_month: month,
         });
       }
       return;
@@ -642,11 +742,14 @@ export class FamilyAPI {
       m: month,
     });
     if (r.error) throw Error("Não foi possível gerar as contas do mês.");
-    await this.load();
+    await this.reload();
   }
   async logout() {
     if (this.client && !this.demo)
       await this.client.auth.signOut({ scope: "local" });
+    this.loadTurn++;
+    this.outdated = false;
+    this.unsent = null;
     this.data = null;
     this.userId = "";
     this.demo = false;

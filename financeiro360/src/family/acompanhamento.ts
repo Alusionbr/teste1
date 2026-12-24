@@ -168,20 +168,13 @@ export interface DividasDoMes {
   saldoDesconhecido: number;
 }
 
-/**
- * O que vence no mês: faturas de cartão ainda abertas e parcelas de dívidas/empréstimos
- * que não foram pagas. `dividas` já deve vir filtrada para o que a pessoa pode ver.
- */
-export function dividasDoMes(data: Data, dividas: Debt[], month: string): DividasDoMes {
-  const faturas = activeCards(data)
-    .map((card) => ({ card, cents: invoice(data, card, cycleForDueMonth(card, month)).remaining }))
-    .filter((item) => item.cents > 0);
+/** Parcelas de dívidas que ainda não foram pagas, em qualquer mês. Usada pelo Início e pelo Ajudante. */
+export function parcelasEmAberto(data: Pick<Data, "entries">, dividas: Debt[]): ParcelaDeDivida[] {
   const parcelas: ParcelaDeDivida[] = [];
   for (const debt of dividas) {
     if (debt.installment_count && debt.first_due_date && debt.installment_cents) {
       for (let index = 0; index < debt.installment_count; index++) {
         const date = vencimentoDaParcela(debt.first_due_date, index);
-        if (!date.startsWith(month)) continue;
         const number = index + 1;
         const pago = data.entries
           .filter((entry) => entry.kind === "debt_payment" && entry.debt_id === debt.id && entry.status === "paid" &&
@@ -190,11 +183,23 @@ export function dividasDoMes(data: Data, dividas: Debt[], month: string): Divida
         const cents = Math.max(0, debt.installment_cents - pago);
         if (cents > 0) parcelas.push({ debt, number, total: debt.installment_count, date, cents });
       }
-    } else if (debt.due_date?.startsWith(month)) {
+    } else if (debt.due_date) {
       const restante = debtRemaining(debt, data.entries);
       if (restante && restante > 0) parcelas.push({ debt, number: null, total: null, date: debt.due_date, cents: restante });
     }
   }
+  return parcelas;
+}
+
+/**
+ * O que vence no mês: faturas de cartão ainda abertas e parcelas de dívidas/empréstimos
+ * que não foram pagas. `dividas` já deve vir filtrada para o que a pessoa pode ver.
+ */
+export function dividasDoMes(data: Data, dividas: Debt[], month: string): DividasDoMes {
+  const faturas = activeCards(data)
+    .map((card) => ({ card, cents: invoice(data, card, cycleForDueMonth(card, month)).remaining }))
+    .filter((item) => item.cents > 0);
+  const parcelas = parcelasEmAberto(data, dividas).filter((item) => item.date.startsWith(month));
   parcelas.sort((a, b) => a.date.localeCompare(b.date) || a.debt.name.localeCompare(b.debt.name, "pt-BR"));
   const saldos = dividas.map((debt) => debtRemaining(debt, data.entries));
   const faturasCents = faturas.reduce((sum, item) => sum + item.cents, 0);
