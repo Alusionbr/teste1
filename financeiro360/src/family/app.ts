@@ -8,6 +8,9 @@ import "./money-routes.css";
 import "./detalhe-saldo.css";
 import "./acompanhamento.css";
 import "./estilos.css";
+import "./auditoria.css";
+import { dataComSemana } from "./auditoria.ts";
+import { telaAuditoria } from "./auditoria-tela.ts";
 import { mountMoneyRoutes, newRouteState, type MoneyRouteState } from "./money-routes.ts";
 import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
 import { assistantPlan, type Allocation, type Obligation } from "./assistant.ts";
@@ -95,6 +98,7 @@ let page = "overview",
   cardOwnerFilter = "all",
   cardStatusFilter: "all" | "open" | "paid" = "all",
   analysisPeriod: "weekly" | "monthly" | "yearly" = "monthly",
+  auditPeriod: "month" | "3m" | "all" = "3m",
   lastUpdatedAt: Date | null = null,
   editId = "",
   modal = "",
@@ -148,6 +152,7 @@ const icon = (name: string) => {
     analysis: "M4 20V11 M10 20V5 M16 20v-8 M22 20v-13 M2 20h20",
     categories: "M4 5h16 M4 12h11 M4 19h16 M18 10l3 3-3 3",
     palette: "M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.6-.3-1-.6-1.4-.4-.4-.4-1.3.5-1.3H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01",
+    auditoria: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14z M16 16l5 5 M8 11l2 2 4-4",
     assistant: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ? `<path d="${paths[name]}"/>` : '<circle cx="12" cy="12" r="9"/>'}</svg>`;
@@ -157,6 +162,7 @@ const nav = [
   ["assistant", "Ajudante"],
   ["entries", "Dinheiro"],
   ["analysis", "Análises"],
+  ["auditoria", "Auditoria e insights"],
   ["shopping", "Compras"],
   ["pantry", "Casa"],
   ["settings", "Perfil"],
@@ -428,7 +434,7 @@ function recentActivity() {
   if (!entries.length) return '<p class="fine">Seus lançamentos recentes aparecerão aqui.</p>';
   return `<div class="activity-list">${entries.map((entry) => {
     const changed = entry.updated_at || entry.created_at;
-    return `<article class="activity-row"><div><strong>${esc(entry.description)}</strong><small>Compra em ${dateShort(entry.date)} · registrado ${changed ? new Date(changed).toLocaleString("pt-BR") : "sem data"}</small></div>${button("open-entry-month", "Ver lançamento", "text-button", `data-id="${entry.id}"`)}</article>`;
+    return `<article class="activity-row"><div><strong>${esc(entry.description)}</strong><small>Compra em ${dataComSemana(entry.date)} · registrado ${changed ? new Date(changed).toLocaleString("pt-BR") : "sem data"}</small></div>${button("open-entry-month", "Ver lançamento", "text-button", `data-id="${entry.id}"`)}</article>`;
   }).join("")}</div>`;
 }
 function categoryDonut(groups: Array<{ name: string; total: number }>, spending: number) {
@@ -519,7 +525,7 @@ function entryList(rows: Entry[]) {
     const canManage = (admin() || own(entry)) && api.allowed("entries");
     const entryActions = `${share("entries", entry)}${invoiceMonthLabel && card ? button("entry-invoice", `Ver ${invoiceTitle(card, invoiceMonthLabel).replace("Fatura", "fatura")}`, "text-button", `data-id="${entry.id}"`) : ""}${canManage && expenseNeedsBankLink(entry) ? button("link-expense-account", "Vincular conta", "text-button", `data-id="${esc(entry.id)}"`) : ""}${canManage ? button("edit-entry", "Editar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${entry.status === "pending_review" && canManage ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${entry.id}"`) : ""}${canManage ? deleteButton("entries", entry.id) : ""}`;
     const state = entry.status === "pending_review" ? "Em revisão" : entry.status === "pending" ? "A pagar" : entry.payment === "card" ? "No cartão" : "Confirmado";
-    return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${entry.date.split("-").reverse().join("/")}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
+    return `<article class="record money-record"><span class="record-icon ${entry.kind === "income" ? "income" : entry.kind === "expense" ? "expense" : "movement"}">${icon(entry.payment === "card" ? "cards" : entry.kind === "income" ? "accounts" : "entries")}</span><div class="record-info"><div class="record-title-line"><strong>${esc(entry.description)}</strong><span class="record-kind">${kindNames[entry.kind]}</span></div><small>${dataComSemana(entry.date)}${entry.payee ? ` · ${esc(entry.payee)}` : ""} · ${esc(entry.category)}${entry.subcategory ? ` / ${esc(entry.subcategory)}` : ""}${invoiceMonthLabel ? ` · ${esc(card!.name)} (${invoiceMonthLabel.split("-").reverse().join("/")})` : ""}</small><span class="record-owner">${esc(names(entry.owner_id))} · ${{ household: "Casa", personal: "Pessoal", business: "Empresa" }[entry.area]}</span></div><div class="record-value"><strong class="${entry.kind === "income" ? "positive" : entry.kind === "expense" ? "negative" : ""}">${entry.kind === "income" ? "+" : entry.kind === "expense" ? "−" : ""}${brl(entry.amount_cents)}</strong><small class="record-state ${entry.status}">${state}${entry.installments > 1 ? ` · ${entry.installments}x` : ""}</small></div>${entry.status === "pending" && canManage && api.allowed("payments") ? button("paid", "Marcar pago", "secondary record-pay", `data-id="${entry.id}"`) : ""}<details class="record-menu"><summary aria-label="Opções de ${esc(entry.description)}">•••</summary><div class="record-menu-pop">${entryActions}</div></details></article>`;
   }).join("")}</div>`;
 }
 function flowChart(points: FlowPoint[], title: string) {
@@ -541,6 +547,20 @@ function spendingDonut(groups: ReturnType<typeof spendingGroups>) {
   });
   return `<div class="spending-donut" style="background:conic-gradient(${stops.join(",")})"><span><small>Total de gastos</small><strong>${brl(total)}</strong></span></div>`;
 }
+function auditoriaPage() {
+  return telaAuditoria(api.data!, {
+    hoje: today(),
+    mes: month,
+    periodo: auditPeriod,
+    nomeMes: monthName,
+    esc,
+    brl,
+    button,
+    icon,
+    nome: names,
+    podeEditar: (entry) => (admin() || own(entry)) && api.allowed("entries"),
+  });
+}
 function analysis() {
   const data = api.data!;
   const year = month.slice(0, 4);
@@ -551,7 +571,7 @@ function analysis() {
   const points = analysisPeriod === "weekly" ? weeklyFinancialSeries(data, weekAnchor) : financialSeries(data, month, analysisPeriod);
   const heading = analysisPeriod === "weekly" ? rangeLabel("weekly") : analysisPeriod === "monthly" ? month.split("-").reverse().join("/") : year;
   const title = analysisPeriod === "weekly" ? "Esta semana" : analysisPeriod === "monthly" ? "Este mês" : "Este ano";
-  return `<section class="page-intro"><div><h2>Entenda o ritmo da casa.</h2><p>Compare o que entrou, o que foi pago e onde os gastos aconteceram.</p></div><div class="period-switch" role="group" aria-label="Período dos gráficos">${button("analysis-period", "Semana", analysisPeriod === "weekly" ? "active" : "", 'data-period="weekly"')}${button("analysis-period", "Mês a mês", analysisPeriod === "monthly" ? "active" : "", 'data-period="monthly"')}${button("analysis-period", "Ano a ano", analysisPeriod === "yearly" ? "active" : "", 'data-period="yearly"')}</div></section>${analysisPeriod === "weekly" ? periodControls("weekly", true) : analysisPeriod === "monthly" ? periodControls("monthly", true) : ""}<section class="analysis-summary"><article class="analysis-total received"><span>Recebido · ${esc(heading)}</span><strong>${brl(totals.received)}</strong><small>Receitas confirmadas</small></article><article class="analysis-total paid"><span>Pago</span><strong>${brl(totals.paid)}</strong><small>Saídas confirmadas das contas</small></article><article class="analysis-total spending"><span>Gastos lançados</span><strong>${brl(totals.spending)}</strong><small>Valor integral das compras</small></article></section>${flowChart(points, analysisPeriod === "weekly" ? "Dia a dia · semana selecionada" : analysisPeriod === "monthly" ? "Últimos 12 meses" : "Últimos 5 anos")}<div class="analysis-breakdown"><section class="panel"><div class="panel-title"><div><span class="eyebrow">COMPOSIÇÃO DOS GASTOS</span><h3>Por categoria · ${esc(title)}</h3></div></div>${spendingDonut(groups)}</section><section class="panel"><div class="panel-title"><div><span class="eyebrow">CLASSIFICAÇÃO</span><h3>Categorias e subcategorias</h3></div>${button("nav", "Gerenciar", "text-button", 'data-page="categories"')}</div>${groups.length ? groups.map((group, index) => `<details class="analysis-category"><summary><span><i style="background:var(--chart-${index % 4})"></i>${esc(group.name)}</span><strong>${brl(group.total)}</strong></summary><div>${group.subcategories.map(([name, value]) => `<p class="detail-line">${esc(name)} <strong>${brl(value)}</strong></p>`).join("")}</div></details>`).join("") : '<p class="fine">Sem gastos nesse período. Escolha outra semana ou mês, ou registre um gasto.</p>'}</section></div>`;
+  return `<section class="page-intro"><div><h2>Entenda o ritmo da casa.</h2><p>Compare o que entrou, o que foi pago e onde os gastos aconteceram.</p>${button("nav", "Ver auditoria e insights", "text-button", 'data-page="auditoria"')}</div><div class="period-switch" role="group" aria-label="Período dos gráficos">${button("analysis-period", "Semana", analysisPeriod === "weekly" ? "active" : "", 'data-period="weekly"')}${button("analysis-period", "Mês a mês", analysisPeriod === "monthly" ? "active" : "", 'data-period="monthly"')}${button("analysis-period", "Ano a ano", analysisPeriod === "yearly" ? "active" : "", 'data-period="yearly"')}</div></section>${analysisPeriod === "weekly" ? periodControls("weekly", true) : analysisPeriod === "monthly" ? periodControls("monthly", true) : ""}<section class="analysis-summary"><article class="analysis-total received"><span>Recebido · ${esc(heading)}</span><strong>${brl(totals.received)}</strong><small>Receitas confirmadas</small></article><article class="analysis-total paid"><span>Pago</span><strong>${brl(totals.paid)}</strong><small>Saídas confirmadas das contas</small></article><article class="analysis-total spending"><span>Gastos lançados</span><strong>${brl(totals.spending)}</strong><small>Valor integral das compras</small></article></section>${flowChart(points, analysisPeriod === "weekly" ? "Dia a dia · semana selecionada" : analysisPeriod === "monthly" ? "Últimos 12 meses" : "Últimos 5 anos")}<div class="analysis-breakdown"><section class="panel"><div class="panel-title"><div><span class="eyebrow">COMPOSIÇÃO DOS GASTOS</span><h3>Por categoria · ${esc(title)}</h3></div></div>${spendingDonut(groups)}</section><section class="panel"><div class="panel-title"><div><span class="eyebrow">CLASSIFICAÇÃO</span><h3>Categorias e subcategorias</h3></div>${button("nav", "Gerenciar", "text-button", 'data-page="categories"')}</div>${groups.length ? groups.map((group, index) => `<details class="analysis-category"><summary><span><i style="background:var(--chart-${index % 4})"></i>${esc(group.name)}</span><strong>${brl(group.total)}</strong></summary><div>${group.subcategories.map(([name, value]) => `<p class="detail-line">${esc(name)} <strong>${brl(value)}</strong></p>`).join("")}</div></details>`).join("") : '<p class="fine">Sem gastos nesse período. Escolha outra semana ou mês, ou registre um gasto.</p>'}</section></div>`;
 }
 function categories() {
   const presets = api.data!.category_presets;
@@ -1519,6 +1539,7 @@ function render() {
     assistant: assistantPage,
     entries,
     analysis,
+    auditoria: auditoriaPage,
     categories,
     cards,
     "invoice-import": invoiceImport,
@@ -1708,6 +1729,11 @@ root.addEventListener("click", (event) => {
   if (["overview-period-current", "entries-period-current", "analysis-period-current"].includes(a)) {
     month = today().slice(0, 7);
     weekAnchor = today();
+    render();
+    return;
+  }
+  if (a === "audit-period") {
+    auditPeriod = b.dataset.period === "month" ? "month" : b.dataset.period === "all" ? "all" : "3m";
     render();
     return;
   }
