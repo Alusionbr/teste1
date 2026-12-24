@@ -9,13 +9,15 @@ import type { ToolActionConfig } from "@/src/config/tool-actions";
 import { captureFrame, convertMedia, inspectMedia, type MediaFormat, type MediaInfo } from "@/src/engines/media";
 import { friendlyError, isAbort } from "@/src/lib/errors";
 import { formatBytes, formatDuration, isVideoFile } from "@/src/lib/files";
+import { formatLimit, formatMinutes, getLimits } from "@/src/lib/limits";
 import { formatTimecode, planVideoFrame, type FramingMode, type Rotation } from "@/src/lib/media-tools";
 import { parseTimecode } from "@/src/lib/ranges";
 import type { Artifact, ProgressUpdate } from "@/src/types";
 
 const FORMATS: MediaFormat[] = ["mp4", "webm", "gif", "mp3", "m4a", "wav"];
 const TARGETS_MB = [8, 16, 25, 50, 100];
-const GIF_SECONDS = 12;
+// Trecho sugerido: GIF longo fica enorme. O máximo está em `gifSeconds`.
+const GIF_START_SECONDS = 12;
 const MB = 1024 * 1024;
 
 /** Aceita "83", "1:23" ou "1:23.5" e só confirma ao sair do campo. */
@@ -67,7 +69,7 @@ export function MediaStudio({ file, config, onReset }: { file: File; config: Too
       .then((value) => {
         if (!current) return;
         setInfo(value);
-        setEnd(Math.floor(Math.min(value.duration, wanted === "gif" ? GIF_SECONDS : value.duration) * 100) / 100);
+        setEnd(Math.floor(Math.min(value.duration, wanted === "gif" ? GIF_START_SECONDS : value.duration) * 100) / 100);
         if (!value.hasVideo) setFormat((previous) => (previous === "mp4" || previous === "webm" || previous === "gif" ? "mp3" : previous));
       })
       .catch((reason) => { if (current) setError(friendlyError(reason, "Não foi possível abrir este arquivo de mídia.")); });
@@ -87,7 +89,7 @@ export function MediaStudio({ file, config, onReset }: { file: File; config: Too
 
   const selectFormat = (next: MediaFormat) => {
     setFormat(next);
-    if (next === "gif" && end - start > GIF_SECONDS) setEnd(Math.min(duration, start + GIF_SECONDS));
+    if (next === "gif" && end - start > getLimits().gifSeconds) setEnd(Math.min(duration, start + GIF_START_SECONDS));
   };
   const changeStart = (value: number) => setStart(Math.min(Math.max(0, value), Math.max(0, end - 0.05)));
   const changeEnd = (value: number) => setEnd(Math.min(duration, Math.max(value, start + 0.05)));
@@ -145,7 +147,7 @@ export function MediaStudio({ file, config, onReset }: { file: File; config: Too
       </div>
 
       <div className="controls-panel">
-        <div className="control-heading"><div><p className="section-kicker">Vídeo e áudio</p><h3>{info ? "Escolha o resultado" : error ? "Arquivo com problema" : "Lendo arquivo…"}</h3></div>{info && <span>Até {Math.round((format === "gif" ? Math.min(250 * MB, info.maxBytes) : info.maxBytes) / MB)} MB · {format === "gif" ? `trecho de ${GIF_SECONDS} s` : `${Math.round(info.maxSeconds / 60)} min`}</span>}</div>
+        <div className="control-heading"><div><p className="section-kicker">Vídeo e áudio</p><h3>{info ? "Escolha o resultado" : error ? "Arquivo com problema" : "Lendo arquivo…"}</h3></div>{info && <span>Até {formatLimit(info.maxBytes)} · {format === "gif" ? `trecho de ${getLimits().gifSeconds} s` : formatMinutes(info.maxSeconds)}</span>}</div>
 
         {info && <>
           <label className="field"><span>Formato de saída</span><select value={format} onChange={(event) => selectFormat(event.target.value as MediaFormat)}>
@@ -159,7 +161,7 @@ export function MediaStudio({ file, config, onReset }: { file: File; config: Too
             <label><span>Início</span><input type="range" min="0" max={duration} step="0.01" value={start} onChange={(event) => changeStart(Number(event.target.value))} /></label>
             <label><span>Fim</span><input type="range" min="0" max={duration} step="0.01" value={end} onChange={(event) => changeEnd(Number(event.target.value))} /></label>
           </div>
-          <p className="capability-note">Trecho de {formatDuration(end - start)}{format === "gif" && end - start > GIF_SECONDS ? `. O GIF aceita até ${GIF_SECONDS} segundos.` : "."}</p>
+          <p className="capability-note">Trecho de {formatDuration(end - start)}{format === "gif" && end - start > getLimits().gifSeconds ? `. O GIF aceita até ${getLimits().gifSeconds} segundos.` : "."}</p>
 
           {showsPicture && <details className="more" open={config.aspect !== undefined}>
             <summary>Enquadrar e girar</summary>

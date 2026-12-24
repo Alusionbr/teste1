@@ -27,3 +27,9 @@ export function keepRange(pages: OrganizerPage[], range: string): OrganizerPage[
     ...pages.filter((_, index) => !kept.has(index)).map((page) => ({ ...page, excluded: true })),
   ];
 }
+
+/** Número de cada página no PDF novo; as excluídas ficam sem número. */
+export function pagePositions(pages: readonly OrganizerPage[]): Array<number | null> {
+  let included = 0;
+  return pages.map((page) => (page.excluded ? null : (included += 1)));
+}

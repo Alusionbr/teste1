@@ -1,4 +1,6 @@
 import { UserError } from "./errors.ts";
+import { formatLimit } from "./limits.ts";
+
 type StorageManagerWithDirectory = StorageManager & {
   getDirectory?: () => Promise<FileSystemDirectoryHandle>;
 };
@@ -33,16 +35,53 @@ function storageManager(): StorageManagerWithDirectory | null {
   return navigator.storage as StorageManagerWithDirectory;
 }
 
-export async function canUseExpandedMediaStorage(requiredBytes = 128 * 1024 * 1024): Promise<boolean> {
+const lockName = (filename: string) => `${DIRECTORY_NAME}/${filename}`;
+
+/**
+ * Espaço que um resultado temporário pode usar, em bytes. Zero quando o
+ * navegador não grava em disco: o Safari antigo tem a pasta, mas não a escrita.
+ */
+export async function freeTemporaryBytes(): Promise<number> {
   const storage = storageManager();
-  if (!storage?.getDirectory) return false;
+  if (!storage?.getDirectory) return 0;
+  if (typeof FileSystemFileHandle === "undefined" || !("createWritable" in FileSystemFileHandle.prototype)) return 0;
   try {
-    const estimate = await storage.estimate();
-    if (estimate.quota == null || estimate.usage == null) return false;
-    return estimate.quota - estimate.usage >= requiredBytes;
+    const root = await storage.getDirectory();
+    await removeLeftovers(await root.getDirectoryHandle(DIRECTORY_NAME, { create: true }));
+    const { quota, usage } = await storage.estimate();
+    return quota == null || usage == null ? 0 : Math.max(0, quota - usage);
   } catch {
-    return false;
+    return 0;
   }
+}
+
+/**
+ * Apaga resultados de abas que já fecharam. Cada resultado segura uma trava
+ * enquanto a aba vive; sem trava, ninguém mais usa. Navegador sem essa API cai
+ * na regra das 24 horas.
+ */
+async function removeLeftovers(directory: FileSystemDirectoryHandle): Promise<void> {
+  const iterable = directory as IterableDirectoryHandle;
+  if (typeof iterable.entries !== "function") return;
+  const now = Date.now();
+  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
+  const held = locks && new Set((await locks.query()).held?.map((lock) => lock.name));
+  for await (const [name] of iterable.entries()) {
+    const createdAt = Number(/^job-(\d+)-/.exec(name)?.[1]);
+    if (!Number.isFinite(createdAt)) continue;
+    // Um minuto de folga: outra aba pode ter criado o arquivo e ainda não a trava.
+    const abandoned = held ? !held.has(lockName(name)) && now - createdAt > 60_000 : now - createdAt > STALE_AFTER_MS;
+    if (abandoned) await directory.removeEntry(name).catch(() => undefined);
+  }
+}
+
+/** Segura a trava até `release`; o navegador a solta sozinho se a aba fechar. */
+function holdLock(name: string): () => void {
+  if (typeof navigator === "undefined" || !navigator.locks) return () => undefined;
+  let release = () => undefined as void;
+  const released = new Promise<void>((resolve) => { release = resolve; });
+  void navigator.locks.request(name, () => released).catch(() => undefined);
+  return release;
 }
 
 export async function createTemporaryOutput(extension: string, maxBytes: number): Promise<TemporaryOutput> {
@@ -58,20 +97,11 @@ export async function createTemporaryOutputInDirectory(
   extension: string,
   maxBytes: number,
 ): Promise<TemporaryOutput> {
-  const now = Date.now();
-  const iterableDirectory = directory as IterableDirectoryHandle;
-  if (typeof iterableDirectory.entries === "function") {
-    for await (const [entryName] of iterableDirectory.entries()) {
-      const createdAt = Number(/^job-(\d+)-/.exec(entryName)?.[1]);
-      if (Number.isFinite(createdAt) && now - createdAt > STALE_AFTER_MS) {
-        await directory.removeEntry(entryName).catch(() => undefined);
-      }
-    }
-  }
   const safeExtension = /^[a-z0-9]{2,5}$/i.test(extension) ? extension.toLowerCase() : "bin";
-  const filename = `job-${now}-${crypto.randomUUID()}.${safeExtension}`;
+  const filename = `job-${Date.now()}-${crypto.randomUUID()}.${safeExtension}`;
   const handle = await directory.getFileHandle(filename, { create: true });
   const fileWritable = await handle.createWritable() as WritableFile;
+  const releaseLock = holdLock(lockName(filename));
   let largestEnd = 0;
   let writerSettled = false;
   let cleanupPromise: Promise<void> | null = null;
@@ -80,7 +110,7 @@ export async function createTemporaryOutputInDirectory(
     async write(chunk) {
       largestEnd = Math.max(largestEnd, chunk.position + chunk.data.byteLength);
       if (largestEnd > maxBytes) {
-        throw new UserError(`O resultado ultrapassou o limite local de ${Math.round(maxBytes / 1024 / 1024)} MB.`);
+        throw new UserError(`O resultado ultrapassou o limite de ${formatLimit(maxBytes)} deste aparelho.`);
       }
       await fileWritable.write(chunk);
     },
@@ -115,6 +145,7 @@ export async function createTemporaryOutputInDirectory(
           await fileWritable.abort(new DOMException("Saída temporária descartada.", "AbortError")).catch(() => undefined);
         }
         await directory.removeEntry(filename).catch(() => undefined);
+        releaseLock();
       })();
       return cleanupPromise;
     },

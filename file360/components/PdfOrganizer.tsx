@@ -6,7 +6,7 @@ import { useObjectUrl } from "@/components/useObjectUrl";
 import { openPdfReader, renderPdfThumbnail } from "@/src/engines/pdf";
 import { isImageFile } from "@/src/lib/files";
 import type { OrganizerPage } from "@/src/lib/pdf-pages";
-import { movePage } from "@/src/lib/pdf-pages";
+import { movePage, pagePositions } from "@/src/lib/pdf-pages";
 
 /**
  * Abre cada PDF uma vez e desenha uma miniatura por vez: várias páginas ao
@@ -83,13 +83,15 @@ export function PdfOrganizer({ files, pages, onChange }: { files: File[]; pages:
     setAnnouncement(`Página movida para a posição ${to + 1}.`);
   };
 
+  const positions = pagePositions(pages);
+
   return (
     <>
       <ol className="page-grid" aria-label="Páginas do novo PDF">
         {pages.map((page, index) => {
           const file = files[page.file];
           const name = files.length > 1 ? `página ${page.page + 1} de ${file.name}` : `página ${page.page + 1}`;
-          const position = page.excluded ? null : pages.slice(0, index + 1).filter((item) => !item.excluded).length;
+          const position = positions[index];
           return (
             <li
               key={page.id}

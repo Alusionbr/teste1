@@ -1,9 +1,9 @@
 import { artifactFromBlob } from "@/src/lib/download";
-import { baseName, formatDuration, LIMITS, safeFilename } from "@/src/lib/files";
+import { baseName, formatDuration, safeFilename } from "@/src/lib/files";
+import { formatLimit, formatMinutes, getLimits, mediaOutputBudget } from "@/src/lib/limits";
 import { UserError } from "@/src/lib/errors";
 import { audioGainAt, hasAudioEffects, planBitrate, planVideoFrame, type AudioEffects, type VideoFraming } from "@/src/lib/media-tools";
-import { gifInputBytesForStorage, mediaLimitsForOutput, mediaLimitsForStorage } from "@/src/lib/media-limits";
-import { canUseExpandedMediaStorage, createTemporaryOutput, type TemporaryOutput } from "@/src/lib/opfs";
+import { freeTemporaryBytes, createTemporaryOutput, type TemporaryOutput } from "@/src/lib/opfs";
 import type { Artifact, ProgressUpdate } from "@/src/types";
 
 export type MediaFormat = "mp4" | "webm" | "mp3" | "wav" | "m4a" | "gif";
@@ -19,7 +19,6 @@ export type MediaInfo = {
   hasAudio: boolean;
   canDecodeVideo: boolean;
   canDecodeAudio: boolean;
-  expandedStorage: boolean;
   maxBytes: number;
   maxSeconds: number;
 };
@@ -79,14 +78,22 @@ async function openInput(file: File) {
   return { media, input };
 }
 
+function assertMediaSize(file: File) {
+  const { mediaBytes } = getLimits();
+  if (file.size > mediaBytes) throw new UserError(`Neste aparelho, vídeo e áudio vão até ${formatLimit(mediaBytes)}.`);
+}
+
+function assertMediaDuration(seconds: number) {
+  const { mediaSeconds } = getLimits();
+  if (seconds > mediaSeconds) throw new UserError(`Neste aparelho, vídeo e áudio vão até ${formatMinutes(mediaSeconds)} de duração.`);
+}
+
 export async function inspectMedia(file: File): Promise<MediaInfo> {
-  const expandedStorage = await canUseExpandedMediaStorage(LIMITS.mediaExtendedBytes);
-  const limits = mediaLimitsForStorage(expandedStorage);
-  if (file.size > limits.bytes) throw new UserError(`A mídia excede o limite local de ${Math.round(limits.bytes / 1024 / 1024)} MB deste navegador.`);
+  assertMediaSize(file);
   const { input } = await openInput(file);
   try {
     const duration = await input.computeDuration();
-    if (duration > limits.seconds) throw new UserError(`A mídia excede o limite local de ${Math.round(limits.seconds / 60)} minutos deste navegador.`);
+    assertMediaDuration(duration);
     const video = await input.getPrimaryVideoTrack();
     const audio = await input.getPrimaryAudioTrack();
     const [width, height, metrics, audioChannels, sampleRate, canDecodeVideo, canDecodeAudio] = await Promise.all([
@@ -109,9 +116,8 @@ export async function inspectMedia(file: File): Promise<MediaInfo> {
       hasAudio: Boolean(audio),
       canDecodeVideo,
       canDecodeAudio,
-      expandedStorage,
-      maxBytes: limits.bytes,
-      maxSeconds: limits.seconds,
+      maxBytes: getLimits().mediaBytes,
+      maxSeconds: getLimits().mediaSeconds,
     };
   } finally {
     input.dispose();
@@ -159,8 +165,9 @@ async function convertVideoToGif(
   signal: AbortSignal,
   onProgress: (update: ProgressUpdate) => void,
 ): Promise<Artifact> {
-  const gifInputBytes = gifInputBytesForStorage(await canUseExpandedMediaStorage(LIMITS.mediaExtendedBytes));
-  if (file.size > gifInputBytes) throw new UserError(`Para GIF, este navegador aceita vídeos de até ${Math.round(gifInputBytes / 1024 / 1024)} MB.`);
+  assertMediaSize(file);
+  const { gifSeconds, gifOutputBytes } = getLimits();
+  const tooBig = `O GIF passou de ${formatLimit(gifOutputBytes)}. Reduza duração, tamanho ou FPS.`;
   const { media, input } = await openInput(file);
   try {
     const track = await input.getPrimaryVideoTrack();
@@ -170,7 +177,7 @@ async function convertVideoToGif(
     const start = Math.max(0, options.start || 0);
     const end = Math.min(duration, options.end > 0 ? options.end : duration);
     if (start >= end) throw new UserError("O início precisa ser anterior ao fim.");
-    if (end - start > LIMITS.gifSeconds) throw new UserError(`O GIF aceita trechos de até ${LIMITS.gifSeconds} segundos.`);
+    if (end - start > gifSeconds) throw new UserError(`O GIF aceita trechos de até ${gifSeconds} segundos.`);
 
     const fps = Math.max(4, Math.min(12, Math.round(options.gifFps ?? 8)));
     const colors = Math.max(32, Math.min(256, Math.round(options.gifColors ?? 128)));
@@ -192,7 +199,7 @@ async function convertVideoToGif(
     if (typeof GIFEncoder !== "function" || typeof quantize !== "function" || typeof applyPalette !== "function") {
       throw new UserError("O codificador de GIF não pôde ser carregado neste navegador.");
     }
-    const gif = GIFEncoder({ initialCapacity: Math.min(LIMITS.gifOutputBytes, dimensions.width * dimensions.height) });
+    const gif = GIFEncoder({ initialCapacity: Math.min(gifOutputBytes, dimensions.width * dimensions.height) });
     let completed = 0;
 
     for await (const wrapped of sink.canvasesAtTimestamps(timestamps)) {
@@ -209,7 +216,7 @@ async function convertVideoToGif(
         repeat: 0,
       });
       completed += 1;
-      if (gif.bytesView().byteLength > LIMITS.gifOutputBytes) throw new UserError("O GIF ultrapassou o limite local de 50 MB. Reduza duração, tamanho ou FPS.");
+      if (gif.bytesView().byteLength > gifOutputBytes) throw new UserError(tooBig);
       onProgress({ value: completed / frameCount, label: `Criando GIF · frame ${completed} de ${frameCount}` });
       if (completed % 2 === 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     }
@@ -217,7 +224,7 @@ async function convertVideoToGif(
     if (!completed) throw new UserError("Nenhum frame pôde ser extraído desse trecho.");
     gif.finish();
     const bytes = gif.bytes();
-    if (bytes.byteLength > LIMITS.gifOutputBytes) throw new UserError("O GIF ultrapassou o limite local de 50 MB. Reduza duração, tamanho ou FPS.");
+    if (bytes.byteLength > gifOutputBytes) throw new UserError(tooBig);
     const blob = new Blob([bytes], { type: "image/gif" });
     return artifactFromBlob(
       `${safeFilename(baseName(file.name))}.gif`,
@@ -246,16 +253,14 @@ export async function convertMedia(
 ): Promise<Artifact> {
   if (signal.aborted) throw signal.reason ?? new DOMException("Processamento cancelado.", "AbortError");
   if (options.format === "gif") return convertVideoToGif(file, options, signal, onProgress);
-  const expandedStorage = await canUseExpandedMediaStorage(LIMITS.mediaExtendedBytes);
-  const limits = mediaLimitsForStorage(expandedStorage);
-  if (file.size > limits.bytes) throw new UserError(`A mídia excede o limite local de ${Math.round(limits.bytes / 1024 / 1024)} MB deste navegador.`);
+  assertMediaSize(file);
   const { media, input } = await openInput(file);
   let conversion: import("mediabunny").Conversion | undefined;
   let temporary: TemporaryOutput | undefined;
   let keepTemporary = false;
   try {
     const duration = await input.computeDuration();
-    if (duration > limits.seconds) throw new UserError(`A mídia excede o limite local de ${Math.round(limits.seconds / 60)} minutos deste navegador.`);
+    assertMediaDuration(duration);
     if (signal.aborted) throw signal.reason ?? new DOMException("Processamento cancelado.", "AbortError");
     const start = Math.max(0, options.start || 0);
     const end = Math.min(duration, options.end > 0 ? options.end : duration);
@@ -293,24 +298,23 @@ export async function convertMedia(
     }
 
     const extension = options.format;
-    if (expandedStorage) {
+    // A entrada é lida em partes, então só o RESULTADO precisa caber: no disco
+    // temporário ou, sem ele, na memória.
+    let budget = mediaOutputBudget(getLimits(), await freeTemporaryBytes());
+    if (budget.toDisk) {
       try {
-        temporary = await createTemporaryOutput(extension, limits.bytes);
+        temporary = await createTemporaryOutput(extension, budget.bytes);
       } catch {
-        // A estimativa de espaço pode ficar desatualizada entre a inspeção e a
-        // criação do arquivo. O perfil básico abaixo continua seguro em memória.
-        temporary = undefined;
+        budget = mediaOutputBudget(getLimits(), 0);
       }
     }
-    const streaming = Boolean(temporary);
-    const outputLimits = mediaLimitsForOutput(expandedStorage, streaming);
-    if (file.size > outputLimits.bytes || duration > outputLimits.seconds) {
-      throw new UserError(`O armazenamento temporário ampliado não ficou disponível. Neste modo, use mídia de até ${Math.round(outputLimits.bytes / 1024 / 1024)} MB e ${Math.round(outputLimits.seconds / 60)} minutos.`);
-    }
+    const overBudget = `O resultado passaria de ${formatLimit(budget.bytes)}, o máximo que este aparelho consegue guardar agora. Escolha um tamanho máximo, corte um trecho ou libere espaço.`;
+    // Índice no início ajuda em envios pequenos, mas exige o arquivo todo na memória.
+    const fastStart = !temporary && file.size < 100 * 1024 * 1024 ? "in-memory" as const : false;
 
     switch (options.format) {
       case "mp4":
-        format = new media.Mp4OutputFormat({ fastStart: streaming ? false : "in-memory" });
+        format = new media.Mp4OutputFormat({ fastStart });
         mime = "video/mp4";
         video = { codec: "avc", ...picture };
         audio = options.removeAudio ? { discard: true } : { codec: "aac", quality: audioQuality, ...effects };
@@ -335,7 +339,7 @@ export async function convertMedia(
         audio = { codec: "pcm-s16", sampleFormat: "s16", forceTranscode: true, ...effects };
         break;
       case "m4a":
-        format = new media.Mp4OutputFormat({ fastStart: streaming ? false : "in-memory" });
+        format = new media.Mp4OutputFormat({ fastStart });
         mime = "audio/mp4";
         video = { discard: true };
         audio = { codec: "aac", quality: audioQuality, forceTranscode: true, ...effects };
@@ -374,12 +378,21 @@ export async function convertMedia(
     if (!conversion.isValid || lost.some(({ track }) => isVideoOutput && track === primaryVideo)) {
       throw new UserError("Este navegador não consegue gravar esse formato a partir deste arquivo. Tente outra saída, como WebM ou MP3.");
     }
+    let limitError: UserError | undefined;
+    if (!temporary) {
+      target.on("write", ({ end: written }) => {
+        if (written <= budget.bytes || limitError) return;
+        limitError = new UserError(overBudget);
+        void conversion?.cancel().catch(() => undefined);
+      });
+    }
     conversion.onProgress = (value: number) => onProgress({ value, label: `Processando ${Math.round(value * 100)}%` });
     const abort = () => void conversion?.cancel().catch(() => undefined);
     signal.addEventListener("abort", abort, { once: true });
     try {
       await conversion.execute();
     } catch (error) {
+      if (limitError) throw limitError;
       if (signal.aborted) throw signal.reason ?? new DOMException("Processamento cancelado.", "AbortError");
       throw error;
     } finally {
@@ -393,7 +406,7 @@ export async function convertMedia(
         : null;
     if (signal.aborted) throw signal.reason ?? new DOMException("Processamento cancelado.", "AbortError");
     if (!blob) throw new UserError("A conversão terminou sem gerar um arquivo.");
-    if (blob.size > outputLimits.bytes) throw new UserError(`O resultado excedeu o limite local de ${Math.round(outputLimits.bytes / 1024 / 1024)} MB.`);
+    if (blob.size > budget.bytes) throw new UserError(overBudget);
     const extraAudio = conversion.discardedTracks.filter(({ track }) => track.type === "audio" && track !== primaryAudio).length;
     const detail = [
       formatDuration(end - start),

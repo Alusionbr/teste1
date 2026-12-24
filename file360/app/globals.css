@@ -227,7 +227,7 @@ input[type="range"] { accent-color: var(--accent); }
 .rename-all .field { flex: 1; min-width: 0; }
 .rename-all .button { margin-top: 27px; }
 .page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 10px; max-height: 620px; margin: 0; padding: 2px; overflow: auto; list-style: none; }
-.page-card { min-width: 0; display: grid; gap: 7px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: white; }
+.page-card { content-visibility: auto; contain-intrinsic-size: auto 260px; min-width: 0; display: grid; gap: 7px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: white; }
 .page-card.is-dragged { opacity: .4; }
 .page-card.is-excluded { background: var(--surface-2); }
 .page-card.is-excluded .page-thumb { opacity: .28; }

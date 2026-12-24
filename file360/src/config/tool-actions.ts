@@ -256,7 +256,7 @@ export const TOOL_ACTIONS: readonly ToolAction[] = [
     availability: { minFiles: 1, requires: "image" },
     route: {
       group: "converter", slug: "jpg-para-webp", title: "Converter JPG para WebP online",
-      heading: "JPG para WebP em lote.", description: "Reduza fotos para a web, ajuste o tamanho máximo e processe até 100 imagens no próprio dispositivo.",
+      heading: "JPG para WebP em lote.", description: "Reduza fotos para a web, ajuste o tamanho máximo e processe várias imagens de uma vez no próprio dispositivo.",
     },
   },
   {

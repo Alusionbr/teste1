@@ -100,8 +100,10 @@ const PDF = "application/pdf";
 const { chromium } = loadPlaywright();
 const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 
-async function open({ offline = false, viewport = { width: 1200, height: 900 } } = {}) {
-  const context = await browser.newContext({ viewport, acceptDownloads: true, serviceWorkers: offline ? "allow" : "block" });
+const PHONE = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Mobile Safari/537.36";
+
+async function open({ offline = false, phone = false } = {}) {
+  const context = await browser.newContext({ viewport: phone ? { width: 360, height: 740 } : { width: 1200, height: 900 }, userAgent: phone ? PHONE : undefined, acceptDownloads: true, serviceWorkers: offline ? "allow" : "block" });
   const page = await context.newPage();
   page.setDefaultTimeout(30_000);
   const errors = [];
@@ -272,6 +274,44 @@ const cases = {
     await app.run();
     assert.ok((await audioPeak(app.page, await app.download())).peak > 0.5);
   },
+  async "video: limpa temporários sem cortar o download"(app) {
+    const temporaries = () => app.page.evaluate(async () => {
+      const root = await navigator.storage.getDirectory();
+      const folder = await root.getDirectoryHandle("file360-tmp", { create: true });
+      const names = [];
+      for await (const name of folder.keys()) names.push(name);
+      return names;
+    });
+    // Sobra de uma aba que fechou há dez minutos.
+    const leftover = `job-${Date.now() - 600_000}-sobra.mp4`;
+    await app.page.evaluate(async (name) => {
+      const root = await navigator.storage.getDirectory();
+      await (await root.getDirectoryHandle("file360-tmp", { create: true })).getFileHandle(name, { create: true });
+    }, leftover);
+    const convert = async () => {
+      await app.page.waitForSelector(".media-facts");
+      await app.choose("Formato de saída", "mp3");
+      await app.run();
+    };
+    const video = await recordVideo(app.page);
+    await app.put(video);
+    await convert();
+    const [first, ...others] = await temporaries();
+    assert.ok(first && first !== leftover && !others.length, "a sobra antiga deveria ter saído");
+    await app.download();
+    await app.page.click("text=Processar outro");
+    assert.deepEqual(await temporaries(), [first], "o arquivo ainda pode estar sendo copiado");
+    await app.put(video);
+    await convert();
+    await app.page.click("text=Processar outro");
+    await app.page.waitForTimeout(300);
+    assert.deepEqual(await temporaries(), [first], "resultado não baixado sai na hora");
+  },
+  async "celular: limites moderados e explicados"(app) {
+    await app.put(file("longo.pdf", await pdf(301), PDF));
+    await app.page.waitForSelector(".error-box");
+    assert.match(await app.page.locator(".error-box").textContent(), /até 300 páginas/);
+  },
   async "offline: abre e processa sem internet"(app) {
     await app.page.evaluate(() => navigator.serviceWorker.ready);
     await app.context.setOffline(true);
@@ -304,7 +344,7 @@ await Promise.all(Array.from({ length: 4 }, async () => {
     const [name, run] = queue.shift();
     let app;
     try {
-      app = await open({ offline: name.startsWith("offline"), viewport: name.startsWith("celular") ? { width: 360, height: 740 } : undefined });
+      app = await open({ offline: name.startsWith("offline"), phone: name.startsWith("celular") });
       await run(app);
       assert.deepEqual(app.errors, [], "erros de JavaScript na página");
       console.log(`ok     ${name}`);

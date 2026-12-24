@@ -54,7 +54,7 @@ describe("saída temporária OPFS", () => {
     const events: string[] = [];
     const output = await createTemporaryOutputInDirectory(fakeDirectory(events), "mp4", 3);
     const writer = output.writable.getWriter();
-    await assert.rejects(writer.write({ type: "write", data: new Uint8Array(4), position: 0 }), /ultrapassou o limite local/);
+    await assert.rejects(writer.write({ type: "write", data: new Uint8Array(4), position: 0 }), /ultrapassou o limite/);
     await output.cleanup();
     assert.deepEqual(events, ["abort", "remove"]);
   });

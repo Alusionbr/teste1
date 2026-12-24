@@ -2,7 +2,8 @@ import { degrees, PDFDocument } from "pdf-lib";
 import type { PDFDocumentLoadingTask, PDFDocumentProxy } from "pdfjs-dist";
 import { artifactFromBlob } from "@/src/lib/download";
 import { UserError } from "@/src/lib/errors";
-import { baseName, isImageFile, LIMITS, safeFilename } from "@/src/lib/files";
+import { baseName, isImageFile, safeFilename } from "@/src/lib/files";
+import { formatLimit, getLimits } from "@/src/lib/limits";
 import { placeImageOnPage, type PageOptions } from "@/src/lib/pdf-layout";
 import { imageForPdf } from "@/src/engines/images";
 import type { Artifact, ProgressUpdate } from "@/src/types";
@@ -28,11 +29,18 @@ function throwIfAborted(signal?: AbortSignal) {
 }
 
 function assertPdfOutputSize(bytes: { byteLength: number }) {
-  if (bytes.byteLength > LIMITS.pdfOutputBytes) throw new UserError("O resultado ultrapassou o limite local de 100 MB.");
+  const limit = getLimits().pdfOutputBytes;
+  if (bytes.byteLength > limit) throw new UserError(`O resultado passou de ${formatLimit(limit)}, o limite deste aparelho. Use menos páginas por vez.`);
 }
 
 function assertPdfInputSize(file: File) {
-  if (file.size > LIMITS.pdfBytes) throw new UserError("O PDF excede o limite local de 25 MB.");
+  const limit = getLimits().pdfBytes;
+  if (file.size > limit) throw new UserError(`Neste aparelho, cada PDF vai até ${formatLimit(limit)}.`);
+}
+
+function assertPageCount(pages: number) {
+  const limit = getLimits().pdfPages;
+  if (pages > limit) throw new UserError(`Neste aparelho dá para trabalhar com até ${limit} páginas por vez.`);
 }
 
 const isEncryptedError = (error: unknown) => error instanceof Error && /encrypt/i.test(error.message);
@@ -43,7 +51,7 @@ async function loadPdf(file: File, signal?: AbortSignal): Promise<PDFDocument> {
   try {
     const document = await PDFDocument.load(await file.arrayBuffer());
     throwIfAborted(signal);
-    if (document.getPageCount() > LIMITS.pdfPages) throw new UserError("O PDF excede o limite local de 100 páginas.");
+    assertPageCount(document.getPageCount());
     return document;
   } catch (error) {
     if (isEncryptedError(error)) throw new UserError(`“${file.name}” está protegido. Ele só pode ser exportado como imagens.`);
@@ -87,7 +95,7 @@ export async function inspectPdf(file: File, signal?: AbortSignal, password?: st
   try {
     const document = await PDFDocument.load(await file.arrayBuffer());
     throwIfAborted(signal);
-    if (document.getPageCount() > LIMITS.pdfPages) throw new UserError("O PDF excede o limite local de 100 páginas.");
+    assertPageCount(document.getPageCount());
     return { pages: document.getPageCount(), locked: false };
   } catch (error) {
     if (!isEncryptedError(error)) throw error;
@@ -105,7 +113,7 @@ export async function listPages(files: File[], signal?: AbortSignal): Promise<Pa
   for (const [index, file] of files.entries()) {
     const count = isImageFile(file) ? 1 : (await loadPdf(file, signal)).getPageCount();
     for (let page = 0; page < count; page += 1) pages.push({ file: index, page, rotate: 0 });
-    if (pages.length > LIMITS.pdfPages) throw new UserError("Os arquivos somados excedem o limite local de 100 páginas.");
+    assertPageCount(pages.length);
   }
   return pages;
 }
@@ -120,12 +128,13 @@ export async function buildPdf(
   signal?: AbortSignal,
 ): Promise<Artifact> {
   if (!pages.length) throw new UserError("Mantenha pelo menos uma página.");
-  if (pages.length > LIMITS.pdfPages) throw new UserError("O PDF aceita até 100 páginas nesta versão.");
+  assertPageCount(pages.length);
+  const limits = getLimits();
   const used = new Set(pages.map((page) => page.file));
   const usedFiles = files.filter((_, index) => used.has(index));
   const bytesOf = (list: File[]) => list.reduce((sum, file) => sum + file.size, 0);
-  if (bytesOf(usedFiles.filter((file) => !isImageFile(file))) > LIMITS.pdfBytes) throw new UserError("Os PDFs somados excedem o limite local de 25 MB.");
-  if (bytesOf(usedFiles.filter(isImageFile)) > LIMITS.batchBytes) throw new UserError("As imagens somadas excedem o limite local de 250 MB.");
+  if (bytesOf(usedFiles.filter((file) => !isImageFile(file))) > limits.pdfBytes) throw new UserError(`Neste aparelho, os PDFs somados vão até ${formatLimit(limits.pdfBytes)}.`);
+  if (bytesOf(usedFiles.filter(isImageFile)) > limits.batchBytes) throw new UserError(`Neste aparelho, as imagens somadas vão até ${formatLimit(limits.batchBytes)}.`);
 
   const output = await PDFDocument.create();
   const sources = new Map<number, PDFDocument>();
@@ -137,7 +146,7 @@ export async function buildPdf(
     if (isImageFile(file)) {
       const input = await imageForPdf(file, options.compact, signal);
       embeddedBytes += input.bytes.byteLength;
-      if (embeddedBytes > LIMITS.pdfOutputBytes) throw new UserError("O PDF passaria de 100 MB. Use fotos otimizadas ou menos imagens.");
+      if (embeddedBytes > limits.pdfOutputBytes) throw new UserError(`O PDF passaria de ${formatLimit(limits.pdfOutputBytes)}. Use fotos otimizadas ou menos imagens.`);
       const image = input.mime === "image/png" ? await output.embedPng(input.bytes) : await output.embedJpg(input.bytes);
       const place = placeImageOnPage(image.width, image.height, options);
       const page = output.addPage([place.pageWidth, place.pageHeight]);
@@ -162,12 +171,15 @@ export async function buildPdf(
   return { ...artifact, inputBytes: bytesOf(usedFiles) };
 }
 
-export async function splitPdfPages(file: File, pageIndexes: number[], signal?: AbortSignal): Promise<Artifact[]> {
+export async function splitPdfPages(file: File, pageIndexes: number[], signal?: AbortSignal, onProgress?: (update: ProgressUpdate) => void): Promise<Artifact[]> {
   const source = await loadPdf(file, signal);
   const result: Artifact[] = [];
   let outputBytes = 0;
-  for (const pageIndex of pageIndexes) {
+  for (const [index, pageIndex] of pageIndexes.entries()) {
     throwIfAborted(signal);
+    onProgress?.({ value: index / pageIndexes.length, label: `Separando página ${pageIndex + 1}` });
+    // Devolve a vez para a tela atualizar e o botão Cancelar funcionar.
+    if (index % 5 === 0) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
     if (pageIndex < 0 || pageIndex >= source.getPageCount()) throw new UserError("A seleção contém uma página inexistente.");
     const output = await PDFDocument.create();
     const [page] = await output.copyPages(source, [pageIndex]);
@@ -206,7 +218,8 @@ export async function pdfToImages(
   onProgress?: (update: ProgressUpdate) => void,
   password?: string,
 ): Promise<Artifact[]> {
-  if (pageIndexes.length > 30) throw new UserError("Exporte no máximo 30 páginas por vez. Informe um intervalo, como 1-30.");
+  const limits = getLimits();
+  if (pageIndexes.length > limits.pdfImagePages) throw new UserError(`Exporte no máximo ${limits.pdfImagePages} páginas por vez. Informe um intervalo, como 1-${limits.pdfImagePages}.`);
   throwIfAborted(signal);
   const reader = await openPdfReader(file, password);
   const canvas = window.document.createElement("canvas");
@@ -239,7 +252,7 @@ export async function pdfToImages(
         canvas.toBlob((value) => (value ? resolve(value) : reject(new UserError("Falha ao exportar a página."))), mime, 0.9),
       );
       outputBytes += blob.size;
-      if (outputBytes > LIMITS.pdfOutputBytes) throw new UserError("As imagens geradas ultrapassaram o limite local de 100 MB.");
+      if (outputBytes > limits.pdfOutputBytes) throw new UserError(`As imagens geradas passaram de ${formatLimit(limits.pdfOutputBytes)}. Exporte menos páginas por vez.`);
       artifacts.push(
         artifactFromBlob(
           `${safeFilename(baseName(file.name))}-pagina-${pageNumber}.${format === "jpeg" ? "jpg" : "png"}`,

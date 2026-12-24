@@ -7,6 +7,7 @@ import type { ToolActionConfig } from "@/src/config/tool-actions";
 import { createGzip, createZip, extractGzip, extractZip, listZip, type ZipItem } from "@/src/engines/archive";
 import { friendlyError, isAbort } from "@/src/lib/errors";
 import { formatBytes, isArchiveFile } from "@/src/lib/files";
+import { formatLimit, getLimits } from "@/src/lib/limits";
 import type { Artifact, ProgressUpdate } from "@/src/types";
 
 type Mode = "zip" | "gzip" | "extract";
@@ -92,7 +93,7 @@ export function ArchiveStudio({ files, config, onReset }: { files: File[]; confi
         {needsPassword && <label className="field"><span>Senha do ZIP</span><input type="password" autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} /></label>}
       </>}
 
-      <p className="capability-note">Limite de 500 itens, 100 MB no pacote e 250 MB extraídos. Caminhos inseguros são bloqueados.</p>
+      <p className="capability-note">Neste aparelho: até {getLimits().archiveEntries} itens, {formatLimit(getLimits().archiveBytes)} no pacote e {formatLimit(getLimits().extractedBytes)} extraídos. Caminhos inseguros são bloqueados.</p>
       {error && <div className="error-box" role="alert"><strong>Não foi possível concluir</strong><p>{error}</p></div>}
       {progress
         ? <ProgressPanel progress={progress} onCancel={() => controller.current?.abort()} />

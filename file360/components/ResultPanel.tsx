@@ -25,6 +25,7 @@ export function ResultPanel({ artifacts, errors = [], onAdjust, onReset }: Resul
   const [shareMessage, setShareMessage] = useState("");
   const [names, setNames] = useState<Record<string, string>>(() => Object.fromEntries(artifacts.map((artifact) => [artifact.id, baseName(artifact.name)])));
   const cleaned = useRef(new Set<string>());
+  const downloads = useRef(new Map<string, number>());
   const pendingCleanup = useRef<number | null>(null);
   const artifactsRef = useRef(artifacts);
   const artifactKey = useMemo(() => artifacts.map((artifact) => artifact.id).join("|"), [artifacts]);
@@ -36,7 +37,12 @@ export function ResultPanel({ artifacts, errors = [], onAdjust, onReset }: Resul
     await Promise.all(owned.map(async (artifact) => {
       if (cleaned.current.has(artifact.id)) return;
       cleaned.current.add(artifact.id);
-      await artifact.cleanup?.();
+      const started = downloads.current.get(artifact.id);
+      if (!started) return artifact.cleanup?.();
+      // O navegador ainda pode estar copiando um arquivo grande: espera o tempo
+      // de gravar a 20 MB/s, com folga. Se a aba fechar, a próxima visita limpa.
+      const wait = started + 60_000 + artifact.blob.size / 20_000 - Date.now();
+      window.setTimeout(() => void artifact.cleanup?.(), Math.max(0, wait));
     }));
   };
 
@@ -146,7 +152,7 @@ export function ResultPanel({ artifacts, errors = [], onAdjust, onReset }: Resul
             </div>
             <div className="result-row-actions">
               {!unshareableIds.has(artifact.id) && canShareFiles([fileFor(artifact)]) && <button className="button secondary" disabled={sharing === artifact.id} onClick={() => void share([artifact])}>{sharing === artifact.id ? "Abrindo…" : "Compartilhar"}</button>}
-              <button className={`button ${several ? "secondary" : "primary"}`} onClick={() => downloadBlob(artifact.blob, filenameFor(artifact))}>Baixar</button>
+              <button className={`button ${several ? "secondary" : "primary"}`} onClick={() => { downloads.current.set(artifact.id, Date.now()); downloadBlob(artifact.blob, filenameFor(artifact)); }}>Baixar</button>
             </div>
           </div>
         ))}

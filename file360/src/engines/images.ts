@@ -1,10 +1,11 @@
 import { artifactFromBlob } from "@/src/lib/download";
 import { friendlyError, isAbort, UserError } from "@/src/lib/errors";
-import { baseName, extensionOf, formatBytes, LIMITS, safeFilename } from "@/src/lib/files";
+import { baseName, extensionOf, formatBytes, safeFilename } from "@/src/lib/files";
+import { formatLimit, getLimits } from "@/src/lib/limits";
 import { detectPdfEmbeddableImage, jpegOrientation } from "@/src/lib/file-signatures";
 import {
   centeredCrop,
-  fitWithin,
+  fitPixels, fitWithin,
   FULL_RECT,
   orientedSize,
   planMontage,
@@ -69,7 +70,10 @@ export function canExportWebp(): boolean {
 async function decodeImage(file: File): Promise<ImageBitmap> {
   const ext = extensionOf(file.name);
   if (ext === "heic" || ext === "heif" || file.type === "image/heic" || file.type === "image/heif") {
-    if (file.size > LIMITS.heicBytes) throw new UserError("HEIC acima de 20 MB não é processado localmente nesta versão.");
+    if (file.size > getLimits().heicBytes) throw new UserError(`Neste aparelho, HEIC vai até ${formatLimit(getLimits().heicBytes)}.`);
+    // O Safari abre HEIC sozinho, com muito menos memória que o decoder extra.
+    const native = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => null);
+    if (native) return native;
     const { heicTo } = await import("heic-to");
     const result = await heicTo({ blob: file, type: "bitmap" });
     if (!(result instanceof ImageBitmap)) throw new UserError("O decoder HEIC não retornou uma imagem utilizável.");
@@ -79,12 +83,13 @@ async function decodeImage(file: File): Promise<ImageBitmap> {
 }
 
 async function openBitmap(file: File, signal?: AbortSignal): Promise<ImageBitmap> {
-  if (file.size > LIMITS.imageBytes) throw new UserError("A imagem excede o limite local de 25 MB.");
+  const limits = getLimits();
+  if (file.size > limits.imageBytes) throw new UserError(`Neste aparelho, cada imagem vai até ${formatLimit(limits.imageBytes)}.`);
   const bitmap = await decodeImage(file);
   try {
     throwIfAborted(signal);
-    if (bitmap.width * bitmap.height > LIMITS.imagePixels) {
-      throw new UserError("A imagem excede 24 megapixels e pode esgotar a memória do dispositivo.");
+    if (bitmap.width * bitmap.height > limits.imagePixels) {
+      throw new UserError(`A imagem tem ${Math.round((bitmap.width * bitmap.height) / 1e6)} megapixels. Neste aparelho dá para abrir até ${limits.imagePixels / 1e6}.`);
     }
     return bitmap;
   } catch (error) {
@@ -166,7 +171,7 @@ export function outputSize(source: Size, options: Pick<ImageOptions, "rotate" | 
   const crop = options.crop ?? (options.cropAspect ? centeredCrop(oriented, options.cropAspect) : FULL_RECT);
   const area = rectToPixels(crop, oriented);
   const box = options.box ?? { width: options.maxEdge, height: options.maxEdge };
-  return fitWithin(area, box, options.allowUpscale);
+  return fitPixels(fitWithin(area, box, options.allowUpscale), getLimits().outputPixels);
 }
 
 export async function transformImage(file: File, options: ImageOptions, signal?: AbortSignal): Promise<Artifact> {
@@ -179,7 +184,6 @@ export async function transformImage(file: File, options: ImageOptions, signal?:
     const oriented = orientedSize(source.width, source.height, options.rotate);
     const crop = options.crop ?? (options.cropAspect ? centeredCrop(oriented, options.cropAspect) : FULL_RECT);
     const full = outputSize(source, options);
-    if (full.width * full.height > LIMITS.imagePixels) throw new UserError("O resultado passaria de 24 megapixels. Escolha dimensões menores.");
 
     let drawn = { width: 0, height: 0 };
     const encode = async (scale: number, quality: number) => {
@@ -201,7 +205,8 @@ export async function transformImage(file: File, options: ImageOptions, signal?:
       return { blob, size: blob.size, dimensions: size };
     };
 
-    let note = "";
+    // `outputSize` já reduziu ao que o aparelho grava; aqui só avisa.
+    let note = full.width * full.height > getLimits().outputPixels * 0.999 ? " · reduzida ao máximo deste aparelho" : "";
     let encoded;
     if (options.targetBytes && format !== "png") {
       const search = await searchTargetSize(encode, options.targetBytes);
@@ -230,9 +235,10 @@ export async function transformImageBatch(
   signal: AbortSignal,
   onProgress: (update: ProgressUpdate) => void,
 ): Promise<{ artifacts: Artifact[]; errors: string[] }> {
-  if (files.length > LIMITS.batchCount) throw new UserError("O lote aceita até 100 imagens.");
+  const limits = getLimits();
+  if (files.length > limits.batchCount) throw new UserError(`Neste aparelho, o lote aceita até ${limits.batchCount} imagens.`);
   const inputBytes = files.reduce((total, file) => total + file.size, 0);
-  if (inputBytes > LIMITS.batchBytes) throw new UserError("O lote excede o limite local de 250 MB.");
+  if (inputBytes > limits.batchBytes) throw new UserError(`Neste aparelho, o lote vai até ${formatLimit(limits.batchBytes)}. Faça em partes.`);
   const artifacts: Artifact[] = [];
   const errors: string[] = [];
   let outputBytes = 0;
@@ -243,8 +249,8 @@ export async function transformImageBatch(
     onProgress({ value: index / files.length, label: `Processando ${index + 1} de ${files.length}: ${file.name}` });
     try {
       const artifact = await transformImage(file, options, signal);
-      if (outputBytes + artifact.blob.size > LIMITS.batchOutputBytes) {
-        throw new UserError("Os resultados ultrapassaram o limite acumulado de 100 MB.");
+      if (outputBytes + artifact.blob.size > limits.batchOutputBytes) {
+        throw new UserError(`os resultados somados passaram de ${formatLimit(limits.batchOutputBytes)}. Faça em partes.`);
       }
       outputBytes += artifact.blob.size;
       artifacts.push(artifact);

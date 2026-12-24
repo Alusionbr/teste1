@@ -50,6 +50,14 @@ export function fitWithin(size: Size, box: { width?: number; height?: number }, 
   return { width: Math.max(1, Math.round(size.width * scale)), height: Math.max(1, Math.round(size.height * scale)) };
 }
 
+/** Reduz, sem deformar, até caber no total de pixels que o aparelho grava. */
+export function fitPixels(size: Size, maxPixels: number): Size {
+  const pixels = size.width * size.height;
+  if (pixels <= maxPixels) return size;
+  const scale = Math.sqrt(maxPixels / pixels);
+  return { width: Math.max(1, Math.floor(size.width * scale)), height: Math.max(1, Math.floor(size.height * scale)) };
+}
+
 /** Acompanha um giro de 90° no sentido horário da imagem. */
 export function rotateRectClockwise(rect: Rect): Rect {
   return { x: 1 - rect.y - rect.height, y: rect.x, width: rect.height, height: rect.width };

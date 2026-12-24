@@ -8,6 +8,7 @@ import type { ToolActionConfig } from "@/src/config/tool-actions";
 import { buildPdf, DEFAULT_PAGE_OPTIONS, inspectPdf, listPages, PdfPasswordError, pdfToImages, splitPdfPages, type ImagePageOptions } from "@/src/engines/pdf";
 import { friendlyError, isAbort } from "@/src/lib/errors";
 import { baseName, isImageFile, safeFilename } from "@/src/lib/files";
+import { getLimits } from "@/src/lib/limits";
 import type { PageOrientation, PageSize } from "@/src/lib/pdf-layout";
 import { keepRange, toOrganizerPages, type OrganizerPage } from "@/src/lib/pdf-pages";
 import { parsePageRanges } from "@/src/lib/ranges";
@@ -102,7 +103,7 @@ export function PdfStudio({ files, config, onReset }: Props) {
       } else {
         const selected = parsePageRanges(ranges, ready.pages);
         artifacts = mode === "split"
-          ? await splitPdfPages(files[0], selected, abort.signal)
+          ? await splitPdfPages(files[0], selected, abort.signal, setProgress)
           : await pdfToImages(files[0], selected, format, dpi, abort.signal, setProgress, ready.password);
       }
       setOutcome({ files, artifacts });
@@ -155,7 +156,7 @@ export function PdfStudio({ files, config, onReset }: Props) {
           </form>
           <PdfOrganizer key={files.map((file) => file.name + file.size).join("|")} files={files} pages={ready.grid} onChange={(grid) => setReading({ ...ready, grid })} />
         </>}
-        {(mode === "split" || mode === "images") && <label className="field"><span>Páginas</span><input value={ranges} onChange={(event) => setRanges(event.target.value)} placeholder={`Todas (1-${ready.pages})`} /><small>Use 1-3, 7. Deixe vazio para todas{mode === "images" ? "; até 30 por vez" : ""}.</small></label>}
+        {(mode === "split" || mode === "images") && <label className="field"><span>Páginas</span><input value={ranges} onChange={(event) => setRanges(event.target.value)} placeholder={`Todas (1-${ready.pages})`} /><small>Use 1-3, 7. Deixe vazio para todas{mode === "images" ? `; até ${getLimits().pdfImagePages} por vez` : ""}.</small></label>}
         {mode === "images" && <div className="field-pair">
           <label className="field"><span>Formato</span><select value={format} onChange={(event) => setFormat(event.target.value as "jpeg" | "png")}><option value="jpeg">JPG — arquivos menores</option><option value="png">PNG — texto mais nítido</option></select></label>
           <label className="field"><span>Definição</span><select value={dpi} onChange={(event) => setDpi(Number(event.target.value))}><option value="100">Leve · 100 DPI</option><option value="150">Boa · 150 DPI</option><option value="250">Impressão · 250 DPI</option></select></label>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { A4, placeImageOnPage } from "./pdf-layout.ts";
-import { keepRange, movePage, toOrganizerPages } from "./pdf-pages.ts";
+import { keepRange, movePage, pagePositions, toOrganizerPages } from "./pdf-pages.ts";
 
 describe("imagem na página", () => {
   it("A4 automático acompanha a foto e fica dentro da margem", () => {
@@ -35,6 +35,9 @@ describe("organizador de páginas", () => {
     assert.deepEqual(order(kept), [2, 0, 1]);
     assert.equal(kept.length, 4);
     assert.equal(kept[3].excluded, true);
+  });
+  it("numera só o que vai para o PDF", () => {
+    assert.deepEqual(pagePositions(pages.map((page) => ({ ...page, excluded: page.page === 1 }))), [1, null, 2, 3]);
   });
   it("recusa página que não existe", () => {
     assert.throws(() => keepRange(pages, "9"));

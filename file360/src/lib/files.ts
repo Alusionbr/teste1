@@ -1,28 +1,6 @@
 import { UserError } from "./errors.ts";
 import type { FileCategory } from "@/src/types";
 
-export const LIMITS = {
-  imageBytes: 25 * 1024 * 1024,
-  imagePixels: 24_000_000,
-  heicBytes: 20 * 1024 * 1024,
-  batchCount: 100,
-  batchBytes: 250 * 1024 * 1024,
-  batchOutputBytes: 100 * 1024 * 1024,
-  pdfBytes: 25 * 1024 * 1024,
-  pdfPages: 100,
-  pdfOutputBytes: 100 * 1024 * 1024,
-  mediaBytes: 100 * 1024 * 1024,
-  mediaSeconds: 5 * 60,
-  mediaExtendedBytes: 500 * 1024 * 1024,
-  mediaExtendedSeconds: 20 * 60,
-  gifInputBytes: 250 * 1024 * 1024,
-  gifSeconds: 12,
-  gifOutputBytes: 50 * 1024 * 1024,
-  archiveBytes: 100 * 1024 * 1024,
-  archiveEntries: 500,
-  extractedBytes: 250 * 1024 * 1024,
-} as const;
-
 const imageExtensions = new Set(["jpg", "jpeg", "png", "webp", "avif", "heic", "heif", "gif", "bmp"]);
 const videoExtensions = new Set(["mp4", "m4v", "mov", "webm", "mkv", "ogv", "ts", "avi", "3gp"]);
 const audioExtensions = new Set(["mp3", "wav", "m4a", "aac", "flac", "ogg", "opus", "oga"]);

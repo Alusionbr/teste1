@@ -30,7 +30,8 @@ type Edits = { file: File; crop?: Rect; redactions: Rect[] };
 
 const TARGETS_KB = [100, 200, 500, 1024, 2048];
 const MIN_TARGET_KB = 20;
-const MAX_FREE_EDGE = 5000;
+// WebP e o canvas de vários navegadores não passam de 16383 px por lado.
+const MAX_FREE_EDGE = 16_000;
 
 function initialFormat(config: ToolActionConfig): FormatChoice {
   const wanted = config.format ?? "webp";
@@ -216,7 +217,7 @@ export function ImageStudio({ files, config, onReset }: Props) {
           </select></label>}
           {usesTarget && target === "custom" && <label className="field"><span>Máximo em KB</span><input type="number" inputMode="numeric" min={MIN_TARGET_KB} value={customTarget} onChange={(event) => setCustomTarget(event.target.value)} /><small>Mínimo de {MIN_TARGET_KB} KB.</small></label>}
           <label className="field"><span>Dimensões</span><select value={size} onChange={(event) => setSize(event.target.value)}>
-            <option value="full">Manter (até {MAX_FREE_EDGE} px)</option>
+            <option value="full">Manter o tamanho original</option>
             <option value="800">Maior lado com 800 px</option>
             <option value="1200">Maior lado com 1200 px</option>
             <option value="1920">Maior lado com 1920 px</option>
