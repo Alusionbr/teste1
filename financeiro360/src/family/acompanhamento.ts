@@ -12,6 +12,8 @@ import {
   invoiceInstallments,
   monthPicture,
   purchaseCycle,
+  spendValue,
+  sumSpending,
   validIsoDate,
   type Card,
   type Data,
@@ -102,9 +104,9 @@ export function comprasNoCartaoPorMes(data: Data, mesFinal: string, quantidade =
   const cartoes = new Set(activeCards(data).map((card) => card.id));
   return Array.from({ length: quantidade }, (_, index) => {
     const month = addMonths(mesFinal, index - (quantidade - 1));
-    const rows = data.entries.filter((entry) => entry.kind === "expense" && entry.payment === "card" &&
+    const rows = data.entries.filter((entry) => spendValue(entry) !== 0 && entry.payment === "card" &&
       entry.status !== "pending_review" && entry.card_id !== null && cartoes.has(entry.card_id) && entry.date.startsWith(month));
-    return { month, total: rows.reduce((sum, entry) => sum + entry.amount_cents, 0), count: rows.length };
+    return { month, total: sumSpending(rows), count: rows.filter((entry) => entry.kind === "expense").length };
   });
 }
 
@@ -127,7 +129,7 @@ export function resumoDoMes(data: Data, month: string): MesAnterior {
   const received = soma(rows.filter((entry) => entry.kind === "income" && entry.status === "paid"));
   const paid = soma(rows.filter((entry) => entry.status === "paid" && entry.payment === "cash" &&
     ["expense", "card_payment", "debt_payment"].includes(entry.kind)));
-  const spending = soma(rows.filter((entry) => entry.kind === "expense"));
+  const spending = sumSpending(rows);
   const faturasPagas = soma(rows.filter((entry) => entry.kind === "card_payment" && entry.status === "paid"));
   const dividasPagas = soma(rows.filter((entry) => entry.kind === "debt_payment" && entry.status === "paid"));
   return {
@@ -224,26 +226,26 @@ export interface GastosNoCartao {
 
 /** Compras feitas no cartão durante o mês, por cartão e por categoria, com a fatura que vence no mesmo mês. */
 export function gastosNoCartao(data: Data, month: string): GastosNoCartao {
-  const validos = data.entries.filter((entry) => entry.kind === "expense" && entry.status !== "pending_review" && entry.date.startsWith(month));
+  const validos = data.entries.filter((entry) => spendValue(entry) !== 0 && entry.status !== "pending_review" && entry.date.startsWith(month));
   const cartoes = activeCards(data);
   const doCartao = validos.filter((entry) => entry.payment === "card" && entry.card_id !== null && cartoes.some((card) => card.id === entry.card_id));
   const porCategoria = new Map<string, number>();
   for (const entry of doCartao) {
     const nome = entry.category.trim() || "Sem categoria";
-    porCategoria.set(nome, (porCategoria.get(nome) || 0) + entry.amount_cents);
+    porCategoria.set(nome, (porCategoria.get(nome) || 0) + spendValue(entry));
   }
   const porCartao = cartoes.map((card) => {
     const linhas = doCartao.filter((entry) => entry.card_id === card.id);
     return {
-      card, count: linhas.length,
-      total: linhas.reduce((sum, entry) => sum + entry.amount_cents, 0),
+      card, count: linhas.filter((entry) => entry.kind === "expense").length,
+      total: sumSpending(linhas),
       fatura: invoice(data, card, cycleForDueMonth(card, month)).remaining,
     };
   }).filter((item) => item.count > 0 || item.fatura > 0).sort((a, b) => b.total - a.total || a.card.name.localeCompare(b.card.name, "pt-BR"));
   return {
-    month, count: doCartao.length,
-    total: doCartao.reduce((sum, entry) => sum + entry.amount_cents, 0),
-    gastosDoMes: validos.reduce((sum, entry) => sum + entry.amount_cents, 0),
+    month, count: doCartao.filter((entry) => entry.kind === "expense").length,
+    total: sumSpending(doCartao),
+    gastosDoMes: sumSpending(validos),
     porCartao,
     categorias: [...porCategoria].map(([name, total]) => ({ name, total })).sort((a, b) => b.total - a.total || a.name.localeCompare(b.name, "pt-BR")).slice(0, 5),
   };

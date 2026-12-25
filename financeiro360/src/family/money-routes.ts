@@ -31,7 +31,7 @@ export function moneyRoutes(data: Data, viewer: RouteViewer, range: RouteRange, 
     let origin: RouteOrigin;
     let cents: number;
     if (scope.mode === "home") {
-      if (entry.kind !== "expense" || entry.area !== "household" || !entry.shared || entry.status !== "paid") continue;
+      if (entry.kind !== "expense" || entry.invoice_debt || entry.area !== "household" || !entry.shared || entry.status !== "paid") continue;
       if (entry.payment === "card") {
         if (!entry.card_id || !cards.has(entry.card_id)) continue;
         origin = cardOrigin;

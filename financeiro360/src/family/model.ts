@@ -77,7 +77,7 @@ export interface Entry extends RecordBase {
   amount_cents: number;
   date: string;
   due_date: string | null;
-  kind: "expense" | "income" | "card_payment" | "transfer" | "debt_payment";
+  kind: "expense" | "income" | "card_payment" | "transfer" | "debt_payment" | "card_refund" | "card_credit";
   category: string;
   subcategory?: string | null;
   area: string;
@@ -94,6 +94,8 @@ export interface Entry extends RecordBase {
   source_ref: string | null;
   recurring_id?: string | null;
   recurring_month?: string | null;
+  /** Parcelamento ou saldo rolado de fatura antiga: entra na fatura, mas não é gasto novo do mês. */
+  invoice_debt?: boolean;
 }
 export interface Debt extends RecordBase {
   name: string;
@@ -182,6 +184,17 @@ export interface Recurring extends RecordBase {
   area: string;
   day: number;
   start_month: string;
+  kind?: "expense" | "income";
+}
+/** Uma gravação antiga de um lançamento, guardada pelo banco a cada alteração. */
+export interface EntryHistory {
+  id: string;
+  entry_id: string;
+  actor_id: string | null;
+  action: "UPDATE" | "DELETE";
+  before: Partial<Entry>;
+  after: Partial<Entry> | null;
+  created_at: string;
 }
 export interface Reminder {
   id: string;
@@ -376,6 +389,22 @@ export function invoiceMismatches(data: Pick<Data, "entries" | "cards">) {
     return entry.first_invoice_month === byDate ? [] : [{ entry, card, current: entry.first_invoice_month, byDate }];
   }).sort((a, b) => a.card.name.localeCompare(b.card.name) || a.entry.date.localeCompare(b.entry.date));
 }
+/**
+ * Quanto o lançamento pesa nos gastos: compra soma, estorno devolve, e dívida
+ * antiga de fatura não conta (já foi gasto quando a compra original aconteceu).
+ */
+export function spendValue(entry: Pick<Entry, "kind" | "amount_cents" | "invoice_debt">) {
+  if (entry.kind === "card_refund") return -entry.amount_cents;
+  return entry.kind === "expense" && !entry.invoice_debt ? entry.amount_cents : 0;
+}
+export const sumSpending = (entries: Entry[]) => entries.reduce((sum, entry) => sum + spendValue(entry), 0);
+/** Estornos e sobras de outra fatura que abatem desta. */
+export function invoiceReturns(entries: Entry[], card: Card, month: string) {
+  return entries.filter((entry) => (entry.kind === "card_refund" || entry.kind === "card_credit") &&
+    entry.card_id === card.id && entry.invoice_month === month && entry.status !== "pending_review");
+}
+/** Marca que liga a sobra levada à fatura de origem. */
+export const creditRef = (cardId: string, month: string) => `credito:${cardId}:${month}`;
 export function invoice(data: Data, c: Card, month: string) {
   const lines = invoiceInstallments(data.entries, c, month);
   const listed = lines.reduce(
@@ -388,7 +417,11 @@ export function invoice(data: Data, c: Card, month: string) {
     .reduce((sum, line) => sum + line.amount_cents, 0) : 0;
   const included = alignment ? lines.filter((line) => !(exceptions.get(line.entry.id) ?? line.entry.date > alignment.cutoff_on))
     .reduce((sum, line) => sum + line.amount_cents, 0) : 0;
-  const total = alignment ? alignment.total_cents + added : listed;
+  // Fatura alinhada: o valor do banco já inclui os abatimentos feitos até a data do alinhamento.
+  const returns = invoiceReturns(data.entries, c, month).filter((entry) => !alignment || entry.date > alignment.cutoff_on)
+    .reduce((sum, entry) => sum + entry.amount_cents, 0);
+  const net = (alignment ? alignment.total_cents + added : listed) - returns;
+  const total = Math.max(0, net);
   const paid = data.entries
     .filter(
       (e) =>
@@ -398,9 +431,12 @@ export function invoice(data: Data, c: Card, month: string) {
         e.status === "paid",
     )
     .reduce((s, e) => s + e.amount_cents, 0);
-  return { total, paid, remaining: Math.max(0, total - paid), listed, added, included,
+  const movedOut = data.entries.filter((entry) => entry.kind === "card_credit" && entry.card_id === c.id &&
+    entry.status !== "pending_review" && !!entry.source_ref?.startsWith("credito:") && entry.source_ref.endsWith(`:${month}`))
+    .reduce((sum, entry) => sum + entry.amount_cents, 0);
+  return { total, paid, remaining: Math.max(0, total - paid), listed, added, included, returns,
     untracked: alignment ? alignment.total_cents - included : 0, alignment,
-    overpaid: Math.max(0, paid - total) };
+    overpaid: Math.max(0, paid - net - movedOut) };
 }
 export function balance(data: Data, a: Account) {
   if ("current_balance_cents" in a) return a.current_balance_cents ?? null;
@@ -421,19 +457,17 @@ export function balance(data: Data, a: Account) {
 export function metrics(data: Data, month: string, date = today()) {
   const valid = data.entries.filter((e) => e.status !== "pending_review");
   const current = valid.filter((e) => e.date.startsWith(month));
-  const expenses = current.filter((e) => e.kind === "expense");
-  const spend = expenses.reduce((s, e) => s + e.amount_cents, 0);
+  const expenses = current.filter((e) => spendValue(e) !== 0);
+  const spend = sumSpending(expenses);
   const income = current
-    .filter((e) => e.kind === "income")
+    .filter((e) => e.kind === "income" && e.status === "paid")
     .reduce((s, e) => s + e.amount_cents, 0);
-  const home = expenses
-    .filter((e) => e.area === "household")
-    .reduce((s, e) => s + e.amount_cents, 0);
+  const home = sumSpending(expenses.filter((e) => e.area === "household"));
   const categories = new Map<string, number>();
   expenses.forEach((e) =>
     categories.set(
       e.category,
-      (categories.get(e.category) || 0) + e.amount_cents,
+      (categories.get(e.category) || 0) + spendValue(e),
     ),
   );
   return {
@@ -460,11 +494,11 @@ export function financialOverview(data: Data, month: string) {
   const current = data.entries.filter(
     (e) => e.date.startsWith(month) && e.status !== "pending_review",
   );
-  const expenses = current.filter((e) => e.kind === "expense");
+  const expenses = current.filter((e) => spendValue(e) !== 0);
   const sum = (rows: Entry[]) =>
     rows.reduce((total, e) => total + e.amount_cents, 0);
   const byArea = (area: string) =>
-    sum(expenses.filter((e) => e.area === area));
+    sumSpending(expenses.filter((e) => e.area === area));
   const payments = current.filter(
     (e) => e.kind === "card_payment" || e.kind === "debt_payment",
   );
@@ -480,8 +514,8 @@ export function financialOverview(data: Data, month: string) {
       e.date.startsWith(month) &&
       (e.status === "pending_review" || /revisar|confirmar/i.test(e.category)),
   );
-  const income = sum(current.filter((e) => e.kind === "income"));
-  const spend = sum(expenses);
+  const income = sum(current.filter((e) => e.kind === "income" && e.status === "paid"));
+  const spend = sumSpending(expenses);
   const knownBalances = data.accounts
     .map((account) => ({ account, value: balance(data, account) }))
     .filter(
@@ -550,9 +584,7 @@ export function recurringLaunched(entries: Entry[], recurringId: string, month: 
 
 export function monthPicture(data: Data, month: string) {
   const visible = data.entries.filter((e) => e.status !== "pending_review");
-  const purchased = visible
-    .filter((e) => e.kind === "expense" && e.date.startsWith(month))
-    .reduce((sum, e) => sum + e.amount_cents, 0);
+  const purchased = sumSpending(visible.filter((e) => e.date.startsWith(month)));
   const cashDue = visible
     .filter((e) => e.kind === "expense" && e.payment === "cash" &&
       e.status === "pending" && (e.due_date || e.date).startsWith(month))
@@ -585,7 +617,15 @@ export function validateEntry(e: Entry) {
     e.installments > 48
   )
     throw Error("Confira descrição, valor, data e parcelas.");
-  if (e.payment === "card" && (e.kind !== "expense" || !e.card_id))
+  if (e.kind === "card_refund" || e.kind === "card_credit") {
+    if (!e.card_id || !e.invoice_month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(e.invoice_month))
+      throw Error("Selecione o cartão e a fatura em que o valor entra.");
+    if (e.payment !== "card" || e.account_id || e.installments !== 1 || e.status === "pending")
+      throw Error("Estorno ou crédito de fatura não usa conta, parcelas nem fica a pagar.");
+  }
+  if (e.invoice_debt && (e.kind !== "expense" || e.payment !== "card"))
+    throw Error("Só compra no cartão pode ser marcada como dívida antiga de fatura.");
+  if (e.payment === "card" && (!["expense", "card_refund", "card_credit"].includes(e.kind) || !e.card_id))
     throw Error("Compra no cartão exige um cartão cadastrado.");
   if (e.first_invoice_month &&
       (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.first_invoice_month) ||

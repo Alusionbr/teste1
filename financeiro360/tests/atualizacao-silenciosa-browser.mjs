@@ -18,6 +18,8 @@ const browser = await chromium.launch({
 
 const dados = demoData();
 dados.accounts = dados.accounts.map((conta) => ({ ...conta, current_balance_cents: conta.opening_cents }));
+for (const item of dados.entries) item.updated_at = null;
+let versoes = 0;
 let leitura = "ok", gravacao = "ok", linhas = 1, sessao = true;
 const b64 = (valor) => Buffer.from(JSON.stringify(valor)).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 36000;
@@ -54,7 +56,16 @@ await page.route(`${BANCO}/**`, async (route) => {
       if (gravacao === "resposta-perdida") return route.abort();
       return route.fulfill({ status: 201, headers: cors, body: "" });
     }
-    return route.fulfill({ status: 204, headers: { ...cors, "content-range": `*/${linhas}` }, body: "" });
+    let mudou = linhas;
+    if (nome === "fin_entries" && req.method() === "PATCH" && linhas) {
+      // Como no banco: só altera se a versão pedida ainda for a gravada.
+      const alvo = lista.find((item) => `eq.${item.id}` === url.searchParams.get("id"));
+      const versao = url.searchParams.get("updated_at");
+      mudou = versao === null || versao === (alvo.updated_at ? `eq.${alvo.updated_at}` : "is.null") ? 1 : 0;
+      if (mudou) Object.assign(alvo, JSON.parse(req.postData()), { updated_at: `2026-12-24T10:00:0${++versoes}.123456+00:00` });
+      if (gravacao === "resposta-perdida") return route.abort();
+    }
+    return route.fulfill({ status: 204, headers: { ...cors, "content-range": `*/${mudou}` }, body: "" });
   }
   if (leitura === "sem-rede") return route.abort();
   if (leitura === "oscila" && nome === "fin_goals") return route.fulfill({ status: 503, headers: cors, json: { message: "indisponível" } });
@@ -177,6 +188,44 @@ try {
   await page.locator('dialog [data-action="close"]').last().click();
   linhas = 1;
   passo("edição que o banco não aplicou é avisada");
+
+  // Duas pessoas no mesmo lançamento: a segunda gravação não pode apagar a primeira em silêncio.
+  const alvo = dados.entries.find((item) => item.id === "demo-rent");
+  const editar = async (descricao) => {
+    await page.locator(`[data-action="edit-entry"][data-id="${alvo.id}"]`).first().evaluate((botao) => botao.click());
+    await page.locator('#entry-form [name="description"]').fill(descricao);
+  };
+  const salvar = () => page.locator('#entry-form button[type="submit"]').first().click();
+  const fechado = () => page.locator("#entry-form").waitFor({ state: "detached" });
+  await editar("Aluguel A"); await salvar(); await fechado();
+  await editar("Aluguel B"); await salvar(); await fechado();
+  assert.equal(alvo.description, "Aluguel B", "uma pessoa só edita quantas vezes quiser");
+  await editar("Minha versão");
+  Object.assign(alvo, { amount_cents: 777, updated_at: "2026-12-24T11:00:00.5+00:00" });
+  await salvar();
+  await page.locator("dialog .notice").waitFor();
+  assert.match(await page.locator("dialog .notice").innerText(), /alterado por outra pessoa.*valor/);
+  assert.deepEqual([alvo.description, alvo.amount_cents], ["Aluguel B", 777]);
+  await salvar(); await fechado();
+  assert.equal(alvo.description, "Minha versão", "salvar de novo, já avisado, vale a versão da pessoa");
+  passo("edição ao mesmo tempo é avisada e não apaga a outra");
+
+  await editar("Resposta caiu");
+  gravacao = "resposta-perdida";
+  await salvar();
+  await page.locator("dialog .notice").waitFor();
+  gravacao = "ok";
+  await salvar(); await fechado();
+  assert.equal(alvo.description, "Resposta caiu");
+  passo("alteração com resposta perdida: tentar de novo não vira falso aviso de outra pessoa");
+
+  dados.entry_history = [{ id: "h1", entry_id: alvo.id, actor_id: ADMIN, action: "UPDATE", created_at: "2026-12-24T10:00:00Z",
+    before: { ...alvo, amount_cents: 165000 }, after: { ...alvo, amount_cents: 777 } }];
+  await page.locator(`[data-action="entry-history"][data-id="${alvo.id}"]`).first().evaluate((botao) => botao.click());
+  await page.locator(".entry-history").waitFor();
+  assert.match(await page.locator(".entry-history").innerText(), /valor: R\$\s1\.650,00 → R\$\s7,77/);
+  await page.locator('dialog [data-action="close"]').last().click();
+  passo("histórico mostra antes e depois");
 
   sessao = false; leitura = "oscila";
   await rodada();

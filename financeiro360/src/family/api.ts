@@ -5,6 +5,7 @@ import {
   type Document,
   type Permission,
   type Entry,
+  type EntryHistory,
   balance,
   validateEntry,
   normalizeCardStatus,
@@ -19,6 +20,24 @@ export function isNetworkError(error: { name?: string; message?: string; status?
   if (error.name === "AuthRetryableFetchError") return true;
   if (typeof error.status === "number" && (error.status >= 500 || error.status === 429)) return true;
   return !error.code && /failed to fetch|fetch failed|networkerror|load failed|network request failed/i.test(error.message || "");
+}
+const FIELD_NAMES: Partial<Record<keyof Entry, string>> = {
+  description: "descrição", payee: "estabelecimento", amount_cents: "valor", date: "data", due_date: "vencimento",
+  kind: "tipo", category: "categoria", subcategory: "subcategoria", area: "área", status: "situação", payment: "forma de pagamento",
+  card_id: "cartão", account_id: "conta", target_account_id: "conta de destino", debt_id: "dívida",
+  debt_installment_number: "parcela da dívida", installments: "parcelas", invoice_month: "fatura",
+  first_invoice_month: "primeira fatura", shared: "compartilhamento", invoice_debt: "dívida antiga de fatura",
+};
+export interface EntryChange { field: keyof Entry; name: string; before: unknown; after: unknown }
+/** O que mudou entre duas versões do mesmo lançamento, só com campos que a pessoa reconhece. */
+export function entryChanges(before: Partial<Entry>, after: Partial<Entry>): EntryChange[] {
+  return (Object.keys(FIELD_NAMES) as (keyof Entry)[])
+    .filter((field) => (before[field] ?? null) !== (after[field] ?? null) && !(field === "invoice_debt" && !before[field] && !after[field]))
+    .map((field) => ({ field, name: FIELD_NAMES[field]!, before: before[field] ?? null, after: after[field] ?? null }));
+}
+export function conflictMessage(before: Entry, now: Entry) {
+  const names = entryChanges(before, now).map((change) => change.name);
+  return `Nada foi salvo: este lançamento foi alterado por outra pessoa ou em outro aparelho enquanto você editava${names.length ? ` (${names.join(", ")})` : ""}. Feche para ver como está agora. Se salvar de novo, vale a sua versão.`;
 }
 export class FamilyAPI {
   client: ReturnType<typeof createSupabaseClient> | null = null;
@@ -455,19 +474,33 @@ export class FamilyAPI {
     // conteúdo usa o mesmo id: o banco recusa a segunda cópia em vez de duplicar.
     const content = JSON.stringify([collection, payload]);
     const newId = this.unsent?.content === content ? this.unsent.id : crypto.randomUUID();
+    // Lançamento: só grava se ninguém alterou desde que esta tela leu. Sem isso, a última
+    // gravação apagaria em silêncio a alteração da outra pessoa.
+    const version = collection === "entries" ? previous?.updated_at as string | null | undefined : undefined;
+    const update = () => {
+      const query = this.client!.from("fin_" + collection)
+        .update(record, { count: "exact" })
+        .eq("id", record.id)
+        .eq("home_id", this.data!.home.id);
+      return version === undefined ? query : version === null ? query.is("updated_at", null) : query.eq("updated_at", version);
+    };
     const { error, count } = record.id
-      ? await this.client!.from("fin_" + collection)
-          .update(record, { count: "exact" })
-          .eq("id", record.id)
-          .eq("home_id", this.data!.home.id)
+      ? await update()
       : { count: null, error: await this.insertOnce("fin_" + collection, { ...payload, id: newId }) };
     if (!record.id) this.unsent = error && isNetworkError(error) ? { content, id: newId } : null;
     if (error && isNetworkError(error))
       throw Error("Sem conexão: não deu para confirmar se foi salvo. Tente de novo quando a internet voltar; o app não vai duplicar.");
     if (count === 0) {
       await this.reload();
-      const exists = (this.data![collection] as unknown as { id: string }[]).some((item) => item.id === record.id);
-      throw Error(exists
+      const now = (this.data![collection] as unknown as Record<string, unknown>[]).find((item) => item.id === record.id);
+      if (this.outdated)
+        throw Error("Não deu para confirmar se foi salvo: a internet falhou. Espere a tela atualizar e confira o lançamento.");
+      // A primeira tentativa gravou e só a resposta se perdeu: já está como a pessoa pediu.
+      if (now && version !== undefined && now.updated_at !== version && Object.keys(record).every((key) => key === "updated_at" || (now[key] ?? null) === (record[key] ?? null)))
+        return;
+      if (now && version !== undefined && now.updated_at !== version)
+        throw Error(conflictMessage(previous as unknown as Entry, now as unknown as Entry));
+      throw Error(now
         ? "Nada foi salvo: você não tem permissão para esta alteração."
         : "Nada foi salvo: este registro foi excluído ou deixou de ser compartilhado com você.");
     }
@@ -480,6 +513,16 @@ export class FamilyAPI {
             : error.message,
       );
     await this.reload();
+  }
+  /** Alterações guardadas de um lançamento, da mais nova para a mais antiga. */
+  async history(entryId: string): Promise<EntryHistory[]> {
+    if (this.demo || !this.client) return [];
+    const { data, error } = await this.client.from("fin_entry_history")
+      .select("id,entry_id,actor_id,action,before,after,created_at")
+      .eq("home_id", this.data!.home.id).eq("entry_id", entryId)
+      .order("created_at", { ascending: false }).limit(20);
+    if (error) throw Error("Não foi possível abrir o histórico agora. Tente de novo.");
+    return data as EntryHistory[];
   }
   /** Inclui e trata "este id já existe" como sucesso: é a mesma inclusão, já gravada antes. */
   private async insertOnce(table: string, row: Record<string, unknown>) {
@@ -719,7 +762,7 @@ export class FamilyAPI {
           amount_cents: r.amount_cents,
           date,
           due_date: date,
-          kind: "expense",
+          kind: r.kind || "expense",
           category: r.category,
           area: r.area,
           status: "pending",

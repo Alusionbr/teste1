@@ -46,9 +46,4 @@ FIN_CHROMIUM=/usr/bin/google-chrome npm run test:lancamentos
 
 ## Para continuar
 
-1. Estorno no cartão e crédito de fatura paga a mais.
-2. Receita prevista (salário) e dívida de fatura separada do gasto do mês.
-3. Aviso quando duas pessoas editam o mesmo lançamento, e histórico com antes e depois.
-4. `fin_plan_month` falha para o administrador quando outra pessoa tem despesa fixa pessoal não compartilhada: a regra de privacidade recusa a linha e nenhuma conta do mês é gerada. Falha anterior a esta mudança. A correção é pular essas linhas na função do banco.
-
-Os itens 1 a 4 exigem mudança no banco: escrever a migração, testar em `tests/*-db.test.mjs` e aplicar só com o sim do dono. Dados reais nunca vão para o repositório.
+Estorno, receita prevista, aviso de edição ao mesmo tempo, histórico e a correção de `fin_plan_month` estão em [ESTORNO-RECEITA-HISTORICO.md](ESTORNO-RECEITA-HISTORICO.md), com a ordem para aplicar no banco e o caminho de volta.

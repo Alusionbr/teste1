@@ -50,6 +50,17 @@ export interface Obligation {
   debt_id?: string;
   recurring_id?: string;
 }
+/** Dinheiro que ainda vai entrar. Nunca é usado para dizer que uma conta está coberta. */
+export interface ExpectedIncome {
+  key: string;
+  title: string;
+  due: string;
+  days: number;
+  amount_cents: number;
+  late: boolean;
+  entry_id?: string;
+  recurring_id?: string;
+}
 export interface Source { account: Account; cents: number }
 export interface Allocation { obligation: Obligation; sources: Source[]; covered: number; missing: number }
 export interface AccountMoney { account: Account; cents: number; reserved: number; free: number }
@@ -61,6 +72,9 @@ export interface AssistantPlan {
   stale: Obligation[];
   /** Despesas fixas cujo dia passou sem lançamento: fora dos totais até a pessoa confirmar. */
   unconfirmed: Obligation[];
+  /** Receitas previstas até o fim do período, inclusive as que passaram do dia sem confirmação. */
+  expected: ExpectedIncome[];
+  expectedTotal: number;
   allocations: Allocation[];
   accounts: AccountMoney[];
   unknownAccounts: Account[];
@@ -143,7 +157,7 @@ function debtObligations(data: Data, date: string): Obligation[] {
 function fixedObligations(data: Data, date: string): Obligation[] {
   const current = date.slice(0, 7);
   return data.recurring.flatMap((item) => [addMonths(current, -1), current, addMonths(current, 1)]
-    .filter((month) => item.start_month <= month && !recurringLaunched(data.entries, item.id, month))
+    .filter((month) => item.kind !== "income" && item.start_month <= month && !recurringLaunched(data.entries, item.id, month))
     .map((month) => {
       const due = recurrenceDay(month, item.day);
       return {
@@ -152,6 +166,21 @@ function fixedObligations(data: Data, date: string): Obligation[] {
         amount_cents: item.amount_cents, overdue: due < date, recurring_id: item.id,
       };
     }));
+}
+
+/** Receitas a receber: as lançadas como "a receber" e as fixas ainda sem lançamento. */
+export function expectedIncome(data: Pick<Data, "entries" | "recurring">, date: string, horizon: string): ExpectedIncome[] {
+  const current = date.slice(0, 7);
+  const launched = data.entries.filter((entry) => entry.kind === "income" && entry.status === "pending").map((entry) => ({
+    key: `income:${entry.id}`, title: entry.description, due: entry.due_date || entry.date, amount_cents: entry.amount_cents, entry_id: entry.id }));
+  const planned = data.recurring.filter((item) => item.kind === "income").flatMap((item) =>
+    [addMonths(current, -1), current, addMonths(current, 1)]
+      .filter((month) => item.start_month <= month && !recurringLaunched(data.entries, item.id, month))
+      .map((month) => ({ key: `income-fixed:${item.id}:${month}`, title: item.name, due: recurrenceDay(month, item.day),
+        amount_cents: item.amount_cents, recurring_id: item.id })));
+  return [...launched, ...planned].filter((item) => item.due <= horizon)
+    .map((item) => ({ ...item, days: daysBetween(date, item.due), late: item.due < date }))
+    .sort((a, b) => a.due.localeCompare(b.due) || a.title.localeCompare(b.title, "pt-BR"));
 }
 
 /** Distribui o dinheiro conhecido pelas obrigações, na ordem de prioridade. */
@@ -219,7 +248,9 @@ export function assistantPlan(data: Data, date: string, options: { horizonDays?:
     missing: monthAllocations.reduce((sum, item) => sum + item.missing, 0),
     end: monthEnd,
   };
-  const plan: AssistantPlan = { date, horizon, obligations, stale, unconfirmed, allocations, accounts, unknownAccounts,
+  const expected = expectedIncome({ ...data, entries: visible }, date, horizon);
+  const expectedTotal = expected.filter((item) => !item.late).reduce((sum, item) => sum + item.amount_cents, 0);
+  const plan: AssistantPlan = { date, horizon, obligations, stale, unconfirmed, expected, expectedTotal, allocations, accounts, unknownAccounts,
     available, totalDue, covered, missing: totalDue - covered, month, tips: [] };
   plan.tips = assistantTips(plan);
   return plan;
@@ -241,6 +272,8 @@ export function assistantTips(plan: AssistantPlan): Tip[] {
   if (plan.missing > 0) {
     const first = plan.allocations.find((item) => item.missing > 0);
     tips.push({ tone: "danger", text: `Faltam ${money(plan.missing)} para cobrir tudo até ${br(plan.horizon)}. O primeiro aperto é ${first ? `${first.obligation.title}, em ${br(first.obligation.due)}` : "logo"}. Se não der para pagar tudo, siga a ordem da lista: evite pagar só parte de uma fatura, porque o resto vira rotativo.` });
+    if (plan.expectedTotal > 0)
+      tips.push({ tone: "info", text: `Há ${money(plan.expectedTotal)} previstos para entrar até ${br(plan.horizon)}. ${plan.expectedTotal >= plan.missing ? "Se entrarem, cobrem o que falta" : `Mesmo assim faltariam ${money(plan.missing - plan.expectedTotal)}`}. Confira se chegam antes de cada vencimento.` });
   } else if (plan.totalDue > 0)
     tips.push({ tone: "good", text: `O dinheiro conhecido cobre tudo até ${br(plan.horizon)}. Deixe reservado o valor indicado em cada conta.` });
   const free = plan.accounts.reduce((sum, item) => sum + Math.max(0, item.free), 0);
@@ -250,6 +283,9 @@ export function assistantTips(plan: AssistantPlan): Tip[] {
     tips.push({ tone: "info", text: `${plan.unknownAccounts.length} conta(s) sem saldo informado não entram na conta. Confira o saldo em “Contas e dívidas” para o plano ficar mais preciso.` });
   if (plan.unconfirmed.length)
     tips.push({ tone: "warning", text: `${plan.unconfirmed.length} despesa(s) fixa(s) passaram do dia sem nenhum registro (${money(plan.unconfirmed.reduce((sum, item) => sum + item.amount_cents, 0))}). Diga abaixo se já foram pagas.` });
+  const lateIncome = plan.expected.filter((item) => item.late);
+  if (lateIncome.length)
+    tips.push({ tone: "info", text: `${lateIncome.length} receita(s) prevista(s) passaram do dia sem confirmação (${money(lateIncome.reduce((sum, item) => sum + item.amount_cents, 0))}). Diga abaixo se o dinheiro entrou.` });
   if (plan.stale.length)
     tips.push({ tone: "info", text: `${plan.stale.length} fatura(s) ou conta(s) antiga(s) estão sem pagamento registrado. Confirme abaixo para elas pararem de aparecer.` });
   return tips;

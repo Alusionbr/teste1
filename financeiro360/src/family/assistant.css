@@ -132,3 +132,14 @@
   .aj-item { grid-template-columns: 62px 1fr; }
   .aj-amount { font-size: 16px; }
 }
+
+/* Etapa: dinheiro previsto, abatimentos na fatura e marca de dívida antiga */
+.aj-expected .aj-amount { white-space: nowrap; }
+.card-returns { margin-top: 14px; }
+.card-returns h4 { margin: 0 0 6px; }
+.card-overpaid { margin: 14px 0; }
+.card-overpaid button { margin-top: 10px; }
+.check-line { display: flex; align-items: flex-start; gap: 10px; }
+.check-line input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; flex: none; margin: 1px 0 0; }
+.entry-history p { margin: 4px 0 0; overflow-wrap: anywhere; }
+[data-entry-field="invoice-debt"] small { display: block; margin: 6px 0 10px; }

@@ -1,5 +1,5 @@
 import { addMonths } from "../logic.ts";
-import type { Data, Entry } from "./model.ts";
+import { spendValue, sumSpending, type Data, type Entry } from "./model.ts";
 
 export interface FlowPoint {
   key: string;
@@ -35,8 +35,7 @@ export function financialTotals(entries: Entry[], prefix: string) {
     paid: rows.filter((entry) => entry.status === "paid" && entry.payment === "cash" &&
       ["expense", "card_payment", "debt_payment"].includes(entry.kind))
       .reduce((sum, entry) => sum + entry.amount_cents, 0),
-    spending: rows.filter((entry) => entry.kind === "expense")
-      .reduce((sum, entry) => sum + entry.amount_cents, 0),
+    spending: sumSpending(rows),
   };
 }
 
@@ -71,9 +70,9 @@ function groupExpenses(expenses: Entry[]) {
   const groups = new Map<string, { total: number; subcategories: Map<string, number> }>();
   for (const entry of expenses) {
     const group = groups.get(entry.category) || { total: 0, subcategories: new Map<string, number>() };
-    group.total += entry.amount_cents;
+    group.total += spendValue(entry);
     const subcategory = entry.subcategory?.trim() || "Sem subcategoria";
-    group.subcategories.set(subcategory, (group.subcategories.get(subcategory) || 0) + entry.amount_cents);
+    group.subcategories.set(subcategory, (group.subcategories.get(subcategory) || 0) + spendValue(entry));
     groups.set(entry.category, group);
   }
   return [...groups].map(([name, value]) => ({ name, total: value.total,
@@ -82,11 +81,11 @@ function groupExpenses(expenses: Entry[]) {
 }
 
 export function spendingGroups(data: Data, prefix: string) {
-  return groupExpenses(data.entries.filter((entry) => entry.kind === "expense" &&
+  return groupExpenses(data.entries.filter((entry) => spendValue(entry) !== 0 &&
     entry.status !== "pending_review" && entry.date.startsWith(prefix)));
 }
 
 export function spendingGroupsInRange(data: Data, start: string, end: string) {
-  return groupExpenses(data.entries.filter((entry) => entry.kind === "expense" &&
+  return groupExpenses(data.entries.filter((entry) => spendValue(entry) !== 0 &&
     entry.status !== "pending_review" && entry.date >= start && entry.date <= end));
 }
