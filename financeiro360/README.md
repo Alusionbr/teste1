@@ -8,6 +8,7 @@ Aplicativo doméstico com interface responsiva para computador e celular. O admi
 - Receitas, despesas, compras parceladas, transferências, pagamentos de faturas e principal de dívidas; criação, edição, exclusão, filtros e revisão de registros incertos.
 - Faturas mostradas sempre pelo mês em que vencem, com histórico por cartão e correção em um toque (mover a compra para a fatura anterior/próxima, editar, excluir). Aviso antes de salvar lançamento repetido. Detalhes em [docs/AJUDANTE-E-FATURAS.md](docs/AJUDANTE-E-FATURAS.md).
 - Ajudante de contas: ordem de pagamento, de qual conta pagar, quanto reservar em cada conta, quanto falta para fechar o mês e simulador de entrada de dinheiro. Regras fixas em `src/family/assistant.ts`.
+- Contador: confere os lançamentos do mês, aponta o que falta ou está estranho e explica o resultado em frases. Só leitura. Detalhes em [docs/CONTADOR.md](docs/CONTADOR.md).
 - Cartões com fechamento, vencimento e limite; pagamentos parciais separados das despesas. Contas com saldo inicial opcional e data-base. Saldo desconhecido permanece desconhecido.
 - Despesas fixas mensais: geração explícita de compromissos a pagar, sem duplicar o mesmo mês e sem pagamentos automáticos.
 - Administração de membros, suspensão de acesso e permissões para lançamentos, cartões/contas, pagamentos, documentos, despensa e compras. Senha alterável em Configurações.

@@ -1,0 +1,37 @@
+/* Contador: resumo do mês em frases e lista do que conferir. Usa as variáveis dos estilos, com reserva para o visual original. */
+.contador {
+  --c-ink: var(--e-ink, var(--f360-ink, var(--ink)));
+  --c-muted: var(--e-muted, var(--f360-subtle, var(--muted)));
+  --c-line: var(--e-line, var(--f360-border, var(--line)));
+  --c-accent: var(--e-accent, #135fe7);
+  --c-pos: var(--e-pos, #0e6655);
+  --c-neg: var(--e-neg, #b4362e);
+  display: grid;
+  gap: 16px;
+}
+.contador .panel { margin: 0; min-width: 0; }
+.contador-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px 20px; margin: 12px 0 16px; }
+.contador-numeros > div > span { display: block; font-size: 13px; color: var(--c-muted); }
+/* os estilos encolhem "strong" dentro de painéis: garante o tamanho dos números e dos títulos */
+.contador .panel .contador-numeros strong { display: block; margin-top: 2px; font-size: clamp(18px, 2.2vw, 24px); line-height: 1.2; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+.contador .panel .contador-numeros strong.pos { color: var(--c-pos); }
+.contador .panel .contador-numeros strong.neg { color: var(--c-neg); }
+.contador .contador-numeros .private-amount { color: inherit; font-size: inherit; }
+.contador-frases { margin: 0; max-width: 68ch; color: var(--c-ink); line-height: 1.6; }
+.contador .contador-frases p { margin: 0 0 6px; font-size: 15px; color: var(--c-ink); }
+.contador-aviso { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--c-line); color: var(--c-ink); }
+.contador-grupo { border-top: 1px solid var(--c-line); }
+.contador-grupo > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 8px 0; cursor: pointer; color: var(--c-ink); font-size: 15px; font-weight: 700; }
+.contador-grupo > summary .badge { flex: none; }
+.contador-grupo > .fine { margin: 0 0 6px; }
+.contador-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; padding: 12px 0; border-top: 1px solid var(--c-line); }
+.contador .panel .contador-item strong { font-size: 15px; color: var(--c-ink); overflow-wrap: anywhere; }
+.contador-item small { display: block; color: var(--c-muted); font-size: 13px; }
+.contador-item > strong { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.contador-acoes { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.contador-acoes button { min-height: 40px; }
+.contador-ordem { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; color: var(--c-muted); font-size: 14px; }
+.contador-ordem li::before { content: "✓ "; color: var(--c-pos); font-weight: 700; }
+@media (max-width: 640px) {
+  .contador-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

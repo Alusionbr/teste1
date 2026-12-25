@@ -7,6 +7,7 @@ import "./account-statement.css";
 import "./money-routes.css";
 import "./detalhe-saldo.css";
 import "./acompanhamento.css";
+import "./contador.css";
 import "./estilos.css";
 import { mountMoneyRoutes, newRouteState, type MoneyRouteState } from "./money-routes.ts";
 import { accountStatement, canViewAccountStatement, debtRemaining } from "./account-statement.ts";
@@ -59,6 +60,7 @@ import {
 import { caminhoLinha, parteEntradas, serieSaldo } from "./detalhe-saldo.ts";
 import { isTyping, keepView } from "./tela.ts";
 import { comprasNoCartaoPorMes, comprometidoDoMes, dividasDoMes, gastosNoCartao, parcelamentosAtivos, proximasFaturas, resumoDoMes } from "./acompanhamento.ts";
+import { conferirMes, explicarMes, type Grupo, type Pendencia, type Trecho } from "./contador.ts";
 import {
   financialSeries,
   financialTotals,
@@ -155,6 +157,7 @@ const icon = (name: string) => {
     analysis: "M4 20V11 M10 20V5 M16 20v-8 M22 20v-13 M2 20h20",
     categories: "M4 5h16 M4 12h11 M4 19h16 M18 10l3 3-3 3",
     palette: "M12 3a9 9 0 1 0 0 18c1.2 0 2-.8 2-1.8 0-.6-.3-1-.6-1.4-.4-.4-.4-1.3.5-1.3H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z M7.5 11.5h.01 M10 7.5h.01 M14.5 7.5h.01",
+    accountant: "M6 3h12v18H6z M9 7h6 M9 12h.01 M12 12h.01 M15 12h.01 M9 16h.01 M12 16h.01 M15 16h.01",
     assistant: "M9 18h6 M10 21h4 M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
   };
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ? `<path d="${paths[name]}"/>` : '<circle cx="12" cy="12" r="9"/>'}</svg>`;
@@ -162,6 +165,7 @@ const icon = (name: string) => {
 const nav = [
   ["overview", "Início"],
   ["assistant", "Ajudante"],
+  ["accountant", "Contador"],
   ["entries", "Dinheiro"],
   ["analysis", "Análises"],
   ["shopping", "Compras"],
@@ -178,7 +182,7 @@ const nav = [
   ["family", "Família e acesso"],
   ["categories", "Categorias"],
 ];
-const primaryNav = new Set(["overview", "assistant", "entries", "analysis", "shopping", "pantry", "settings"]);
+const primaryNav = new Set(["overview", "assistant", "accountant", "entries", "analysis", "shopping", "pantry", "settings"]);
 const navButton = ([id, label]: string[]) => `<button type="button" class="nav-item ${page === id ? "active" : ""}" data-action="nav" data-page="${id}">${icon(id)}<span>${label}</span>${id === "shopping" && api.data!.shopping.some((s) => !s.bought) || (id === "reminders" || id === "calendar") && api.data!.reminders.some((r) => r.kind !== "post_it" && r.due_on && !r.completed && daysFromToday(r.due_on) <= 7) ? "<i></i>" : ""}</button>`;
 function sidebarNav() {
   const primary = nav.filter(([id]) => primaryNav.has(id)).map(navButton).join("");
@@ -736,6 +740,56 @@ ${plan.stale.length ? `<details class="panel section-gap aj-stale"><summary>Anti
 <details class="panel section-gap aj-rules"><summary>Como o ajudante decide</summary><ol><li>Faturas de cartão vencidas primeiro: atraso no cartão costuma ser o mais caro.</li><li>Depois, contas a pagar vencidas.</li><li>Em seguida, o que vence primeiro. No mesmo dia: cartão, boleto, parcela de dívida e, por fim, despesa fixa prevista.</li><li>Para cada pagamento, usa a conta que paga tudo sozinha e sobra menos; se nenhuma paga sozinha, junta das maiores.</li><li>Só usa saldos informados. Contas sem saldo, compras não lançadas e juros que o app não conhece ficam de fora — por isso confira os saldos de vez em quando.</li></ol><p class="fine">Nada aqui é gravado automaticamente: o ajudante só sugere. Os pagamentos continuam sendo registrados por você.</p></details>`;
 }
 // ---------------------------------------------------------------------------
+// Contador: confere e explica o mês escolhido. Só leitura; as regras ficam em contador.ts.
+// "Está certo" é guardado por pessoa neste aparelho e não altera lançamento.
+// ---------------------------------------------------------------------------
+const contadorChave = () => `fin-contador-ok:${api.demo ? "demo:" : ""}${api.userId}`;
+const contadorConfirmados = (): string[] => {
+  try {
+    const lista: unknown = JSON.parse(localStorage.getItem(contadorChave()) || "[]");
+    return Array.isArray(lista) ? lista.filter((item): item is string => typeof item === "string") : [];
+  } catch { return []; }
+};
+const contadorFrase = (trechos: Trecho[]) => trechos.map((item) => typeof item === "string" ? esc(item) : brl(item.cents)).join("");
+function contadorAcoes(grupo: Grupo, item: Pendencia) {
+  const ok = button("accountant-ok", "Está certo", "text-button", `data-key="${esc(item.chave)}"`);
+  const editar = (entry: Entry, label: string) => api.allowed("entries") && entry.kind !== "card_credit"
+    ? button("edit-entry", label, "secondary", `data-id="${esc(entry.id)}"`) : "";
+  if (item.obligation) return obligationActions(item.obligation);
+  if (item.account) return api.allowed("cards") ? button("edit-account", "Informar saldo", "secondary", `data-id="${esc(item.account.id)}"`) : "";
+  if (item.debt) return api.allowed("entries") ? button("edit-debt", "Informar saldo devedor", "secondary", `data-id="${esc(item.debt.id)}"`) : "";
+  if (grupo.id === "receita") return `${api.allowed("entries") ? button("add-income", "Lançar receita", "secondary") : ""}${ok}`;
+  if (item.iguais) return `${item.iguais.map((entry, index) => editar(entry, `Abrir o ${index + 1}º`)).join("")}${button("open-entry-month", "Ver na lista do mês", "text-button", `data-id="${esc(item.entry!.id)}"`)}${ok}`;
+  if (grupo.id === "fatura") return `${api.allowed("entries") ? button("fix-entry", "Mudar fatura…", "secondary", `data-id="${esc(item.entry!.id)}"`) : ""}${ok}`;
+  const confirmar = item.entry?.status === "pending_review" && api.allowed("entries") ? button("confirm-entry", "Confirmar lançamento", "text-button", `data-id="${esc(item.entry.id)}"`) : "";
+  return `${confirmar}${item.entry ? editar(item.entry, grupo.id === "sem-conta" ? "Escolher a conta" : "Escolher a categoria") : ""}${ok}`;
+}
+function accountantPage() {
+  const d = api.data!, hoje = today(), nomeDoMes = monthName(month);
+  const plano = planFor(d);
+  const vencidas = [...plano.obligations, ...plano.stale, ...plano.unconfirmed].filter((item) => {
+    const registro = d.cards.find((row) => row.id === item.card_id) || d.entries.find((row) => row.id === item.entry_id)
+      || d.debts.find((row) => row.id === item.debt_id) || d.recurring.find((row) => row.id === item.recurring_id);
+    return !!registro && own(registro);
+  });
+  const c = conferirMes(d, month, { hoje, vencidas, podeCorrigir: own, confirmados: new Set(contadorConfirmados()),
+    faturasConferidas: new Set(dismissedReview()) });
+  const e = explicarMes(d, month, hoje);
+  const doMes = c.grupos.filter((grupo) => grupo.tipo === "mes"), cadastro = c.grupos.filter((grupo) => grupo.tipo === "cadastro");
+  const pontos = c.abertos;
+  const lista = (gruposDaLista: Grupo[]) => gruposDaLista.map((grupo, index) => `<details class="contador-grupo" ${index === 0 ? "open" : ""}><summary aria-label="${esc(grupo.titulo)}, ${grupo.tipo === "mes" ? esc(nomeDoMes) : "cadastro"}"><span>${esc(grupo.titulo)}</span><span class="badge">${grupo.itens.length}</span></summary><p class="fine">${esc(grupo.porque)}</p>${grupo.itens.map((item) => `<article class="contador-item"><div><strong>${esc(item.titulo)}</strong><small>${esc(item.detalhe)}</small></div>${item.cents === null ? "" : `<strong>${brl(item.cents)}</strong>`}<div class="contador-acoes">${contadorAcoes(grupo, item)}</div></article>`).join("")}</details>`).join("");
+  const resumo = e.temMovimento
+    ? `<div class="contador-numeros"><div><span>Entrou</span><strong>${brl(e.entrou)}</strong></div><div><span>Saiu das contas</span><strong>${brl(e.saiu)}</strong></div><div><span>${e.sobrou >= 0 ? "Sobrou" : "Faltou"}</span><strong class="${e.sobrou >= 0 ? "pos" : "neg"}">${brl(Math.abs(e.sobrou))}</strong></div><div><span>Gastos lançados</span><strong>${brl(e.gastos)}</strong></div></div><div class="contador-frases">${e.frases.map((frase) => `<p>${contadorFrase(frase)}</p>`).join("")}</div>${pontos ? `<p class="contador-aviso">Este resultado ainda pode mudar: ${pontos === 1 ? "há 1 ponto" : `há ${pontos} pontos`} para conferir abaixo.</p>` : ""}`
+    : `<p class="fine">Nenhum lançamento em ${esc(nomeDoMes)}${c.situacao === "futuro" ? ". Este mês ainda não começou" : ""}.</p>`;
+  const semPontos = c.situacao === "futuro" ? "Volte aqui quando o mês começar." : e.temMovimento ? "Nada a apontar neste mês com o que está lançado." : "Sem lançamentos para conferir.";
+  return `<section class="page-intro"><div><h2>Contador da casa</h2><p>Confere os lançamentos do mês e explica para onde foi o dinheiro.</p></div></section>
+<div class="contador"><section class="panel" aria-labelledby="contador-resumo"><div class="panel-title"><div><span class="eyebrow">${c.situacao === "andamento" ? "MÊS EM ANDAMENTO" : "RESULTADO DO MÊS"}</span><h3 id="contador-resumo">${esc(nomeDoMes.charAt(0).toUpperCase() + nomeDoMes.slice(1))}</h3></div></div>${resumo}</section>
+<section class="panel" aria-labelledby="contador-conferir"><div class="panel-title"><div><span class="eyebrow">CONFERÊNCIA</span><h3 id="contador-conferir">${pontos ? `${pontos} ${pontos === 1 ? "ponto" : "pontos"} para conferir` : "Mês conferido"}</h3></div></div>${lista(doMes) || `<p class="fine">${semPontos}</p>`}${c.emOrdem.length ? `<ul class="contador-ordem" aria-label="Sem nada a apontar">${c.emOrdem.map((titulo) => `<li>${esc(titulo)}</li>`).join("")}</ul>` : ""}</section>
+${cadastro.length ? `<section class="panel" aria-labelledby="contador-cadastro"><div class="panel-title"><div><span class="eyebrow">CADASTRO</span><h3 id="contador-cadastro">Falta completar</h3></div></div><p class="fine">Vale para todos os meses.</p>${lista(cadastro)}</section>` : ""}
+${c.confirmados.length ? `<details class="panel"><summary aria-label="Pontos que você confirmou">Você confirmou que ${c.confirmados.length === 1 ? "1 ponto está certo" : `${c.confirmados.length} pontos estão certos`}</summary><p class="fine">Guardado só neste aparelho. Se o lançamento mudar, ele volta para a lista.</p>${c.confirmados.map((item) => `<article class="contador-item"><div><strong>${esc(item.titulo)}</strong><small>${esc(item.detalhe)}</small></div>${item.cents === null ? "" : `<strong>${brl(item.cents)}</strong>`}<div class="contador-acoes">${button("accountant-undo", "Voltar a conferir", "text-button", `data-key="${esc(item.chave)}"`)}</div></article>`).join("")}</details>` : ""}
+<details class="panel"><summary>Como o contador faz as contas</summary><ul><li><strong>Entrou:</strong> receitas já recebidas no mês.</li><li><strong>Saiu das contas:</strong> gastos no Pix, débito ou dinheiro, faturas e dívidas pagas.</li><li><strong>Gastos lançados:</strong> tudo o que foi comprado no mês, inclusive no cartão. Por isso pode ser diferente do que saiu das contas.</li><li>Transferências entre contas e lançamentos em revisão não entram no resultado.</li></ul><p class="fine">O contador só lê e aponta. Quem corrige é você. Ele não calcula impostos.</p></details></div>`;
+}
+// ---------------------------------------------------------------------------
 // Relatos (botão flutuante) e correção de fatura com motivo.
 // Toda correção de fatura grava um relato do tipo "correction" com o motivo:
 // é o histórico que mostra onde a regra automática não bateu com o banco.
@@ -1066,7 +1120,7 @@ function overviewTrack(data: Data, selectedMonth: string, monthly: boolean) {
     : `<p class="fine">Nenhuma compra no cartão em ${esc(nomeAtual)}.</p>`;
   const colunas = [selectedMonth, proximo].map((mes) => ({ mes, ...comprometidoDoMes(data, data.debts.filter(own), mes) })).map((item) => `<div class="track-commit"><h4>${item.mes === selectedMonth ? "Este mês" : "Próximo mês"} · ${esc(monthName(item.mes))}</h4><p class="detail-line"><span>Faturas de cartão a pagar${item.faturasParceladas ? ` <small>${brl(item.faturasParceladas)} são parcelas</small>` : ""}</span> <strong>${brl(item.faturas)}</strong></p><p class="detail-line"><span>Contas pendentes</span> <strong>${brl(item.contas)}</strong></p><p class="detail-line"><span>Parcelas de dívidas</span> <strong>${brl(item.dividas)}</strong></p><div class="track-total"><span>JÁ COMPROMETIDO</span><strong>${brl(item.total)}</strong></div></div>`).join("");
   const topo = `<div class="overview-track"><section class="panel" aria-labelledby="track-card-title"><div class="panel-title"><div><span class="eyebrow">CARTÕES DE CRÉDITO</span><h3 id="track-card-title">Gastos no cartão em ${esc(nomeAtual)}</h3></div>${button("nav", "Abrir cartões", "text-button", 'data-page="cards"')}</div>${painelCartao}</section><section class="panel" aria-labelledby="track-commit-title"><div class="panel-title"><div><span class="eyebrow">COMPROMISSOS</span><h3 id="track-commit-title">Já comprometido neste mês e no próximo</h3></div></div><div class="track-commit-grid">${colunas}</div><p class="fine">Só o que já está lançado e ainda não foi pago. Gastos que ainda vão acontecer no mês não entram.</p></section></div>`;
-  return `${topo}<div class="overview-track"><section class="panel" aria-labelledby="track-prev-title"><div class="panel-title"><div><span class="eyebrow">COMO FOI O MÊS ANTERIOR</span><h3 id="track-prev-title">${esc(nomeAnterior)}</h3></div>${monthly ? button("shift-month", "Abrir este mês", "text-button", 'data-dir="-1"') : ""}</div>${passado}</section><section class="panel" aria-labelledby="track-next-title"><div class="panel-title"><div><span class="eyebrow">DÍVIDAS DO PRÓXIMO MÊS</span><h3 id="track-next-title">${esc(nomeProximo)}</h3></div>${button("nav", "Ver cartões", "text-button", 'data-page="cards"')}</div>${futuro}<p class="fine">Faturas e parcelas de dívidas que ainda não foram pagas. A previsão abaixo já inclui essas faturas e parcelas.</p>${saldo}</section></div>`;
+  return `${topo}<div class="overview-track"><section class="panel" aria-labelledby="track-prev-title"><div class="panel-title"><div><span class="eyebrow">COMO FOI O MÊS ANTERIOR</span><h3 id="track-prev-title">${esc(nomeAnterior)}</h3></div>${monthly ? button("shift-month", "Abrir este mês", "text-button", 'data-dir="-1"') : ""}</div>${passado}${r.temMovimento ? button("accountant-month", "Conferir no Contador", "text-button", `data-month="${anterior}"`) : ""}</section><section class="panel" aria-labelledby="track-next-title"><div class="panel-title"><div><span class="eyebrow">DÍVIDAS DO PRÓXIMO MÊS</span><h3 id="track-next-title">${esc(nomeProximo)}</h3></div>${button("nav", "Ver cartões", "text-button", 'data-page="cards"')}</div>${futuro}<p class="fine">Faturas e parcelas de dívidas que ainda não foram pagas. A previsão abaixo já inclui essas faturas e parcelas.</p>${saldo}</section></div>`;
 }
 function loanSchedule(debt: Debt, entries: Entry[]) {
   if (!debt.installment_count || !debt.first_due_date || !debt.installment_cents) return "";
@@ -1614,6 +1668,7 @@ function render() {
   const views: Record<string, () => string> = {
     overview: summary,
     assistant: assistantPage,
+    accountant: accountantPage,
     entries,
     analysis,
     categories,
@@ -1989,6 +2044,19 @@ root.addEventListener("click", (event) => {
     const detail = document.getElementById("acc-statement-" + account.id);
     detail?.scrollIntoView({ block: "start" });
     detail?.querySelector("summary")?.focus({ preventScroll: true });
+    return;
+  }
+  if (a === "accountant-month") {
+    const alvo = b.dataset.month || "";
+    if (/^\d{4}-(0[1-9]|1[0-2])$/.test(alvo)) { month = alvo; page = "accountant"; notice = ""; modal = ""; render(); window.scrollTo(0, 0); }
+    return;
+  }
+  if (a === "accountant-ok" || a === "accountant-undo") {
+    const chave = b.dataset.key || "";
+    const atuais = contadorConfirmados().filter((item) => item !== chave);
+    try { localStorage.setItem(contadorChave(), JSON.stringify(a === "accountant-ok" ? [...atuais, chave].slice(-1000) : atuais)); notice = ""; }
+    catch { notice = "Este aparelho não deixou guardar a conferência. Nenhum lançamento mudou."; }
+    keepView(root, render);
     return;
   }
   if (a === "cards-go-month") {
