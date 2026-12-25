@@ -15,6 +15,8 @@ Publicado pelo GitHub Pages a partir da raiz: <https://alusionbr.github.io/teste
 
 Cada ferramenta tem o seu próprio README com detalhes de uso.
 
+Fora do navegador, a pasta [`controle-tv/`](controle-tv/) guarda o **Controle TV**, um app de iPhone com widget que comanda TVs pelo Wi-Fi. Ele não aparece na página de ferramentas: é compilado pelo GitHub Actions e instalado no aparelho.
+
 ## Como abrir
 
 - **Publicado:** abra o endereço acima e escolha a ferramenta.

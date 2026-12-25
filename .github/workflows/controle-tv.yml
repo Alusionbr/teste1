@@ -1,0 +1,74 @@
+name: Controle TV (iPhone)
+on:
+  push:
+    paths:
+      - 'controle-tv/**'
+      - '.github/workflows/controle-tv.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: controle-tv-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: controle-tv
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Gerar o projeto do Xcode
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Compilar para o iPhone (IPA sem assinatura)
+        run: |
+          set -o pipefail
+          xcodebuild build -project ControleTV.xcodeproj -scheme ControleTV \
+            -configuration Release -destination "generic/platform=iOS" \
+            -derivedDataPath build/ipa CODE_SIGNING_ALLOWED=NO 2>&1 | tee compilacao.log | tail -20 || {
+              grep -E "error:" compilacao.log | sort -u | while IFS= read -r linha; do echo "::error::$linha"; done
+              exit 1; }
+          mkdir -p Payload
+          cp -R build/ipa/Build/Products/Release-iphoneos/ControleTV.app Payload/
+          test -d Payload/ControleTV.app/PlugIns/WidgetControle.appex
+          zip -qry ControleTV.ipa Payload
+
+      - name: Escolher um iPhone simulado
+        run: |
+          xcodebuild -version
+          ID=$(xcrun simctl list devices available | grep -E "iPhone 1[5-9]" | head -1 | grep -oE "[0-9A-F-]{36}")
+          echo "SIMULADOR=$ID" >> "$GITHUB_ENV"
+
+      - name: Testar
+        run: |
+          set -o pipefail
+          xcodebuild test -project ControleTV.xcodeproj -scheme ControleTV \
+            -destination "id=$SIMULADOR" -derivedDataPath build/testes 2>&1 | tee testes.log | tail -40 || {
+              grep -E "error:" testes.log | sort -u | while IFS= read -r linha; do echo "::error::$linha"; done
+              exit 1; }
+
+      - name: Fotografar a tela do app
+        continue-on-error: true
+        run: |
+          xcrun simctl boot "$SIMULADOR" || true
+          xcrun simctl bootstatus "$SIMULADOR"
+          xcrun simctl install "$SIMULADOR" build/testes/Build/Products/Debug-iphonesimulator/ControleTV.app
+          xcrun simctl launch "$SIMULADOR" br.com.alusion.controletv -demonstracao
+          sleep 8
+          xcrun simctl io "$SIMULADOR" screenshot tela.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ControleTV
+          path: |
+            controle-tv/ControleTV.ipa
+            controle-tv/tela.png
