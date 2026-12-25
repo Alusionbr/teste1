@@ -12,9 +12,12 @@ estante/              aplicativo de letras e cifras para palco (PWA)
 controle360/          aplicativo de estoque, custos, vendas e consignado
 parque/               mapa do Beto Carrero World com GPS, rotas e grupo (PWA)
 karaoke/              karaokê da família: playlists, playback, letra sincronizada e controle pelo celular (PWA)
+jogos/                jogos de tabuleiro em 3D com mesa pela internet: Conquista, Magnata e Ludo (PWA)
 tools/make-icons.js   gera os ícones PNG do Estante com a zlib do Node
 tools/make-park-data.js  converte o recorte do OpenStreetMap em parque/park-data.js
 tools/make-karaoke-icons.js  gera os PNG do Karaokê a partir de karaoke/icon.svg (Playwright)
+tools/make-conquista-map.js  gera jogos/mapa-conquista.js a partir do Natural Earth
+tools/make-jogos-icons.js  gera os PNG da Mesa de Jogos (Playwright)
 .github/workflows/    publica a raiz no GitHub Pages a cada push na main
 ```
 
@@ -25,7 +28,7 @@ Regras gerais:
 - Nada de servidor, login, banco externo ou biblioteca de terceiros: JavaScript puro, offline.
 - Cada ferramenta guarda os dados no armazenamento local do navegador e oferece exportação.
 
-As seções abaixo detalham cada ferramenta: **Controle360 Multi**, **Estante**, **Mapa do Parque** e **Karaokê em Casa**.
+As seções abaixo detalham cada ferramenta: **Controle360 Multi**, **Estante**, **Mapa do Parque**, **Karaokê em Casa** e **Mesa de Jogos**.
 
 ---
 
@@ -908,3 +911,31 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 - Não criar tabela do karaokê em `public` nem abrir SELECT direto.
 - Não guardar a chave do YouTube fora do aparelho (nem no link, nem no backup).
 - Não encher a biblioteca com músicas de exemplo.
+
+---
+
+# Mesa de Jogos (`jogos/`)
+
+## Finalidade
+
+Jogos de tabuleiro em 3D para jogar **juntos** (TV de tabuleiro, celulares de controle), **separados** (cada um na sua casa) ou num aparelho só, com robôs. Jogos: Conquista (territórios), Magnata (compra de destinos) e Ludo.
+
+Uso: `jogos/README.md`. **Arquivos, decisões, como criar um jogo novo, pendências e ideias: `jogos/CONTINUIDADE.md`** (leia antes de mexer). Teste à mão: `jogos/checklist-manual.md`.
+
+## Princípios
+
+1. **Regras puras** em `regras-*.js`, com a interface de `regras-base.js` (`novo, vez, agir, robo, publico, segredo, placar, texto`). Nada de DOM, rede ou relógio ali. Mudou regra, rode `node --test jogos/tests/*.test.js`: os robôs jogam partidas inteiras.
+2. **Versão única**: `APP_VERSION` (`core.js`), `VERSION` (`sw.js`), `data-version` e `?v=` do `index.html`. Arquivo novo entra no `index.html` **e** no `SHELL` do `sw.js`. `tests/contratos.test.js` confere.
+3. **Quem abriu a mesa decide**: celulares só pedem (`jogos_comando`), e `Mesa.fazer` aplica as regras de novo, com `n` para recusar pedido velho.
+4. **Segredos cifrados por aparelho** (AES-GCM); `publico()` nunca leva sorteio, monte, cartas ou objetivos.
+5. **O painel espera a animação** (`visto` em `ui.js`): nunca mostrar o resultado antes de o dado parar.
+6. **Tudo que se faz no tabuleiro também se faz pelos botões**: modo sem 3D e acessibilidade.
+7. **Sala = exceção registrada à regra "sem servidor"**, como Karaokê e Parque: projeto `iowuejrpzoibyidiuvpt`, schema `jogos` não exposto, RLS sem política, só funções `public.jogos_*`, só chave publicável no navegador.
+8. **Motor 3D próprio** (`motor.js`, WebGL2): nenhuma biblioteca, modelo, textura ou som de fora; tudo é gerado por código.
+
+## Não fazer
+
+- Não usar nome, tabuleiro, cartas ou arte de War, Banco Imobiliário ou Monopoly: são marcas registradas.
+- Não editar `mapa-conquista.js` à mão; ajuste `tools/make-conquista-map.js`.
+- Não juntar métodos e getters com `Object.assign`; use `expor()` (`core.js`).
+- Não criar tabela em `public` nem abrir SELECT direto.

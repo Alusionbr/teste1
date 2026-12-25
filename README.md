@@ -10,6 +10,7 @@ Publicado pelo GitHub Pages a partir da raiz: <https://alusionbr.github.io/teste
 |---|---|---|
 | **Estante** | [`estante/`](estante/) | Letras e cifras no palco: busca em várias fontes, repertórios offline, rolagem automática, sincronia, transposição e impressão da ordem do show. Instalável no celular. |
 | **Karaokê em Casa** | [`karaoke/`](karaoke/) | Karaokê para a família: playlists com playback do YouTube, YouTube Music, Spotify ou arquivo do aparelho, letra sincronizada no estilo karaokê, vez de cada cantor, dueto, aplausômetro e controle pelo celular (tela da festa na TV ou projetor). |
+| **Mesa de Jogos** | [`jogos/`](jogos/) | Jogos de tabuleiro em 3D (Conquista, Magnata e Ludo) com robôs, num aparelho só, com a TV de tabuleiro e os celulares de controle, ou cada um na sua casa. |
 | **Controle360 Multi** | [`controle360/`](controle360/) | Estoque, ficha técnica, custo médio, produção, vendas com CMV, pedidos, tarefas e consignado para vários negócios. |
 | **File360** | [`file360/`](file360/) | Imagens em lote, PDFs, vídeo, áudio, ZIP e GZIP processados localmente, sem conta nem upload. |
 
@@ -30,6 +31,7 @@ hub/styles.css      visual da página de ferramentas
 hub/tools.js        lista das ferramentas (HUB_TOOLS)
 estante/            aplicativo de letras e cifras
 karaoke/            karaokê da família (tela da festa + controle pelo celular)
+jogos/              jogos de tabuleiro em 3D, com mesa pela internet
 controle360/        aplicativo de estoque e custos
 file360/             ferramenta local de arquivos (Next.js exportado estaticamente)
 tools/make-icons.js gerador dos ícones PNG do Estante (Node puro)

@@ -10,6 +10,13 @@
  */
 const HUB_TOOLS = [
   {
+    name: "Mesa de Jogos",
+    tagline: "Jogos de tabuleiro em 3D: conquista de territórios, compra de destinos e ludo, com a turma na mesma sala ou cada um na sua casa.",
+    href: "./jogos/",
+    tags: ["jogo", "tabuleiro", "3D", "grupo", "instalável"],
+    status: "ativo"
+  },
+  {
     name: "Reino Pixel — Vale de Arvandor",
     tagline: "RPG 2D com mapa medieval explorável, missão dos cristais, personagens e editor de terreno.",
     href: "./reino-pixel/",

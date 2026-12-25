@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0d1020">
+  <meta name="description" content="Jogos de tabuleiro em 3D para a família e os amigos: Conquista, Magnata e Ludo. Todos na mesma sala ou cada um na sua casa.">
+  <title>Mesa de Jogos</title>
+  <script data-version="1.0.0">
+  // Página nova com arquivos velhos no cache: ativa a versão nova antes de abrir.
+  (()=>{
+    const v=document.currentScript.dataset.version,c=navigator.serviceWorker&&navigator.serviceWorker.controller;
+    if(!c||!navigator.onLine||new URL(c.scriptURL).searchParams.get("v")===v)return;
+    const k="jogos:atualizar:"+v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch{return}
+    navigator.serviceWorker.addEventListener("controllerchange",()=>location.reload(),{once:true});
+    navigator.serviceWorker.register("./sw.js?v="+v,{scope:"./",updateViaCache:"none"}).then(r=>{
+      const ir=w=>w&&w.state==="installed"&&w.postMessage("skipWaiting");
+      ir(r.waiting);r.addEventListener("updatefound",()=>r.installing&&r.installing.addEventListener("statechange",e=>ir(e.target)));
+    }).catch(()=>{});
+  })();
+  </script>
+  <link rel="stylesheet" href="./styles.css?v=1.0.0">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+</head>
+<body data-tela="inicio" data-jogo="magnata">
+  <canvas id="tela3d" aria-label="Tabuleiro em três dimensões"></canvas>
+  <div id="veu" aria-hidden="true"></div>
+  <div id="reacoes" aria-hidden="true"></div>
+
+  <header id="topo">
+    <button type="button" id="btnVoltar" class="redondo" aria-label="Voltar">‹</button>
+    <h1 id="titulo">Mesa de Jogos</h1>
+    <span class="espaco"></span>
+    <button type="button" id="btnSala" class="chip" hidden></button>
+    <button type="button" id="btnMenu" class="redondo" aria-label="Menu">☰</button>
+  </header>
+
+  <main>
+    <section id="inicio" class="tela">
+      <div class="chamada"><p class="olho">Tabuleiro em 3D para jogar junto, mesmo longe</p><h2>Qual jogo vai para a mesa?</h2></div>
+      <div id="listaJogos" class="jogos"></div>
+      <div class="linha acoesInicio">
+        <button type="button" id="btnContinuar" class="ouro" hidden>▶ Continuar a partida</button>
+        <button type="button" id="btnEntrar">🔗 Entrar numa mesa com código</button>
+      </div>
+    </section>
+
+    <section id="preparo" class="tela">
+      <div class="cartao largo">
+        <h2 id="prepNome"></h2><p id="prepResumo" class="dica"></p>
+        <h3>Quem joga</h3>
+        <ul id="lugares"></ul>
+        <div class="linha" id="maisLugares">
+          <button type="button" id="btnMaisAqui">➕ Alguém neste aparelho</button>
+          <button type="button" id="btnMaisRobo">🤖 Robô</button>
+        </div>
+        <div id="convite" class="convite">
+          <div><h3>📱 Convidar outros aparelhos</h3><p class="dica">Na mesma sala ou cada um na sua casa: quem entrar joga pelo próprio celular ou computador. Se este aparelho for só o tabuleiro (uma TV, por exemplo), tire o seu nome da lista.</p>
+          <button type="button" id="btnAbrirSala" class="ouro">Abrir a mesa pela internet</button></div>
+        </div>
+        <h3>Regras da partida</h3>
+        <div id="opcoes" class="opcoes"></div>
+        <button type="button" id="btnComecar" class="grande ouro">Começar a partida</button>
+      </div>
+    </section>
+
+    <section id="espera" class="tela">
+      <div class="cartao">
+        <h2 id="espTitulo">Entrando na mesa…</h2><p id="espTexto" class="dica"></p>
+        <ul id="espLugares"></ul>
+        <button type="button" id="btnSairMesa">Sair da mesa</button>
+      </div>
+    </section>
+
+    <section id="jogo" class="tela">
+      <ol id="placar"></ol>
+      <div id="cartaMesa" hidden aria-live="polite"><div class="cartaVira"><div class="cartaCostas"></div><div class="cartaFrente"><b id="cartaTitulo"></b><p id="cartaTexto"></p></div></div></div>
+      <div id="historico" aria-live="polite"></div>
+      <aside id="painel">
+        <div id="painelTopo"><span id="deQuem"></span><span id="relogio" hidden></span></div>
+        <div id="painelCorpo"></div>
+        <div id="segredos" hidden><button type="button" id="btnSegredo">🎯 Segure para ver o objetivo</button><p id="segredoTexto" hidden></p></div>
+      </aside>
+      <div id="barraReacoes"></div>
+      <div id="cantoQR" hidden><canvas id="qrCanto" width="150" height="150"></canvas><b id="qrCantoCodigo"></b></div>
+    </section>
+  </main>
+
+  <dialog id="dlgEntrar"><form method="dialog" id="formEntrar">
+    <h2>Entrar na mesa</h2>
+    <label class="campo"><span>Código da mesa</span><input id="entCodigo" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABC234" required></label>
+    <label class="campo"><span>Seu nome</span><input id="entNome" maxlength="18" autocomplete="nickname" required></label>
+    <div class="campo"><span>Sua cor</span><div id="entCores" class="cores"></div></div>
+    <p id="entErro" class="erro" role="alert"></p>
+    <div class="linha"><button type="submit" id="entIr" class="ouro grande">Sentar à mesa</button><button type="button" data-fechar>Cancelar</button></div>
+  </form></dialog>
+
+  <dialog id="dlgSala">
+    <h2>Convite da mesa</h2>
+    <canvas id="qrSala" width="260" height="260"></canvas>
+    <p class="codigo" id="salaCodigo"></p>
+    <p class="dica">Leia o QR com a câmera ou abra o link. Mantenha este aparelho com a página aberta: é ele que toca a partida.</p>
+    <div class="linha"><button type="button" id="btnCopiar" class="ouro">Compartilhar o link</button><button type="button" id="btnFecharSala" class="perigo">Fechar a sala</button><button type="button" data-fechar>Pronto</button></div>
+  </dialog>
+
+  <dialog id="dlgMenu">
+    <h2>Mesa</h2>
+    <div id="menuLugares"></div>
+    <label class="troca"><input type="checkbox" id="pSom"> Som</label>
+    <label class="troca"><input type="checkbox" id="pSeguir"> Câmera acompanha as jogadas</label>
+    <label class="troca"><input type="checkbox" id="pControle"> Só os botões, sem o tabuleiro 3D (controle)</label>
+    <label class="campo"><span>Velocidade das animações</span><select id="pVelocidade"><option value="0.75">Calma</option><option value="1">Normal</option><option value="1.8">Rápida</option><option value="4">Muito rápida</option></select></label>
+    <label class="campo"><span>Qualidade do 3D</span><select id="pQualidade"><option value="auto">Automática</option><option value="alta">Alta</option><option value="media">Média</option><option value="baixa">Leve (aparelho antigo)</option></select></label>
+    <div class="linha"><button type="button" id="btnRegras">📖 Como se joga</button><button type="button" id="btnCamera">🎥 Centralizar a câmera</button><button type="button" id="btnTelaCheia">⛶ Tela cheia</button></div>
+    <div class="linha"><button type="button" id="btnEncerrar" class="perigo">Encerrar a partida</button><button type="button" data-fechar class="ouro">Voltar ao jogo</button></div>
+  </dialog>
+
+  <dialog id="dlgInfo"><div id="infoCorpo"></div><div class="linha"><button type="button" data-fechar class="ouro">Fechar</button></div></dialog>
+
+  <dialog id="dlgFim">
+    <p class="olho">Fim de partida</p><h2 id="fimTitulo"></h2><ol id="fimLista"></ol>
+    <div class="linha"><button type="button" id="btnRevanche" class="ouro grande">🔁 Revanche</button><button type="button" id="btnOutro">Outro jogo</button><button type="button" data-fechar>Ver o tabuleiro</button></div>
+  </dialog>
+
+  <div id="aviso"></div>
+
+  <script src="./core.js?v=1.0.0"></script>
+  <script src="./mapa-conquista.js?v=1.0.0"></script>
+  <script src="./regras-base.js?v=1.0.0"></script>
+  <script src="./regras-ludo.js?v=1.0.0"></script>
+  <script src="./regras-conquista.js?v=1.0.0"></script>
+  <script src="./dados-magnata.js?v=1.0.0"></script>
+  <script src="./regras-magnata.js?v=1.0.0"></script>
+  <script src="./matematica.js?v=1.0.0"></script>
+  <script src="./formas.js?v=1.0.0"></script>
+  <script src="./motor.js?v=1.0.0"></script>
+  <script src="./texturas.js?v=1.0.0"></script>
+  <script src="./cenarios.js?v=1.0.0"></script>
+  <script src="./som.js?v=1.0.0"></script>
+  <script src="./palco.js?v=1.0.0"></script>
+  <script src="./cena-ludo.js?v=1.0.0"></script>
+  <script src="./cena-conquista.js?v=1.0.0"></script>
+  <script src="./cena-magnata.js?v=1.0.0"></script>
+  <script src="./qr.js?v=1.0.0"></script>
+  <script src="./sala.js?v=1.0.0"></script>
+  <script src="./mesa.js?v=1.0.0"></script>
+  <script src="./sala-host.js?v=1.0.0"></script>
+  <script src="./sala-cliente.js?v=1.0.0"></script>
+  <script src="./paineis.js?v=1.0.0"></script>
+  <script src="./ui.js?v=1.0.0"></script>
+  <script src="./offline.js?v=1.0.0"></script>
+</body>
+</html>

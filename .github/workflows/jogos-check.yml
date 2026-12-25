@@ -1,0 +1,45 @@
+name: Mesa de Jogos checks
+on:
+  push:
+    paths:
+      - 'jogos/**'
+      - '.github/workflows/jogos-check.yml'
+  pull_request:
+    paths:
+      - 'jogos/**'
+      - '.github/workflows/jogos-check.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Conferir a sintaxe
+        run: |
+          for f in jogos/*.js jogos/tests/*.js; do node --check "$f"; done
+      - name: Regras e contratos
+        run: node --test jogos/tests/*.test.js
+      - name: Testar o SQL da mesa num Postgres comum
+        run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb jogos_teste
+          sudo -u postgres psql jogos_teste -c "create role anon nologin; create role authenticated nologin;"
+          sudo -u postgres psql jogos_teste -v ON_ERROR_STOP=1 -f - < jogos/supabase/001_mesa.sql
+          sudo -u postgres psql jogos_teste -v ON_ERROR_STOP=1 -q -f - < jogos/supabase/teste_mesa.sql
+      - name: Preparar navegador de teste
+        run: |
+          npm install --prefix "$RUNNER_TEMP/navegador" playwright@1.58.2
+          "$RUNNER_TEMP/navegador/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Jogar no navegador
+        run: |
+          export NODE_PATH="$RUNNER_TEMP/navegador/node_modules"
+          python3 -m http.server 8790 >/tmp/jogos-http.log 2>&1 &
+          servidor=$!
+          trap 'kill "$servidor"' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8790/jogos/ -o /dev/null
+          for q in ludo conquista magnata toque; do node jogos/tests/navegador-partida.js $q; done
+          node jogos/tests/navegador-sala.js
