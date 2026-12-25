@@ -5,16 +5,18 @@ Leia este arquivo antes de mexer no código. Ele diz como o projeto funciona, em
 ## Situação em 24/12/2026
 
 - Versão 1.0.0 escrita: app, widget, testes e compilação automática.
-- **Ainda não foi compilada no Xcode nem testada numa TV de verdade.** O que já foi conferido: a sintaxe de todos os arquivos, os bytes das mensagens do Android TV (contra as definições oficiais do protocolo) e o formato do certificado.
+- Compila sem erros no GitHub (Xcode 16.4), o IPA é gerado com o widget dentro e os 10 testes passam no iPhone simulado.
+- **Ainda não foi instalada num iPhone nem testada numa TV de verdade.** A aparência também não foi conferida: a imagem `tela.png` vem no pacote da compilação.
+- O código está na ramificação `controle-tv`, ainda fora da `main`.
 - Aparelhos do dono: TV Samsung, TV Philco (sistema ainda não informado), iPhone e PC com Windows.
 
 ## Próximos passos, em ordem
 
-1. Corrigir o que o fluxo **Controle TV (iPhone)** apontar na compilação.
-2. Conferir a imagem `tela.png` que o fluxo gera.
-3. Instalar no iPhone e testar na Samsung.
-4. Testar na Philco e anotar aqui qual é o sistema dela.
-5. Testar o widget com o app fechado.
+1. Conferir a `tela.png` que vem no pacote da compilação.
+2. Instalar no iPhone e testar na Samsung.
+3. Testar na Philco e anotar aqui qual é o sistema dela.
+4. Testar o widget com o app fechado.
+5. Juntar a ramificação `controle-tv` na `main`.
 
 ## Onde fica
 
