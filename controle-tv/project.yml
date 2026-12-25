@@ -1,0 +1,72 @@
+name: ControleTV
+options:
+  bundleIdPrefix: br.com.alusion
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: pt-BR
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+targets:
+  ControleTV:
+    type: application
+    platform: iOS
+    sources: [App, Nucleo]
+    dependencies:
+      - target: WidgetControle
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.com.alusion.controletv
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Controle TV
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSLocalNetworkUsageDescription: O app procura as TVs na sua rede Wi-Fi e envia os comandos direto para elas.
+        # As TVs só aceitam conexão local sem certificado reconhecido.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+  WidgetControle:
+    type: app-extension
+    platform: iOS
+    sources: [Widget, Nucleo]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.com.alusion.controletv.widget
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Controle TV
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+  Testes:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Testes]
+    dependencies:
+      - target: ControleTV
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: br.com.alusion.controletv.testes
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  ControleTV:
+    build:
+      targets:
+        ControleTV: all
+        Testes: [test]
+    test:
+      targets: [Testes]

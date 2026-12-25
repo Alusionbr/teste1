@@ -1,0 +1,10 @@
+ControleTV.xcodeproj
+App/Info.plist
+Widget/Info.plist
+build/
+DerivedData/
+.DS_Store
+*.ipa
+Payload/
+*.log
+tela.png
