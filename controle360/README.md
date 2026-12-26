@@ -13,6 +13,18 @@ Faz parte do [conjunto de ferramentas](../README.md) deste repositório.
 
 O sistema inicia sem produtos, clientes ou exemplos preenchidos.
 
+### Testes automáticos
+
+Na raiz do repositório:
+
+```bash
+node --test controle360/tests/*.test.js      # cálculos: custo médio, ficha técnica, venda, consignado
+npm install --no-save jsdom@26                # uma vez, para o teste de fluxos
+node controle360/tests/fluxos.js              # negócio → compra → ficha → produção → venda → pedido → consignado
+```
+
+O teste de fluxos preenche os formulários de verdade num navegador simulado e confere estoque, custo médio, CMV, lucro e valores do consignado. Os mesmos testes rodam no GitHub a cada mudança em `controle360/`, junto com a conferência de que `controle360-mobile.html` está em dia (se mexer em `src/`, rode `node controle360/build-mobile.js`). O que ainda não é automático continua em `tests/checklist-manual.md`.
+
 ## Para que serve
 
 O projeto foi desenhado para ser configurável para vários tipos de operação:
