@@ -38,6 +38,20 @@ const HUB_TOOLS = [
     status: "ativo"
   },
   {
+    name: "Quintal do Tesouro",
+    tagline: "Aventura 2D com a raposa: cave, pule, use dinamite e ache tesouros. Teclado, controle ou toque, com progresso salvo no aparelho.",
+    href: "./quintal-do-tesouro/",
+    tags: ["jogo", "aventura", "2D", "celular"],
+    status: "ativo"
+  },
+  {
+    name: "Xadrez 3D",
+    tagline: "Partida de xadrez em tabuleiro 3D contra a máquina, com câmera giratória. Precisa de internet para carregar.",
+    href: "./xadrez3d/",
+    tags: ["jogo", "xadrez", "3D"],
+    status: "ativo"
+  },
+  {
     name: "Mapa do Parque",
     tagline: "Beto Carrero World com GPS em tempo real, rota a pé, filas, roteiro do dia e grupo sincronizado para não se perder.",
     href: "./parque/",
