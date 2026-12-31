@@ -1,3 +1,4 @@
+import { UserError } from "./errors.ts";
 export function parsePageRanges(value: string, pageCount: number): number[] {
   const result = new Set<number>();
   const normalized = value.trim();
@@ -7,11 +8,11 @@ export function parsePageRanges(value: string, pageCount: number): number[] {
     const part = token.trim();
     if (!part) continue;
     const match = part.match(/^(\d+)(?:\s*-\s*(\d+))?$/);
-    if (!match) throw new Error(`Intervalo inválido: “${part}”. Use algo como 1-3, 7.`);
+    if (!match) throw new UserError(`Intervalo inválido: “${part}”. Use algo como 1-3, 7.`);
     const start = Number(match[1]);
     const end = Number(match[2] ?? match[1]);
     if (start < 1 || end < 1 || start > pageCount || end > pageCount) {
-      throw new Error(`A página precisa estar entre 1 e ${pageCount}.`);
+      throw new UserError(`A página precisa estar entre 1 e ${pageCount}.`);
     }
     const direction = start <= end ? 1 : -1;
     for (let page = start; ; page += direction) {
@@ -25,9 +26,9 @@ export function parsePageRanges(value: string, pageCount: number): number[] {
 export function parseTimecode(value: string): number {
   const pieces = value.trim().split(":").map(Number);
   if (pieces.some((piece) => !Number.isFinite(piece) || piece < 0) || pieces.length > 3) {
-    throw new Error("Tempo inválido. Use SS, MM:SS ou HH:MM:SS.");
+    throw new UserError("Tempo inválido. Use SS, MM:SS ou HH:MM:SS.");
   }
   const seconds = pieces.reduce((total, piece) => total * 60 + piece, 0);
-  if (!Number.isFinite(seconds)) throw new Error("Tempo inválido.");
+  if (!Number.isFinite(seconds)) throw new UserError("Tempo inválido.");
   return seconds;
 }

@@ -60,7 +60,7 @@ const HUB_TOOLS = [
   },
   {
     name: "File360",
-    tagline: "Converta imagens e mídia, organize PDFs e compacte arquivos sem enviar nada para um servidor.",
+    tagline: "Reduza e recorte fotos, esconda dados, organize PDFs, converta vídeos e crie ZIP com senha. Nada sai do aparelho.",
     href: "./file360/",
     tags: ["arquivos", "conversão", "privacidade", "local"],
     status: "ativo"

@@ -12,6 +12,7 @@ estante/              aplicativo de letras e cifras para palco (PWA)
 controle360/          aplicativo de estoque, custos, vendas e consignado
 parque/               mapa do Beto Carrero World com GPS, rotas e grupo (PWA)
 karaoke/              karaokê da família: playlists, playback, letra sincronizada e controle pelo celular (PWA)
+file360/              conversor local de imagens, PDF, vídeo, áudio e ZIP (Next.js exportado estaticamente)
 tools/make-icons.js   gera os ícones PNG do Estante com a zlib do Node
 tools/make-park-data.js  converte o recorte do OpenStreetMap em parque/park-data.js
 tools/make-karaoke-icons.js  gera os PNG do Karaokê a partir de karaoke/icon.svg (Playwright)
@@ -908,3 +909,14 @@ Scripts sem módulo, em ordem no HTML. Arquivo novo entra na página **e** no `S
 - Não criar tabela do karaokê em `public` nem abrir SELECT direto.
 - Não guardar a chave do YouTube fora do aparelho (nem no link, nem no backup).
 - Não encher a biblioteca com músicas de exemplo.
+
+---
+
+# File360 (`file360/`)
+
+Conversor local de arquivos. É a exceção à regra "JavaScript puro": usa Next.js com exportação estática e bibliotecas empacotadas no build, mas continua **sem servidor, sem upload e sem CDN**. Uso em `file360/README.md`; regras, arquitetura, decisões e pendências em **`file360/docs/CONTINUIDADE.md`** (leia antes de mexer).
+
+- Contas puras em `src/lib` e `src/config`, com teste; trabalho pesado em `src/engines`, carregado só quando usado; telas em `components/`.
+- Prévia e exportação usam a mesma conta. Se o resultado ficou maior, sem áudio ou acima do tamanho pedido, a tela avisa.
+- `public/pdfjs` e `out` são gerados: não editar nem versionar. A versão do cache offline sai do conteúdo, no build.
+- Antes de entregar: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build` e `pnpm test:browser`.

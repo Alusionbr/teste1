@@ -1,6 +1,7 @@
 file360/node_modules/
 file360/.next/
 file360/out/
+file360/public/pdfjs/
 file360/tsconfig.tsbuildinfo
 _site/
 

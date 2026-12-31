@@ -1,21 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import dynamic from "next/dynamic";
+import { ActionSearch } from "@/components/ActionSearch";
 import { FileDropzone } from "@/components/FileDropzone";
 import { FileList } from "@/components/FileList";
-import { findToolAction, isToolActionAvailable, TOOL_ACTIONS } from "@/src/config/tool-actions";
-import { categoryOf } from "@/src/lib/files";
-import type { FileCategory } from "@/src/types";
+import { findToolAction, isToolActionAvailable, isToolActionSuggested, TOOL_ACTIONS } from "@/src/config/tool-actions";
+import { routeFiles, toolAccepts, type ToolId } from "@/src/config/tool-routing";
 
-const tools: Array<{ id: Exclude<FileCategory, "unknown">; label: string; detail: string; accept?: string }> = [
-  { id: "image", label: "Imagem", detail: "Converter, redimensionar e comprimir", accept: "image/*,.heic,.heif" },
-  { id: "pdf", label: "PDF", detail: "Unir, dividir, extrair e criar", accept: "application/pdf,image/*,.heic,.heif" },
-  { id: "media", label: "Vídeo e áudio", detail: "Converter, cortar e extrair áudio", accept: "video/*,audio/*,.mkv,.mov,.m4v,.avi,.flac,.ogg,.opus" },
-  { id: "archive", label: "Compactar", detail: "Criar ZIP/GZIP e extrair ZIP", accept: ".zip,.gz,*/*" },
+const tools: Array<{ id: ToolId; label: string; detail: string; accept?: string }> = [
+  { id: "image", label: "Imagem", detail: "Reduzir, recortar, converter e ocultar", accept: "image/*,.heic,.heif" },
+  { id: "pdf", label: "PDF", detail: "Juntar, organizar, separar e criar", accept: "application/pdf,image/*,.heic,.heif" },
+  { id: "media", label: "Vídeo e áudio", detail: "Reduzir, cortar, enquadrar e extrair", accept: "video/*,audio/*,.mkv,.mov,.m4v,.flac,.ogg,.opus" },
+  { id: "archive", label: "Compactar", detail: "Criar ZIP, pôr senha e extrair" },
 ];
-
-type ToolId = (typeof tools)[number]["id"];
 
 const studioLoading = () => <div className="engine-loading" aria-live="polite">Carregando ferramenta local…</div>;
 const ImageStudio = dynamic(() => import("@/components/studios/ImageStudio").then((module) => module.ImageStudio), { ssr: false, loading: studioLoading });
@@ -23,67 +21,117 @@ const PdfStudio = dynamic(() => import("@/components/studios/PdfStudio").then((m
 const MediaStudio = dynamic(() => import("@/components/studios/MediaStudio").then((module) => module.MediaStudio), { ssr: false, loading: studioLoading });
 const ArchiveStudio = dynamic(() => import("@/components/studios/ArchiveStudio").then((module) => module.ArchiveStudio), { ssr: false, loading: studioLoading });
 
+/** Print colado chega sempre como "image.png"; o horário evita nomes iguais. */
+function namePasted(files: File[]): File[] {
+  const stamp = new Date().toTimeString().slice(0, 8).replaceAll(":", "-");
+  return files.map((file, index) => /^image\.\w+$/.test(file.name)
+    ? new File([file], `colado-${stamp}${index ? `-${index + 1}` : ""}.${file.name.split(".").pop()}`, { type: file.type, lastModified: file.lastModified })
+    : file);
+}
+
 export function File360App({
-  initialTool = "image",
   initialActionId,
-  initialFormat,
-  initialOperation,
   heading = <>Faça o que precisa.<br />Baixe e pronto.</>,
   description = "Converta, corte, comprima e organize arquivos sem criar conta. Seus arquivos não saem do dispositivo.",
 }: {
-  initialTool?: ToolId;
   initialActionId?: string;
-  initialFormat?: string;
-  initialOperation?: string;
   heading?: React.ReactNode;
   description?: string;
 }) {
-  const [tool, setTool] = useState<ToolId>(initialTool);
+  const [tool, setTool] = useState<ToolId>(findToolAction(initialActionId)?.category ?? "image");
+  // Verdadeiro quando a pessoa escolheu a ferramenta; antes disso o arquivo decide.
+  const [explicit, setExplicit] = useState(initialActionId !== undefined);
   const [files, setFiles] = useState<File[]>([]);
-  const [selectedActionId, setSelectedActionId] = useState(initialActionId);
-  const explicitTool = useRef(initialFormat !== undefined || initialOperation !== undefined);
+  const [actionId, setActionId] = useState(initialActionId);
+  const [notice, setNotice] = useState("");
+  const [dragging, setDragging] = useState(false);
+  const workspace = useRef<HTMLDivElement>(null);
 
-  const receive = (nextFiles: File[]) => {
-    setFiles(nextFiles);
-    const categories = new Set(nextFiles.map(categoryOf));
-    const selectedAction = findToolAction(selectedActionId);
-    if (selectedAction && !isToolActionAvailable(selectedAction, nextFiles)) {
-      setSelectedActionId(undefined);
-      explicitTool.current = false;
-    }
-    if (!explicitTool.current && categories.size === 1) {
-      const detected = [...categories][0];
-      if (detected !== "unknown") setTool(detected);
-    }
+  const applyFiles = (next: File[]) => {
+    const action = findToolAction(actionId);
+    const keepsAction = action !== undefined && isToolActionAvailable(action, next);
+    const route = routeFiles(next, tool, explicit);
+    setFiles(next);
+    setNotice(route.notice ?? "");
+    if (!next.length || keepsAction) return;
+    setActionId(undefined);
+    setTool(route.tool);
+    if (route.tool !== tool) setExplicit(false);
   };
+
+  const receive = (incoming: File[], append: boolean) => applyFiles(append ? [...files, ...incoming] : incoming);
 
   const selectTool = (next: ToolId) => {
-    explicitTool.current = true;
+    setExplicit(true);
     setTool(next);
-    setSelectedActionId(undefined);
-    setFiles([]);
+    setActionId(undefined);
+    setNotice("");
+    if (files.length && !toolAccepts(next, files)) setFiles([]);
   };
 
-  const selectAction = (actionId: string) => {
-    const action = findToolAction(actionId);
+  const selectAction = (id: string) => {
+    const action = findToolAction(id);
     if (!action) return;
-    explicitTool.current = true;
-    setSelectedActionId(action.id);
+    setExplicit(true);
+    setActionId(id);
     setTool(action.category);
+    setNotice("");
     if (files.length && !isToolActionAvailable(action, files)) setFiles([]);
+    workspace.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   };
+
+  const onDrop = useEffectEvent((event: DragEvent) => {
+    setDragging(false);
+    const dropped = [...(event.dataTransfer?.files ?? [])];
+    if (!dropped.length) return;
+    event.preventDefault();
+    receive(dropped, files.length > 0 && tool !== "media");
+  });
+  const onPaste = useEffectEvent((event: ClipboardEvent) => {
+    const pasted = [...(event.clipboardData?.files ?? [])];
+    if (!pasted.length) return;
+    event.preventDefault();
+    receive(namePasted(pasted), files.length > 0 && tool !== "media");
+  });
+
+  // A página inteira aceita arrastar e colar: errar a caixa por alguns pixels
+  // fazia o navegador abrir o arquivo e perder tudo.
+  useEffect(() => {
+    let depth = 0;
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    const enter = (event: DragEvent) => { if (hasFiles(event)) { depth += 1; setDragging(true); } };
+    const over = (event: DragEvent) => { if (hasFiles(event)) event.preventDefault(); };
+    const leave = (event: DragEvent) => { if (hasFiles(event)) { depth = Math.max(0, depth - 1); if (!depth) setDragging(false); } };
+    const drop = (event: DragEvent) => { depth = 0; onDrop(event); };
+    const paste = (event: ClipboardEvent) => onPaste(event);
+    window.addEventListener("dragenter", enter);
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("dragenter", enter);
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+      window.removeEventListener("paste", paste);
+    };
+  }, []);
 
   const selected = tools.find((item) => item.id === tool)!;
-  const selectedAction = findToolAction(selectedActionId);
-  const actionConfig = selectedAction?.initialConfig;
-  const objectiveActions = TOOL_ACTIONS.filter((action) => action.featured && (!files.length || isToolActionAvailable(action, files)));
-  const fileKey = `${selectedActionId ?? "category"}|${files.map((file) => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`;
-  const homeHref = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`;
+  const action = findToolAction(actionId);
+  const config = action?.initialConfig ?? {};
+  // Sem arquivo: os objetivos principais. Com arquivo: tudo que serve para ele.
+  const chips = TOOL_ACTIONS.filter((item) => files.length ? isToolActionSuggested(item, files) && (item.category === tool || item.featured || item.id === actionId) : item.featured);
+  const accept = action ? action.inputTypes.join(",") : explicit ? selected.accept : undefined;
+  const reset = () => { setFiles([]); setNotice(""); };
+  const settingsKey = actionId ?? "categoria";
+  const singleFileKey = `${settingsKey}|${files.map((file) => `${file.name}:${file.size}:${file.lastModified}`).join("|")}`;
 
   return (
-    <main>
+    <main className={files.length ? "is-working" : ""}>
       <header className="site-header shell">
-        <a className="brand" href={homeHref} aria-label="File360 — início">
+        <a className="brand" href={`${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/`} aria-label="File360 — início">
           <span className="brand-mark">F</span><span>File360</span>
         </a>
         <div className="privacy-chip"><span aria-hidden="true">●</span> Processamento local</div>
@@ -109,18 +157,21 @@ export function File360App({
           ))}
         </nav>
 
-        <div className="studio-shell">
-          <div className="studio-intro">
-            <div><p className="section-kicker">{selected.label}</p><h2>{selected.detail}</h2></div>
-            <span className="local-label">Neste navegador</span>
+        <div className="studio-shell" ref={workspace}>
+          <ActionSearch files={files} onSelect={selectAction} />
+          <div className="objective-strip" role="group" aria-label={files.length ? "O que dá para fazer com estes arquivos" : "Objetivos rápidos"}>
+            {chips.map((item) => <button key={item.id} className={actionId === item.id ? "is-active" : ""} aria-pressed={actionId === item.id} onClick={() => selectAction(item.id)}>{item.name}</button>)}
           </div>
-          {objectiveActions.length > 0 && <div className="objective-strip" aria-label="Objetivos rápidos">{objectiveActions.map((action) => <button key={action.id} className={selectedActionId === action.id ? "is-active" : ""} onClick={() => selectAction(action.id)}>{action.name}</button>)}</div>}
-          <FileDropzone files={files} onFiles={receive} accept={selectedAction ? selectedAction.inputTypes.join(",") : selected.accept} multiple={selectedAction?.availability.maxFiles !== 1 && tool !== "media"} />
-          <FileList files={files} onChange={setFiles} />
-          {files.length > 0 && tool === "image" && <ImageStudio key={fileKey} files={files} initialFormat={actionConfig?.format ?? initialFormat} onReset={() => setFiles([])} />}
-          {files.length > 0 && tool === "pdf" && <PdfStudio key={fileKey} files={files} initialOperation={actionConfig?.operation ?? initialOperation} initialFormat={actionConfig?.format ?? initialFormat} onReset={() => setFiles([])} />}
-          {files.length > 0 && tool === "media" && <MediaStudio key={fileKey} file={files[0]} initialFormat={actionConfig?.format ?? initialFormat} initialOperation={actionConfig?.operation ?? initialOperation} onReset={() => setFiles([])} />}
-          {files.length > 0 && tool === "archive" && <ArchiveStudio key={fileKey} files={files} onReset={() => setFiles([])} />}
+          <div className="studio-intro">
+            <div><p className="section-kicker">{selected.label}</p><h2>{action?.name ?? selected.detail}</h2></div>
+          </div>
+          <FileDropzone files={files} onFiles={receive} accept={accept} multiple={action ? action.availability.maxFiles !== 1 : !(explicit && tool === "media") && !(files.length && tool === "media")} dragging={dragging} />
+          {notice && <div className="note-box routing-note" role="status"><p>{notice}</p></div>}
+          <FileList files={files} onChange={applyFiles} />
+          {files.length > 0 && tool === "image" && <ImageStudio key={settingsKey} files={files} config={config} onReset={reset} />}
+          {files.length > 0 && tool === "pdf" && <PdfStudio key={settingsKey} files={files} config={config} onReset={reset} />}
+          {files.length > 0 && tool === "media" && <MediaStudio key={singleFileKey} file={files[0]} config={config} onReset={reset} />}
+          {files.length > 0 && tool === "archive" && <ArchiveStudio key={singleFileKey} files={files} config={config} onReset={reset} />}
         </div>
       </section>
 

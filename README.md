@@ -11,7 +11,7 @@ Publicado pelo GitHub Pages a partir da raiz: <https://alusionbr.github.io/teste
 | **Estante** | [`estante/`](estante/) | Letras e cifras no palco: busca em várias fontes, repertórios offline, rolagem automática, sincronia, transposição e impressão da ordem do show. Instalável no celular. |
 | **Karaokê em Casa** | [`karaoke/`](karaoke/) | Karaokê para a família: playlists com playback do YouTube, YouTube Music, Spotify ou arquivo do aparelho, letra sincronizada no estilo karaokê, vez de cada cantor, dueto, aplausômetro e controle pelo celular (tela da festa na TV ou projetor). |
 | **Controle360 Multi** | [`controle360/`](controle360/) | Estoque, ficha técnica, custo médio, produção, vendas com CMV, pedidos, tarefas e consignado para vários negócios. |
-| **File360** | [`file360/`](file360/) | Imagens em lote, PDFs, vídeo, áudio, ZIP e GZIP processados localmente, sem conta nem upload. |
+| **File360** | [`file360/`](file360/) | Imagens em lote, tarja em dados, PDFs, vídeo, áudio e ZIP com senha processados no próprio aparelho, sem conta nem upload; funciona offline. |
 
 Cada ferramenta tem o seu próprio README com detalhes de uso.
 
