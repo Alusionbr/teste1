@@ -83,6 +83,7 @@ Leia este README e a seção **Mapa do Parque** do `CLAUDE.md` na raiz. Pontos q
   Categorias escolhidas pelo nome ficam em `NAME_CATEGORY` dentro de `tools/make-park-data.js`.
 - **Outro parque**: troque `PARK_WAY_ID` (id do contorno do parque no OSM) e o recorte `bbox`. O resto do app não tem nada preso ao Beto Carrero além do texto.
 - **Servidor**: projeto Supabase `iowuejrpzoibyidiuvpt` (dividido com outros apps). Tudo do parque fica no schema separado `parque` (tabelas `membros`, `pinos`, `filas`, `lugares`, `trilhas`), que a API não expõe. O navegador só chama as funções `public.parque_*` (`parque_sync`, `parque_pin_set`, `parque_pin_del`, `parque_sair`, `parque_fila_set`, `parque_filas`, `parque_lugar_add`, `parque_lugar_del`, `parque_lugares`, `parque_trilha_add`, `parque_trilhas`). Nada é apagado: sair marca `active=false` e remover pino marca `removed=true`.
+- **Testes automáticos**: `node --test parque/tests/*.test.js` na raiz. Conferem a conversão GPS ↔ mapa, as rotas entre as atrações (saem e chegam no lugar certo, não atravessam prédio, não passam de 3× a reta e nenhuma trava o celular) e se a versão e a lista do cache offline estão em dia. Rodam no GitHub a cada mudança em `parque/`.
 - Teste servindo por HTTP (`python3 -m http.server` na raiz e abra `/parque/`); o service worker não roda em `file://`. Use as DevTools → *Sensors* para simular posição.
 
 Ideias para a próxima etapa:
