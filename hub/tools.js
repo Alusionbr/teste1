@@ -17,10 +17,10 @@ const HUB_TOOLS = [
     status: "ativo"
   },
   {
-    name: "Neo Blocks",
-    tagline: "Arcade futurista de blocos neon com 8 modos jogáveis, controles por toque, pontuação e recordes locais.",
-    href: "./neo-blocks/",
-    tags: ["jogo", "arcade", "neon", "celular"],
+    name: "Fliperama Neon",
+    tagline: "Cinco jogos de arcade: blocos que caem, encaixe 8×8, combine três, cobrinha e quebra-tijolos. Recordes locais e funciona sem internet.",
+    href: "./fliperama/",
+    tags: ["jogo", "arcade", "neon", "celular", "instalável"],
     status: "ativo"
   },
   {

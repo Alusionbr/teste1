@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060919">
+  <meta name="description" content="Serpente Neon: guie a serpente, coma as frutas e não morda a própria cauda. Jogo do Fliperama Neon, no celular ou no computador.">
+  <title>Serpente Neon — Fliperama</title>
+  <link rel="icon" href="../icone.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../comum/fliperama.css">
+</head>
+<body>
+  <div class="fp-app" style="--proporcao:1">
+    <header class="fp-topo">
+      <a class="fp-voltar" href="../">‹ Fliperama</a>
+      <h1>Serpente <em>Neon</em></h1>
+      <div class="fp-acoes">
+        <button id="btnSom" class="fp-icone" type="button">🔊</button>
+        <button id="btnAjuda" class="fp-icone" type="button" aria-label="Como jogar">?</button>
+      </div>
+    </header>
+
+    <nav class="fp-modos" aria-label="Modos de jogo">
+      <button class="fp-modo" type="button" data-modo="classico">Clássico</button>
+      <button class="fp-modo" type="button" data-modo="livre">Sem bordas</button>
+      <button class="fp-modo" type="button" data-modo="labirinto">Labirinto</button>
+    </nav>
+    <p id="modoDescricao" class="fp-descricao"></p>
+
+    <div class="fp-placar">
+      <div><span>Pontos</span><strong id="pontos">0</strong></div>
+      <div><span>Recorde</span><strong id="recorde">0</strong></div>
+      <div><span>Nível</span><strong id="nivel">1</strong></div>
+    </div>
+
+    <div class="fp-tela">
+      <canvas id="tela" role="img" aria-label="Campo da serpente, 20 por 20 casas"></canvas>
+      <div id="aviso" class="fp-aviso" aria-live="polite"></div>
+      <div id="painel" class="fp-painel">
+        <div>
+          <small id="painelEtiqueta">Serpente Neon</small>
+          <h2 id="painelTitulo">Pronto?</h2>
+          <p id="painelTexto"></p>
+          <button id="painelBotao" class="fp-primario" type="button">▶ Começar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fp-controles" style="grid-template-columns:repeat(3,1fr)" aria-label="Controles por toque">
+      <span></span>
+      <button type="button" data-acao="cima" aria-label="Para cima">▲</button>
+      <span></span>
+      <button type="button" data-acao="esquerda" aria-label="Para a esquerda">◀</button>
+      <button type="button" data-acao="baixo" aria-label="Para baixo">▼</button>
+      <button type="button" data-acao="direita" aria-label="Para a direita">▶</button>
+    </div>
+
+    <div class="fp-barra">
+      <button id="btnPausa" type="button">Ⅱ Pausar</button>
+      <button id="btnReiniciar" type="button">↻ Nova partida</button>
+    </div>
+    <p class="fp-dica so-teclado"><kbd>←</kbd><kbd>↑</kbd><kbd>→</kbd><kbd>↓</kbd> ou <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> para guiar · <kbd>P</kbd> pausa · <kbd>Enter</kbd> começa</p>
+  </div>
+
+  <dialog id="ajuda" class="fp-ajuda">
+    <h2>Como jogar</h2>
+    <p>Guie a serpente até as frutas. Cada fruta faz a serpente crescer e vale pontos; a cada 5 frutas ela fica mais rápida.</p>
+    <ul>
+      <li><b>Celular:</b> deslize o dedo sobre o campo ou use as setas abaixo dele.</li>
+      <li><b>Computador:</b> setas ou W, A, S, D. P pausa.</li>
+      <li><b>Estrela dourada:</b> aparece de vez em quando e some depressa. Quanto antes você pegar, mais pontos.</li>
+    </ul>
+    <p>O recorde de cada modo fica guardado neste aparelho.</p>
+    <button class="fp-primario" type="button" data-fechar>Entendi</button>
+  </dialog>
+
+  <script src="../comum/fliperama.js"></script>
+  <script src="./nucleo.js"></script>
+  <script src="./jogo.js"></script>
+</body>
+</html>

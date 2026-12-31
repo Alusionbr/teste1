@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060919">
+  <meta name="description" content="Ricochete: rebata a bola com a raquete e quebre todos os tijolos. Jogo do Fliperama Neon, no celular ou no computador.">
+  <title>Ricochete — Fliperama</title>
+  <link rel="icon" href="../icone.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../comum/fliperama.css">
+</head>
+<body>
+  <div class="fp-app" style="--proporcao:0.6667">
+    <header class="fp-topo">
+      <a class="fp-voltar" href="../">‹ Fliperama</a>
+      <h1>Rico<em>chete</em></h1>
+      <div class="fp-acoes">
+        <button id="btnSom" class="fp-icone" type="button">🔊</button>
+        <button id="btnAjuda" class="fp-icone" type="button" aria-label="Como jogar">?</button>
+      </div>
+    </header>
+
+    <nav class="fp-modos" aria-label="Modos de jogo">
+      <button class="fp-modo" type="button" data-modo="campanha">Campanha</button>
+      <button class="fp-modo" type="button" data-modo="umavida">Uma vida</button>
+    </nav>
+    <p id="modoDescricao" class="fp-descricao"></p>
+
+    <div class="fp-placar">
+      <div><span>Pontos</span><strong id="pontos">0</strong></div>
+      <div><span>Recorde</span><strong id="recorde">0</strong></div>
+      <div><span>Fase</span><strong id="nivel">1</strong></div>
+    </div>
+
+    <div class="fp-tela">
+      <canvas id="tela" role="img" aria-label="Campo com tijolos, raquete e bola"></canvas>
+      <div id="aviso" class="fp-aviso" aria-live="polite"></div>
+      <div id="painel" class="fp-painel">
+        <div>
+          <small id="painelEtiqueta">Ricochete</small>
+          <h2 id="painelTitulo">Pronto?</h2>
+          <p id="painelTexto"></p>
+          <button id="painelBotao" class="fp-primario" type="button">▶ Começar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="fp-controles" style="grid-template-columns:1fr 1.3fr 1fr" aria-label="Controles por toque">
+      <button type="button" data-acao="esquerda" aria-label="Mover para a esquerda">◀</button>
+      <button type="button" data-acao="lancar" class="quente texto">LANÇAR</button>
+      <button type="button" data-acao="direita" aria-label="Mover para a direita">▶</button>
+    </div>
+
+    <div class="fp-barra">
+      <button id="btnPausa" type="button">Ⅱ Pausar</button>
+      <button id="btnReiniciar" type="button">↻ Nova partida</button>
+    </div>
+    <p class="fp-dica so-teclado">Mouse ou <kbd>←</kbd><kbd>→</kbd> movem · clique ou <kbd>Espaço</kbd> lança · <kbd>P</kbd> pausa</p>
+  </div>
+
+  <dialog id="ajuda" class="fp-ajuda">
+    <h2>Como jogar</h2>
+    <p>Rebata a bola com a raquete e quebre todos os tijolos para passar de fase. O ponto da raquete onde a bola bate decide o ângulo: na ponta ela sai mais inclinada.</p>
+    <ul>
+      <li><b>Celular:</b> arraste o dedo no campo para mover a raquete e toque para lançar. Os botões abaixo também funcionam.</li>
+      <li><b>Computador:</b> mouse ou setas movem; clique ou Espaço lança. P pausa.</li>
+      <li><b>Tijolos:</b> azul quebra com 1 batida, roxo com 2, laranja com 3. Cinza não quebra. Os com ★ sempre soltam um poder.</li>
+      <li><b>Poderes:</b> L raquete larga · M bola tripla · D câmera lenta · + vida extra.</li>
+    </ul>
+    <p>O recorde de cada modo fica guardado neste aparelho.</p>
+    <button class="fp-primario" type="button" data-fechar>Entendi</button>
+  </dialog>
+
+  <script src="../comum/fliperama.js"></script>
+  <script src="./nucleo.js"></script>
+  <script src="./jogo.js"></script>
+</body>
+</html>

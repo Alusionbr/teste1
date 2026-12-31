@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#060919">
+  <meta name="description" content="Encaixe 8×8: arraste as peças para o tabuleiro e complete linhas e colunas. Jogo do Fliperama Neon, no celular ou no computador.">
+  <title>Encaixe 8×8 — Fliperama</title>
+  <link rel="icon" href="../icone.svg" type="image/svg+xml">
+  <link rel="manifest" href="../manifest.webmanifest">
+  <link rel="stylesheet" href="../comum/fliperama.css">
+</head>
+<body>
+  <div class="fp-app" style="--proporcao:0.6923">
+    <header class="fp-topo">
+      <a class="fp-voltar" href="../">‹ Fliperama</a>
+      <h1>Encaixe <em>8×8</em></h1>
+      <div class="fp-acoes">
+        <button id="btnSom" class="fp-icone" type="button">🔊</button>
+        <button id="btnAjuda" class="fp-icone" type="button" aria-label="Como jogar">?</button>
+      </div>
+    </header>
+
+    <nav class="fp-modos" aria-label="Modos de jogo">
+      <button class="fp-modo" type="button" data-modo="classico">Clássico</button>
+      <button class="fp-modo" type="button" data-modo="relogio">Relógio</button>
+    </nav>
+    <p id="modoDescricao" class="fp-descricao"></p>
+
+    <div class="fp-placar">
+      <div><span>Pontos</span><strong id="pontos">0</strong></div>
+      <div><span>Recorde</span><strong id="recorde">0</strong></div>
+      <div><span>Linhas</span><strong id="nivel">0</strong></div>
+    </div>
+
+    <div class="fp-tela">
+      <canvas id="tela" role="img" aria-label="Tabuleiro de 8 por 8 casas e três peças para encaixar"></canvas>
+      <div id="aviso" class="fp-aviso" aria-live="polite"></div>
+      <div id="painel" class="fp-painel">
+        <div>
+          <small id="painelEtiqueta">Encaixe 8×8</small>
+          <h2 id="painelTitulo">Pronto?</h2>
+          <p id="painelTexto"></p>
+          <button id="painelBotao" class="fp-primario" type="button">▶ Começar</button>
+        </div>
+      </div>
+    </div>
+
+
+    <div class="fp-barra">
+      <button id="btnPausa" type="button">Ⅱ Pausar</button>
+      <button id="btnReiniciar" type="button">↻ Nova partida</button>
+    </div>
+    <p class="fp-dica so-teclado">Arraste com o mouse · ou <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> escolhem, setas posicionam e <kbd>Espaço</kbd> encaixa · <kbd>P</kbd> pausa</p>
+  </div>
+
+  <dialog id="ajuda" class="fp-ajuda">
+    <h2>Como jogar</h2>
+    <p>Arraste cada uma das três peças para o tabuleiro. Linha ou coluna completa some e libera espaço. Quando as três forem usadas, chegam outras três.</p>
+    <ul>
+      <li><b>Celular:</b> arraste a peça com o dedo; ela aparece um pouco acima do dedo para você ver onde vai cair. Ou toque na peça e depois na casa.</li>
+      <li><b>Computador:</b> arraste com o mouse, ou use 1, 2 e 3 para escolher a peça, as setas para posicionar e Espaço para encaixar.</li>
+      <li><b>Pontos:</b> 1 por casa ocupada, bônus por limpar várias linhas de uma vez e por limpar em sequência. Tabuleiro vazio vale +300.</li>
+      <li>Peças apagadas na bandeja não cabem em lugar nenhum agora.</li>
+    </ul>
+    <p>O recorde de cada modo fica guardado neste aparelho.</p>
+    <button class="fp-primario" type="button" data-fechar>Entendi</button>
+  </dialog>
+
+  <script src="../comum/fliperama.js"></script>
+  <script src="./nucleo.js"></script>
+  <script src="./jogo.js"></script>
+</body>
+</html>
